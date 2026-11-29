@@ -1,0 +1,50 @@
+#!/bin/bash
+# Troca o LLM do Robô Pegasus entre os perfis de servidor/llm/ (27B e 9B).
+#
+#   pegasus-modelo          mostra o perfil em uso
+#   pegasus-modelo 9b       Qwen3.5 9B FP8
+#   pegasus-modelo 27b      Qwen3.8 27B AWQ 4 bits
+#
+# O perfil em uso é o link ~/.config/robo-pegasus/llm.env, lido pelo pegasus-llm e pelo
+# pegasus-api. Se o vLLM estiver no ar, reinicia vLLM e API, mas só com 0 tablets
+# conectados (senão não faz nada).
+# Instalação: ln -s "$PWD/servidor/scripts/pegasus-modelo" ~/.local/bin/pegasus-modelo
+set -u
+PERFIS=/data/projects/leandro/robo-pegasus/servidor/llm
+LINK="$HOME/.config/robo-pegasus/llm.env"
+PORTA_API=$(sed -n 's/^PEGASUS_PORTA_API=//p' "$HOME/.config/robo-pegasus/pegasus.env" | tail -n 1)
+PORTA_API=${PORTA_API:-8100}
+
+atual=$(readlink "$LINK" 2>/dev/null)
+if [ $# -eq 0 ]; then
+    echo "Perfil em uso: ${atual:-nenhum ($LINK não existe)}"
+    exit 0
+fi
+case "$1" in
+    9b) perfil="$PERFIS/qwen3.5-9b.env" ;;
+    27b) perfil="$PERFIS/qwen3.8-27b.env" ;;
+    *) echo "Uso: pegasus-modelo [9b|27b]"; exit 2 ;;
+esac
+[ -r "$perfil" ] || { echo "Perfil não encontrado: $perfil"; exit 1; }
+if [ "$atual" = "$perfil" ]; then
+    echo "Já está em $(basename "$perfil")."
+    exit 0
+fi
+
+llm_no_ar=0
+systemctl --user is-active -q pegasus-llm && llm_no_ar=1
+if [ "$llm_no_ar" -eq 1 ] && status=$(curl -sf -m 3 "http://127.0.0.1:$PORTA_API/status"); then
+    tablets=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["sessoes"]["total"])' <<<"$status")
+    if [ "$tablets" != "0" ]; then
+        echo "$tablets tablet(s) conectado(s). Nada foi trocado; tente com 0 tablets."
+        exit 1
+    fi
+fi
+
+ln -sfn "$perfil" "$LINK"
+echo "Perfil: $(basename "$perfil")"
+if [ "$llm_no_ar" -eq 1 ]; then
+    systemctl --user stop pegasus-api pegasus-llm
+    exec "$(dirname "$(readlink -f "$0")")/pegasus-ligar"
+fi
+echo "O vLLM está desligado; o perfil vale na próxima vez que ligar (pegasus-ligar)."

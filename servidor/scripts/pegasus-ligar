@@ -5,7 +5,9 @@
 # Instalação: ln -s "$PWD/servidor/scripts/pegasus-ligar" ~/.local/bin/pegasus-ligar
 set -u
 GPU=1
-MIB_LLM=26000  # vLLM com --gpu-memory-utilization 0.85
+# MiB que o vLLM ocupa: vem do perfil do LLM (servidor/llm/*.env, escolhido pelo pegasus-modelo).
+MIB_LLM=$(sed -n 's/^PEGASUS_LLM_MIB=//p' "$HOME/.config/robo-pegasus/llm.env" 2>/dev/null | tail -n 1)
+MIB_LLM=${MIB_LLM:-26000}
 MIB_API=3000   # Whisper large-v3-turbo em float16
 
 precisa=0

@@ -17,6 +17,8 @@ StartLimitBurst=3
 # modelo novo, rode o download à mão, fora do serviço.
 Environment=HF_HUB_OFFLINE=1
 EnvironmentFile=%h/.config/robo-pegasus/pegasus.env
+# Perfil do LLM (PEGASUS_MODELO), o mesmo do pegasus-llm: ver pegasus-modelo.
+EnvironmentFile=%h/.config/robo-pegasus/llm.env
 WorkingDirectory=/data/projects/leandro/robo-pegasus/servidor
 ExecStart=/data/projects/leandro/robo-pegasus/.venv/bin/python -m app.main
 Restart=on-failure
