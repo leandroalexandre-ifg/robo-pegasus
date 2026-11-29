@@ -173,3 +173,7 @@ Resumo:
 **Fases 0 a 5 concluídas:** servidor completo (VAD, STT, LLM, TTS em fluxo, emoção, memória, palavra de ativação, robustez), app com rosto, ferramentas de internet prontas e publicado em `wss://…/pegasus/ws` pelo Caddy.
 
 **Próxima: Fase 6, piloto.** Detalhes em `docs/plano.md`.
+
+**Próximos passos depois do piloto:** RAG (START) e fine-tuning LoRA do LLM.
+
+**Troca de LLM em avaliação:** Qwen3.5 9B FP8 (`RedHatAI/Qwen3.5-9B-FP8-dynamic`) no lugar do 27B, ainda dependendo da comparação (`servidor/scripts/comparar_modelos.py`). Perfis em `servidor/llm/*.env` (modelo, `--gpu-memory-utilization` e MiB exigidos), escolhidos pelo link `~/.config/robo-pegasus/llm.env`, que vale sobre o `pegasus.env`. Trocar: `pegasus-modelo 9b` ou `pegasus-modelo 27b` (só com 0 tablets; reinicia vLLM e API). O 27B continua baixado e é o perfil em uso.
