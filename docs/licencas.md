@@ -11,6 +11,8 @@ Modelos, vozes e bibliotecas usados pelo Robô Pegasus. Confira a licença antes
 | Silero VAD v6 (ONNX) | [snakers4/silero-vad](https://github.com/snakers4/silero-vad) | MIT | Arquivo `silero_vad_v6.onnx` que vem dentro do pacote faster-whisper (`faster_whisper/assets/`); usado em fluxo, na CPU, pelo onnxruntime. |
 | Qwen3.8 27B | [Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | Apache-2.0 | Modelo base. |
 | Qwen3.8 27B AWQ INT4 | [cyankiwi/Qwen3.8-27B-AWQ-INT4](https://huggingface.co/cyankiwi/Qwen3.8-27B-AWQ-INT4) | Apache-2.0 | Quantização servida pelo vLLM. |
+| Qwen3.5 9B | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | Apache-2.0 | Modelo base (candidato a substituir o 27B). |
+| Qwen3.5 9B FP8 | [RedHatAI/Qwen3.5-9B-FP8-dynamic](https://huggingface.co/RedHatAI/Qwen3.5-9B-FP8-dynamic) | Apache-2.0 | FP8 dinâmico (compressed-tensors), revisão `790f057`. O Qwen não publica FP8 oficial do 9B. |
 
 ## Vozes
 
