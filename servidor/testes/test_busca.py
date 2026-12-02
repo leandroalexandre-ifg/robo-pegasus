@@ -71,12 +71,11 @@ def test_limite_por_minuto_e_cache(searxng):
 @pytest.mark.parametrize(
     ("consulta", "limpa"),
     [
-        ("atual prefeito de Goiânia", "prefeito de Goiânia"),
-        ("Atual presidente da França", "presidente da França"),
+        ("atual prefeito de Goiânia", "atual prefeito de Goiânia"),  # "atual" ajuda
         ("cotação do dólar hoje", "cotação do dólar"),
-        ("quem governa agora o Japão atualmente", "quem governa o Japão"),
-        ("atual hoje", "atual hoje"),  # sobraria nada: fica a original
-        ("atualização do Windows", "atualização do Windows"),  # palavra inteira só
+        ("quem governa agora o Japão", "quem governa o Japão"),
+        ("Hoje agora", "Hoje agora"),  # sobraria nada: fica a original
+        ("agoraaa", "agoraaa"),  # palavra inteira só
     ],
 )
 def test_consulta_sem_palavras_de_tempo(consulta, limpa):
@@ -84,5 +83,5 @@ def test_consulta_sem_palavras_de_tempo(consulta, limpa):
 
 
 def test_buscador_recebe_a_consulta_limpa(searxng):
-    _buscar("atual prefeito de Goiânia")
-    assert searxng["pedidos"][0].url.params["q"] == "prefeito de Goiânia"
+    _buscar("cotação do dólar hoje")
+    assert searxng["pedidos"][0].url.params["q"] == "cotação do dólar"

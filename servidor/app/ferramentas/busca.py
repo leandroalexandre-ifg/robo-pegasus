@@ -27,14 +27,14 @@ DEFINICAO = {
     },
 }
 
-# O modelo põe "atual" e "hoje" na consulta, e o buscador acha empresas chamadas
-# "Atual Card" e "Atual Cargas" para "atual prefeito de Goiânia". A busca já é de
-# coisas recentes; essas palavras só atrapalham.
-_TEMPORAIS = re.compile(r"\b(atual|atuais|atualmente|hoje|agora)\b", re.IGNORECASE)
+# "hoje" e "agora" saem da consulta. "atual" fica: sem ele, em 10 perguntas de cargos,
+# o consenso de 2+ fontes caiu de 5 para 3 e o papa saiu desatualizado (2026-12-02),
+# apesar de "atual prefeito de Goiânia" trazer as empresas Atual Card e Atual Cargas.
+_TEMPORAIS = re.compile(r"\b(hoje|agora)\b", re.IGNORECASE)
 
 
 def limpar_consulta(consulta: str) -> str:
-    """A consulta sem "atual", "hoje" e "agora" (ou a original, se sobrar nada)."""
+    """A consulta sem "hoje" e "agora" (ou a original, se sobrar nada)."""
     consulta = " ".join((consulta or "").split())[:LIMITE_CONSULTA]
     limpa = " ".join(_TEMPORAIS.sub(" ", consulta).split())
     return limpa if re.search(r"\w", limpa) else consulta
