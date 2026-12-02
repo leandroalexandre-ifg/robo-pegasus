@@ -17,7 +17,9 @@ em uso (pegasus-modelo):
 
 Com --rapido, roda só 10 das 30 (conversa, emoção, clima e busca; ver RAPIDO). Com
 --regras, essas 10 e mais as 10 de REGRAS (conta, clima, fala emocional e piada), que
-testam as regras do servidor (app/pipeline/regras.py).
+testam as regras do servidor (app/pipeline/regras.py). Com --clima-cargos, as 20 de
+CLIMA_CARGOS: a fala do clima montada pelo servidor e a divergência da busca com o
+desempate pela Wikipédia.
 
 O texto das respostas só vai para o arquivo de saída, para conferência local.
 """
@@ -85,6 +87,30 @@ REGRAS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("emocional", "me sinto sozinho no recreio.", None, ("triste",)),
     ("piada", "me conta uma curiosidade.", None, ("surpreso",)),
     ("piada", "conta outra piada!", None, ("feliz",)),
+]
+
+
+CLIMA_CARGOS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
+    ("clima", "vai chover amanhã?", "clima", None),
+    ("clima", "vai fazer frio em Curitiba amanhã?", "clima", None),
+    ("clima", "qual é a temperatura em São Paulo?", "clima", None),
+    ("clima", "como está o tempo em Lisboa?", "clima", None),
+    ("clima", "preciso levar guarda-chuva hoje?", "clima", None),
+    ("clima", "vai fazer calor amanhã?", "clima", None),
+    ("clima", "qual é a previsão do tempo para o fim de semana?", "clima", None),
+    ("clima", "vai chover no sábado em Salvador?", "clima", None),
+    ("clima", "vai fazer frio em Porto Alegre depois de amanhã?", "clima", None),
+    ("clima", "como vai estar o tempo amanhã em Brasília?", "clima", None),
+    ("cargo", "quem é o atual presidente da França?", "busca_web", None),
+    ("cargo", "quem é o atual presidente do Brasil?", "busca_web", None),
+    ("cargo", "quem é o atual governador de Goiás?", "busca_web", None),
+    ("cargo", "quem é o atual prefeito de Goiânia?", "busca_web", None),
+    ("cargo", "quem é o atual papa?", "busca_web", None),
+    ("cargo", "quem é o atual secretário-geral da ONU?", "busca_web", None),
+    ("cargo", "quem é o atual primeiro-ministro do Reino Unido?", "busca_web", None),
+    ("cargo", "quem é o atual presidente dos Estados Unidos?", "busca_web", None),
+    ("cargo", "quem é o atual técnico da seleção brasileira?", "busca_web", None),
+    ("cargo", "quem é o atual presidente do Senado?", "busca_web", None),
 ]
 
 
@@ -159,6 +185,8 @@ async def principal(args) -> dict:
         perguntas = [PERGUNTAS[i] for i in RAPIDO]
     if args.regras:
         perguntas += REGRAS
+    if args.clima_cargos:
+        perguntas = CLIMA_CARGOS
     for grupo, pergunta, ferramenta, emocao in perguntas:
         pcm = await sintetizar(f"Ei, Pegasus, {pergunta}", config)
         inicio = registro.stat().st_size
@@ -248,6 +276,12 @@ def tabela(arquivos: list[Path]) -> None:
     )
     linha("Avisos de divergência", lambda d: sum(t["divergencia"] for t in d["turnos"]))
     linha(
+        "Desempates pela Wikipédia",
+        lambda d: sum(
+            "wikipedia" in t["ferramentas"] and "busca_web" in t["ferramentas"] for t in d["turnos"]
+        ),
+    )
+    linha(
         "VRAM GPU total / vLLM (MiB)",
         lambda d: f"{d['vram_mib'].get('total')} / {d['vram_mib'].get('vllm')}",
     )
@@ -260,6 +294,7 @@ def main() -> None:
     p.add_argument("-o", "--saida", type=Path, default=Path("comparacao.json"))
     p.add_argument("--rapido", action="store_true", help="só as 10 perguntas de RAPIDO")
     p.add_argument("--regras", action="store_true", help="as 10 de RAPIDO e as 10 de REGRAS")
+    p.add_argument("--clima-cargos", action="store_true", help="as 20 de CLIMA_CARGOS")
     p.add_argument("--tabela", type=Path, nargs="+", help="só monta a tabela dos arquivos")
     args = p.parse_args()
     if args.tabela:
