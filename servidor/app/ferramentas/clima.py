@@ -82,8 +82,14 @@ async def _lugar(cidade: str) -> dict | None:
         GEOCODIFICACAO, {"name": cidade, "count": 5, "language": "pt", "format": "json"}
     )
     candidatos = (dados.get("results") if isinstance(dados, dict) else None) or []
-    # Nomes repetidos (há várias "Goiânia" pelo mundo?): fica a mais populosa.
-    melhor = max(candidatos, key=lambda r: r.get("population") or 0, default=None)
+    # Primeiro os de nome igual ao pedido ("Salvador" não é "El Salvador", mais populoso);
+    # entre eles, o mais populoso (há várias "Santa Maria").
+    pedido = _normalizar(cidade)
+    melhor = max(
+        candidatos,
+        key=lambda r: (_normalizar(str(r.get("name") or "")) == pedido, r.get("population") or 0),
+        default=None,
+    )
     lugar = {}
     if melhor and "latitude" in melhor and "longitude" in melhor:
         nome = ", ".join(

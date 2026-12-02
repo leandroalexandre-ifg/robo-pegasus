@@ -153,3 +153,30 @@ def test_redirecionamento_nao_e_seguido(servidor):
 
 def test_cortar_sem_frase_corta_na_palavra():
     assert wikipedia.cortar("palavra " * 100, 30) == "palavra palavra palavra…"
+
+
+def test_clima_prefere_o_nome_igual_ao_pedido(servidor):
+    respostas, _ = servidor
+    respostas["geocoding-api.open-meteo.com"] = {
+        "results": [
+            {
+                "name": "El Salvador",
+                "country": "El Salvador",
+                "latitude": 13.7,
+                "longitude": -88.9,
+                "population": 6_300_000,
+            },
+            {
+                "name": "Salvador",
+                "admin1": "Bahia",
+                "country": "Brasil",
+                "latitude": -12.97,
+                "longitude": -38.5,
+                "population": 2_900_000,
+            },
+        ]
+    }
+    respostas["api.open-meteo.com"] = PREVISAO
+    r = _rodar(clima.clima("Salvador", "Goiânia"))
+    assert json.loads(r.texto)["cidade"] == "Salvador, Bahia, Brasil"
+    assert r.dados["cidade"] == "Salvador"
