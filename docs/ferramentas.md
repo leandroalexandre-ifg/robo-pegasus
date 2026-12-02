@@ -2,6 +2,12 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Consenso de fontes e consulta da busca (2026-12-02, noite)
+
+- **Consenso:** quando 2 ou mais fontes (domínios distintos) dão a mesma resposta e nenhuma diverge, a fala é montada pelo servidor (`divergencia.fala`): "quem é o atual X?" vira "Segundo uma busca na internet, o atual X é Y.", com a forma mais completa de Y. O LLM não reescreve. Com uma fonte só, a fala continua com o LLM.
+- **Consulta:** "hoje" e "agora" saem da consulta enviada ao SearXNG (`busca.limpar_consulta`). "atual" foi testado e **fica**: sem ele, o consenso caiu de 5 para 3 em 10 perguntas de cargos e o papa saiu desatualizado.
+- **Resultado** (10 cargos, 9B): 8 de 10 certas (antes, 5 de 10 com o LLM reescrevendo), 3 respondidas pelo consenso, mediana 2192 ms, 0 divergências. Erros restantes: prefeito de Goiânia (a busca não traz o nome) e técnico da seleção (nesta rodada, só uma fonte respondeu e o LLM não afirmou).
+
 ## Clima montado no servidor e divergência por fonte (2026-12-02, tarde)
 
 **Clima.** A resposta deixou de ser escrita pelo LLM: `clima.fala` monta a frase com os números do Open-Meteo (previsão de 7 dias), pelo dia (hoje, amanhã, depois de amanhã, dia da semana, fim de semana; sem dia, o tempo de agora e o de hoje) e pelo aspecto da pergunta (chuva, frio, calor, temperatura ou geral). Exemplos: "Segundo a previsão do tempo, em Goiânia, amanhã deve chover: a chance de chuva é de 94%, com trovoadas."; "em Curitiba, amanhã vai fazer frio, com temperatura entre 16 e 19 graus". Chuva: deve (≥ 60%), pode (30–59%), não deve (< 30%). Frio: máxima ≤ 20 ou mínima ≤ 12; um pouco de frio com mínima ≤ 16. Calor: máxima ≥ 30; um pouco de calor com máxima ≥ 26. Sem dados suficientes, o LLM responde como antes. A geocodificação passou a preferir o nome igual ao pedido ("Salvador" ia para El Salvador, mais populoso).
