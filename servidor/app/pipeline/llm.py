@@ -316,6 +316,17 @@ def prefixos_fixos(config: Config) -> list[tuple[str, list[dict]]]:
     return prefixos
 
 
+def _fala_da_conta(consultas: Sequence[Consulta]) -> str | None:
+    """A resposta de uma conta, montada pelo servidor (calcular.fala), sem a segunda
+    requisição: o 9B erra ao escrever os números. None se não foi só uma conta certa."""
+    from app.ferramentas import calcular
+
+    if len(consultas) != 1 or consultas[0].nome != "calcular" or not consultas[0].ok:
+        return None
+    dados = ferramentas_rede._argumentos(consultas[0].texto)
+    return calcular.fala(str(dados.get("expressao", "")), str(dados.get("resultado", "")))
+
+
 # Vai na frente da fala emocional, como o "[agora: …]": o prompt de sistema não muda
 # e o cache de prefixo continua valendo.
 ACOLHER = (
@@ -398,6 +409,9 @@ async def gerar(
         )
         for consulta in consultas:
             yield consulta
+        if not falou and (conta := _fala_da_conta(consultas)):
+            yield conta
+            return
         resultados = dict(zip(consultar, (c.texto for c in consultas), strict=False))
         for i in list(consultar)[len(consultas) :]:  # além do máximo por turno
             resultados[i] = '{"erro": "uma consulta por vez"}'

@@ -60,6 +60,23 @@ def test_calcular_devolve_json():
     assert json.loads(calcular.calcular("7 * 8")) == {
         "expressao": "7 * 8",
         "resultado": "56",
-        "orientacao": calcular.ORIENTACAO,
     }
     assert "erro" in json.loads(calcular.calcular("1 / 0"))
+
+
+@pytest.mark.parametrize(
+    ("expressao", "resultado", "dita"),
+    [
+        ("7 * 8", "56", "7 vezes 8 dá 56."),
+        ("7x8", "56", "7 vezes 8 dá 56."),
+        ("15% * 200", "30", "15 por cento de 200 dá 30."),
+        ("200 * 15%", "30", "15 por cento de 200 dá 30."),
+        ("100 / 4", "25", "100 dividido por 4 dá 25."),
+        ("3,5 + 1,5", "5", "3,5 mais 1,5 dá 5."),
+        ("(2 + 3) * 4", "20", "Dá 20."),
+        ("2 ** 10", "1024", "Dá 1024."),
+        ("-3 * 2", "-6", "Dá -6."),
+    ],
+)
+def test_fala_da_conta(expressao, resultado, dita):
+    assert calcular.fala(expressao, resultado) == dita

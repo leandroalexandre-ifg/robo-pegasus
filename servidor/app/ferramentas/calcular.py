@@ -28,9 +28,6 @@ DEFINICAO = {
 }
 
 LIMITE_TEXTO = 120
-# O 9B erra ao escrever números por extenso ("Cento dividido por quatro"); com
-# algarismos, quem lê por extenso é o pipeline/voz.py, sem erro.
-ORIENTACAO = "Diga a conta e o resultado com algarismos, por exemplo: 7 vezes 8 dá 56."
 LIMITE_VALOR = 1e15
 LIMITE_EXPOENTE = 12
 
@@ -108,10 +105,49 @@ def calcular(expressao: str) -> str:
     except ContaInvalida as e:
         return json.dumps({"erro": f"não consegui calcular: {e}"}, ensure_ascii=False)
     return json.dumps(
-        {
-            "expressao": expressao.strip()[:LIMITE_TEXTO],
-            "resultado": resultado,
-            "orientacao": ORIENTACAO,
-        },
+        {"expressao": expressao.strip()[:LIMITE_TEXTO], "resultado": resultado},
         ensure_ascii=False,
     )
+
+
+_FALADOS = {
+    "+": "mais",
+    "-": "menos",
+    "*": "vezes",
+    "x": "vezes",
+    "×": "vezes",
+    "/": "dividido por",
+}
+_FALADOS["÷"] = "dividido por"
+_TERMO = re.compile(r"\d+(?:[.,]\d+)?\s*%?|[-+*/x×÷]")
+
+
+def fala(expressao: str, resultado: str) -> str:
+    """A resposta dita pelo robô, montada aqui e não pelo LLM: o 9B acerta a conta com
+    a ferramenta, mas erra ao escrever os números por extenso ("Dezoito por cento de
+    duzentos", "vintecinco"). Com algarismos, o pipeline/voz.py lê sem erro:
+    "15% * 200" → "15 por cento de 200 dá 30." Expressões com parênteses ou potência
+    viram só "Dá 30."."""
+    t = expressao.strip().lower().replace(" ", "")
+    termos = _TERMO.findall(t)
+    operadores = [termo in _FALADOS for termo in termos]
+    if (
+        "".join(termos) != t
+        or not operadores
+        or operadores[0]
+        or operadores[-1]
+        or any(a and b for a, b in zip(operadores, operadores[1:], strict=False))
+    ):
+        return f"Dá {resultado}."
+    if len(termos) == 3 and termos[1] == "*" and termos[2].endswith("%"):
+        termos = [termos[2], "*", termos[0]]  # "200 * 15%" → "15 por cento de 200"
+    falados = []
+    for i, termo in enumerate(termos):
+        if termo in _FALADOS:
+            # "15% * 200": a porcentagem "de" 200, não "vezes" 200.
+            anterior = termos[i - 1]
+            falados.append("de" if termo == "*" and anterior.endswith("%") else _FALADOS[termo])
+        else:
+            numero = termo.replace(".", ",").replace("%", "")
+            falados.append(f"{numero} por cento" if termo.endswith("%") else numero)
+    return f"{' '.join(falados)} dá {resultado}.".capitalize()

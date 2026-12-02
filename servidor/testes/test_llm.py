@@ -460,18 +460,29 @@ def test_conferencia_restrita_a_dois_vereditos(cliente):
 TODAS = "clima,wikipedia,busca_web,calcular"
 
 
-def test_conta_obriga_calcular_e_nao_cita_fonte(cliente, consultas):
+def test_conta_obriga_calcular_e_o_servidor_monta_a_fala(cliente, consultas):
     respostas, pedidos = cliente
     feitas, resultado = consultas
-    resultado.append([_consulta("calcular", fonte=None, texto='{"resultado": "56"}')])
+    texto = '{"expressao": "7 * 8", "resultado": "56"}'
+    resultado.append([_consulta("calcular", fonte=None, texto=texto)])
     respostas.append(_Fluxo([_chamada("calcular", '{"expressao": "7 * 8"}')]))
-    respostas.append(_Fluxo([_texto("Sete vezes oito dá cinquenta e seis.")]))
     itens = _gerar_com(TODAS, fala="Quanto é sete vezes oito?")
     assert pedidos[0]["tool_choice"] == {"type": "function", "function": {"name": "calcular"}}
     assert "calcular" in pedidos[0]["messages"][0]["content"]
     assert feitas == [[("calcular", '{"expressao": "7 * 8"}')]]
-    assert "tools" not in pedidos[1]
-    assert [x for x in itens if isinstance(x, str)] == ["Sete vezes oito dá cinquenta e seis."]
+    assert len(pedidos) == 1  # sem a segunda requisição: o 9B erra os números por extenso
+    assert [x for x in itens if isinstance(x, str)] == ["7 vezes 8 dá 56."]
+
+
+def test_conta_que_falhou_volta_ao_llm(cliente, consultas):
+    respostas, pedidos = cliente
+    erro = '{"erro": "não consegui calcular: divisão por zero"}'
+    consultas[1].append([_consulta("calcular", ok=False, texto=erro)])
+    respostas.append(_Fluxo([_chamada("calcular", '{"expressao": "1 / 0"}')]))
+    respostas.append(_Fluxo([_texto("Não dá para dividir por zero.")]))
+    itens = _gerar_com(TODAS, fala="Quanto é um dividido por zero?")
+    assert len(pedidos) == 2
+    assert [x for x in itens if isinstance(x, str)] == ["Não dá para dividir por zero."]
 
 
 def test_clima_obrigatorio(cliente, consultas):
