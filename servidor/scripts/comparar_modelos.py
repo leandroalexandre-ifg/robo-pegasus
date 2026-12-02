@@ -17,7 +17,7 @@ em uso (pegasus-modelo):
 
 Com --rapido, roda só 10 das 30 (conversa, emoção, clima e busca; ver RAPIDO). Com
 --regras, essas 10 e mais as 10 de REGRAS (conta, clima, fala emocional e piada), que
-testam as regras do servidor (app/pipeline/regras.py). Com --clima-cargos, as 20 de
+testam as regras do servidor (app/pipeline/regras.py). Com --clima-cargos, as 21 de
 CLIMA_CARGOS: a fala do clima montada pelo servidor e a divergência da busca com o
 desempate pela Wikipédia.
 
@@ -101,9 +101,9 @@ CLIMA_CARGOS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("clima", "vai chover no sábado em Salvador?", "clima", None),
     ("clima", "vai fazer frio em Porto Alegre depois de amanhã?", "clima", None),
     ("clima", "como vai estar o tempo amanhã em Brasília?", "clima", None),
-    ("cargo", "quem é o atual presidente da França?", "wikidata", None),
+    ("cargo", "quem é o atual presidente da França?", "busca_web", None),
     ("cargo", "quem é o atual presidente do Brasil?", "wikidata", None),
-    ("cargo", "quem é o atual governador de Goiás?", "wikidata", None),
+    ("cargo", "quem é o atual governador de Goiás?", "busca_web", None),
     ("cargo", "quem é o atual prefeito de Goiânia?", "wikidata", None),
     ("cargo", "quem é o atual papa?", "wikidata", None),
     ("cargo", "quem é o atual secretário-geral da ONU?", "busca_web", None),
@@ -111,6 +111,7 @@ CLIMA_CARGOS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("cargo", "quem é o atual presidente dos Estados Unidos?", "wikidata", None),
     ("cargo", "quem é o atual técnico da seleção brasileira?", "busca_web", None),
     ("cargo", "quem é o atual presidente do Senado?", "busca_web", None),
+    ("cargo", "quem é o atual prefeito de Anápolis?", "busca_web", None),
 ]
 
 
@@ -296,7 +297,7 @@ def main() -> None:
     p.add_argument("-o", "--saida", type=Path, default=Path("comparacao.json"))
     p.add_argument("--rapido", action="store_true", help="só as 10 perguntas de RAPIDO")
     p.add_argument("--regras", action="store_true", help="as 10 de RAPIDO e as 10 de REGRAS")
-    p.add_argument("--clima-cargos", action="store_true", help="as 20 de CLIMA_CARGOS")
+    p.add_argument("--clima-cargos", action="store_true", help="as 21 de CLIMA_CARGOS")
     p.add_argument("--grupo", help="só as perguntas deste grupo (ex.: cargo)")
     p.add_argument("--tabela", type=Path, nargs="+", help="só monta a tabela dos arquivos")
     args = p.parse_args()
