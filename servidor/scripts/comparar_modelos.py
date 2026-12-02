@@ -187,6 +187,8 @@ async def principal(args) -> dict:
         perguntas += REGRAS
     if args.clima_cargos:
         perguntas = CLIMA_CARGOS
+    if args.grupo:
+        perguntas = [p for p in perguntas if p[0] == args.grupo]
     for grupo, pergunta, ferramenta, emocao in perguntas:
         pcm = await sintetizar(f"Ei, Pegasus, {pergunta}", config)
         inicio = registro.stat().st_size
@@ -295,6 +297,7 @@ def main() -> None:
     p.add_argument("--rapido", action="store_true", help="só as 10 perguntas de RAPIDO")
     p.add_argument("--regras", action="store_true", help="as 10 de RAPIDO e as 10 de REGRAS")
     p.add_argument("--clima-cargos", action="store_true", help="as 20 de CLIMA_CARGOS")
+    p.add_argument("--grupo", help="só as perguntas deste grupo (ex.: cargo)")
     p.add_argument("--tabela", type=Path, nargs="+", help="só monta a tabela dos arquivos")
     args = p.parse_args()
     if args.tabela:
