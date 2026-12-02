@@ -58,21 +58,20 @@ def test_consenso_precisa_de_duas_fontes_e_nenhuma_divergencia():
     [
         (
             "quem é o atual técnico da seleção brasileira?",
-            "Segundo uma busca na internet, o atual técnico da seleção brasileira é "
-            "Carlo Ancelotti.",
+            "O atual técnico da seleção brasileira é Carlo Ancelotti.",
         ),
         (
             "Qual é a cotação do dólar hoje?",
-            "Segundo uma busca na internet, a cotação do dólar hoje é Carlo Ancelotti.",
+            "A cotação do dólar hoje é Carlo Ancelotti.",
         ),
         (
             "quais são os campeões?",
-            "Segundo uma busca na internet, os campeões são Carlo Ancelotti.",
+            "Os campeões são Carlo Ancelotti.",
         ),
-        ("me fala do técnico", "Segundo uma busca na internet, a resposta é Carlo Ancelotti."),
+        ("me fala do técnico", "A resposta é Carlo Ancelotti."),
     ],
 )
 def test_fala_do_consenso(pergunta, dita):
     from app.ferramentas.divergencia import fala
 
-    assert fala(pergunta, "Carlo Ancelotti.", "uma busca na internet") == dita
+    assert fala(pergunta, "Carlo Ancelotti.") == dita

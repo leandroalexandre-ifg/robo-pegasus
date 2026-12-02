@@ -271,47 +271,24 @@ def test_so_data_hora_nao_oferece_ferramentas(cliente):
     assert "tools" not in pedidos[0]
 
 
-def test_chamada_de_rede_espera_consulta_e_cita_a_fonte(cliente, consultas):
+def test_chamada_de_rede_espera_consulta_e_nao_cita_a_fonte(cliente, consultas):
     from app.ferramentas import Consulta, Espera
 
     respostas, pedidos = cliente
     feitas, resultados = consultas
     resultados.append([_consulta()])
     respostas.append(_Fluxo([_chamada("wikipedia", '{"assunto": "Santos Dumont"}', id_="w1")]))
-    respostas.append(_Fluxo([_texto(" ele foi"), _texto(" um inventor.")]))
+    respostas.append(_Fluxo([_texto("Ele foi"), _texto(" um inventor.")]))
     itens = _gerar_com()
     assert itens[0] == Espera("wikipedia")
     assert isinstance(itens[1], Consulta)
-    assert itens[2:] == ["Segundo a Wikipédia,", " ele foi", " um inventor."]
+    assert itens[2:] == ["Ele foi", " um inventor."]
     assert feitas == [[("wikipedia", '{"assunto": "Santos Dumont"}')]]
     segunda = pedidos[1]
     assert "tools" not in segunda
-    assert segunda["extra_body"]["continue_final_message"] is True
-    assert segunda["extra_body"]["add_generation_prompt"] is False
-    assert segunda["messages"][-1] == {"role": "assistant", "content": "Segundo a Wikipédia,"}
-    assert segunda["messages"][-2]["role"] == "tool"
-    assert segunda["messages"][-2]["tool_call_id"] == "w1"
-
-
-def test_citacao_ganha_espaco_quando_a_continuacao_nao_tem(cliente, consultas):
-    respostas, _ = cliente
-    consultas[1].append([_consulta()])
-    respostas.append(_Fluxo([_chamada("wikipedia", '{"assunto": "x"}')]))
-    respostas.append(_Fluxo([_texto("ele foi.")]))
-    textos = [x for x in _gerar_com() if isinstance(x, str)]
-    assert "".join(textos) == "Segundo a Wikipédia, ele foi."
-
-
-def test_continuacao_vazia_repete_sem_citacao(cliente, consultas):
-    respostas, pedidos = cliente
-    consultas[1].append([_consulta()])
-    respostas.append(_Fluxo([_chamada("wikipedia", '{"assunto": "x"}')]))
-    respostas.append(_Fluxo([]))
-    respostas.append(_Fluxo([_texto("Ele foi um inventor.")]))
-    textos = [x for x in _gerar_com() if isinstance(x, str)]
-    assert textos == ["Ele foi um inventor."]
-    assert "continue_final_message" not in pedidos[2]["extra_body"]
-    assert pedidos[2]["messages"][-1]["role"] == "tool"
+    assert "continue_final_message" not in segunda["extra_body"]
+    assert segunda["messages"][-1]["role"] == "tool"
+    assert segunda["messages"][-1]["tool_call_id"] == "w1"
 
 
 def test_falha_na_consulta_nao_cita(cliente, consultas):
@@ -348,7 +325,7 @@ def test_modo_antes_emocao_e_consulta_na_mesma_rodada(cliente, consultas):
     respostas.append(_Fluxo([_texto(" faz sol.")]))
     itens = _gerar_com(modo="antes")
     assert Espera("clima") in itens and Emocao("feliz") in itens
-    assert [x for x in itens if isinstance(x, str)] == ["Segundo a previsão do tempo,", " faz sol."]
+    assert [x for x in itens if isinstance(x, str)] == [" faz sol."]
     ferramentas = [m for m in pedidos[1]["messages"] if m["role"] == "tool"]
     assert [m["content"] for m in ferramentas] == ["ok", "Verbete X: dados."]
 
@@ -361,10 +338,9 @@ def test_texto_antes_da_chamada_de_rede_volta_ao_modelo(cliente, consultas):
     itens = _gerar_com()
     assert [x for x in itens if isinstance(x, str)] == [
         "Vou verificar.",
-        "Segundo uma busca na internet,",
         " foi 2 a 1.",
     ]
-    chamada = pedidos[1]["messages"][-3]
+    chamada = pedidos[1]["messages"][-2]
     assert chamada["content"] == "Vou verificar." and chamada["tool_calls"]
 
 
@@ -415,14 +391,14 @@ def test_resultados_divergentes_nao_sao_afirmados(cliente, consultas, vereditos)
     assert vereditos[0] == [("Qual é a cotação do dólar hoje?", "dólar hoje", "R1. R2.")]
 
 
-def test_resultados_concordantes_seguem_com_a_citacao(cliente, consultas, vereditos):
+def test_sem_conferencia_conclusiva_a_resposta_e_do_llm(cliente, consultas, vereditos):
     from app.ferramentas import Divergencia
 
     _busca_e_resposta(cliente, consultas, " o dólar está a", " cinco reais.")
     itens = _gerar_com(fala="Qual é a cotação do dólar hoje?")
     assert Divergencia() not in itens
     textos = [x for x in itens if isinstance(x, str)]
-    assert textos == ["Segundo uma busca na internet,", " o dólar está a", " cinco reais."]
+    assert textos == [" o dólar está a", " cinco reais."]
 
 
 def test_falha_na_conferencia_segue_a_resposta(cliente, consultas, monkeypatch):
@@ -432,7 +408,7 @@ def test_falha_na_conferencia_segue_a_resposta(cliente, consultas, monkeypatch):
     monkeypatch.setattr(llm, "conferir", falha)
     _busca_e_resposta(cliente, consultas, " cinco reais.")
     textos = [x for x in _gerar_com(fala="Qual é a cotação do dólar hoje?") if isinstance(x, str)]
-    assert textos == ["Segundo uma busca na internet,", " cinco reais."]
+    assert textos == [" cinco reais."]
 
 
 def test_wikipedia_nao_e_conferida(cliente, consultas, vereditos):
@@ -453,17 +429,17 @@ def test_wikipedia_desempata_e_a_fala_usa_so_ela(cliente, consultas, vereditos):
     itens = _gerar_com(fala="Quem é o atual presidente da França?")
     assert wiki in itens  # vai para o registro do turno
     textos = [x for x in itens if isinstance(x, str)]
-    assert textos == ["Segundo a Wikipédia,", " o presidente é Fulano."]
+    assert textos == [" o presidente é Fulano."]
     ferramenta = [m for m in pedidos[-1]["messages"] if m["role"] == "tool"]
     assert [m["content"] for m in ferramenta] == ["Verbete: o presidente é Fulano."]
 
 
 def test_fontes_concordantes_a_fala_e_a_resposta_extraida(cliente, consultas, vereditos):
     _busca_e_resposta(cliente, consultas, " é Dorival Júnior.")
-    vereditos[1].append(llm._Consenso("Segundo uma busca na internet, o técnico é Ancelotti."))
+    vereditos[1].append(llm._Consenso("O técnico é Ancelotti."))
     itens = _gerar_com(fala="Quem é o atual técnico da seleção?")
     textos = [x for x in itens if isinstance(x, str)]
-    assert textos == ["Segundo uma busca na internet, o técnico é Ancelotti."]
+    assert textos == ["O técnico é Ancelotti."]
 
 
 def _extracao(cliente, *jsons):
@@ -508,7 +484,7 @@ def test_extracao_com_saida_restrita_e_fontes_concordantes(cliente, wikipedia):
         '{"respostas": [{"fonte": 1, "resposta": "Emmanuel Macron"}, '
         '{"fonte": 2, "resposta": "Macron"}, {"fonte": 3, "resposta": ""}], "assunto": "x"}',
     )
-    assert _conferir() == llm._Consenso("Segundo uma busca, o presidente é Emmanuel Macron.")
+    assert _conferir() == llm._Consenso("O presidente é Emmanuel Macron.")
     pedido = pedidos[0]
     assert pedido["temperature"] == 0
     assert pedido["extra_body"]["structured_outputs"] == {"json": llm._ESQUEMA_EXTRACAO}
@@ -623,8 +599,7 @@ def test_clima_com_dados_tem_a_fala_montada_pelo_servidor(cliente, consultas):
     itens = _gerar_com(TODAS, fala="Vai chover amanhã?")
     assert len(pedidos) == 1  # sem a segunda requisição
     assert [x for x in itens if isinstance(x, str)] == [
-        "Segundo a previsão do tempo, em Goiânia, amanhã deve chover: a chance de chuva é "
-        "de 97%, com trovoadas."
+        "Amanhã em Goiânia deve chover: a chance de chuva é de 97%, com trovoadas."
     ]
 
 

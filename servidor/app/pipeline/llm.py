@@ -96,13 +96,11 @@ async def _fluxo(
     config: Config,
     chamadas: dict[int, dict] | None = None,
     oferecidas: Sequence[dict] = (),
-    continuar: bool = False,
     obrigatoria: str | None = None,
 ) -> AsyncIterator[str | Espera]:
     """Uma requisição em fluxo: devolve o texto e acumula em `chamadas` as chamadas
     das ferramentas `oferecidas`. Ao começar uma chamada de ferramenta de rede, devolve
-    Espera (antes dos argumentos). Com `continuar`, a última mensagem (do assistente)
-    é continuada em vez de começar uma resposta nova. Com `obrigatoria`, o modelo tem
+    Espera (antes dos argumentos). Com `obrigatoria`, o modelo tem
     de chamar essa ferramenta (tool_choice nomeado) e não diz nada antes."""
     ferramentas = {}
     if oferecidas:
@@ -111,8 +109,6 @@ async def _fluxo(
             escolha = {"type": "function", "function": {"name": obrigatoria}}
         ferramentas = {"tools": list(oferecidas), "tool_choice": escolha}
     extra = _SEM_RACIOCINIO
-    if continuar:
-        extra = extra | {"continue_final_message": True, "add_generation_prompt": False}
     fluxo = await cliente.chat.completions.create(
         model=modelo,
         messages=mensagens,
@@ -289,7 +285,7 @@ async def conferir(
             log.info(
                 "busca: %d fontes concordam; a fala sai da resposta extraída", len(grupo.fontes)
             )
-            return _Consenso(divergencia.fala(pergunta, grupo.completa, busca.fonte or "a busca"))
+            return _Consenso(divergencia.fala(pergunta, grupo.completa))
         return None
     log.info("busca: %d respostas diferentes em %d fontes", len(grupos), len(pares))
     if "wikipedia" not in config.ferramentas:
@@ -343,57 +339,42 @@ async def _depois_das_consultas(
     consultas: list[Consulta],
     conferencia: asyncio.Task | None = None,
 ) -> AsyncIterator[str | Divergencia | Consulta]:
-    """Segunda requisição, sem ferramentas, com os resultados. Se alguma fonte deu
-    resultado, a fala começa citando-a ("Segundo a Wikipédia,"): o texto vai na
-    mensagem do assistente e o LLM continua a frase. A citação só sai junto com o
-    primeiro pedaço do LLM; se a continuação vier vazia, repete sem a citação.
+    """Segunda requisição, sem ferramentas, com os resultados. O robô não cita a fonte:
+    a resposta vai direto ao fato (e limpar_para_voz tira citações que escaparem).
 
     `conferencia` (conferir, em paralelo) é esperada quando chega o primeiro pedaço:
     se 2 ou mais fontes concordam, a fala é a resposta extraída (sem o LLM); se 2 ou
     mais divergem e a Wikipédia não desempata, a geração para e o robô
     diz FALA_DIVERGENTE, sem afirmar nenhuma; se ela desempata, a fala recomeça só com
-    os dados da Wikipédia ("Segundo a Wikipédia, …")."""
-    citacao = ferramentas_rede.citacao(consultas)
-    tentativas = [(mensagens + [{"role": "assistant", "content": citacao}], citacao)]
-    if not citacao:
-        tentativas = []
-    tentativas.append((mensagens, None))
-    for pedido, citar in tentativas:
-        comecou = False
-        fluxo = _fluxo(cliente, modelo, pedido, config, continuar=citar is not None)
-        async with aclosing(_texto_limpo(fluxo)) as pedacos:
-            async for pedaco in pedacos:
-                if not comecou and _TEM_TEXTO.search(pedaco):
-                    comecou = True
-                    veredito = await _veredito(conferencia, config)
-                    if isinstance(veredito, Divergencia):
-                        log.info("resultados da busca divergem; o robô não afirma nenhum")
-                        yield veredito
-                        yield FALA_DIVERGENTE
-                        return
-                    if isinstance(veredito, _Consenso):
-                        yield veredito.fala
-                        return
-                    if isinstance(veredito, _Desempate):
-                        yield veredito.wikipedia  # vai para o registro do turno
-                        async for p in _depois_das_consultas(
-                            cliente,
-                            modelo,
-                            _so_a_wikipedia(mensagens, veredito),
-                            config,
-                            [veredito.wikipedia],
-                        ):
-                            yield p
-                        return
-                    if citar:
-                        # A continuação às vezes já vem com o espaço; outras, não.
-                        yield citar if pedaco[:1].isspace() else f"{citar} "
-                if comecou:
-                    yield pedaco
-        if comecou:
-            return
-        if citar:
-            log.warning("o LLM não continuou a citação; repetindo sem ela")
+    os dados da Wikipédia."""
+    comecou = False
+    fluxo = _fluxo(cliente, modelo, mensagens, config)
+    async with aclosing(_texto_limpo(fluxo)) as pedacos:
+        async for pedaco in pedacos:
+            if not comecou and _TEM_TEXTO.search(pedaco):
+                comecou = True
+                veredito = await _veredito(conferencia, config)
+                if isinstance(veredito, Divergencia):
+                    log.info("resultados da busca divergem; o robô não afirma nenhum")
+                    yield veredito
+                    yield FALA_DIVERGENTE
+                    return
+                if isinstance(veredito, _Consenso):
+                    yield veredito.fala
+                    return
+                if isinstance(veredito, _Desempate):
+                    yield veredito.wikipedia  # vai para o registro do turno
+                    async for p in _depois_das_consultas(
+                        cliente,
+                        modelo,
+                        _so_a_wikipedia(mensagens, veredito),
+                        config,
+                        [veredito.wikipedia],
+                    ):
+                        yield p
+                    return
+            if comecou:
+                yield pedaco
 
 
 def _conferir(

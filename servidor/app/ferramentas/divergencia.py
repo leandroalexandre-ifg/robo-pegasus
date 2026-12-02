@@ -114,14 +114,18 @@ _PLURAL = re.compile(
 )
 
 
-def fala(pergunta: str, resposta: str, fonte: str) -> str:
+def _maiuscula(texto: str) -> str:
+    return texto[:1].upper() + texto[1:]
+
+
+def fala(pergunta: str, resposta: str) -> str:
     """A resposta dita pelo robô quando as fontes concordam, montada aqui e não pelo LLM
-    (o 9B dizia "Dorival Júnior" com duas fontes dizendo Carlo Ancelotti):
-    "quem é o atual técnico da seleção?" → "Segundo uma busca na internet, o atual
-    técnico da seleção é Carlo Ancelotti." Fora desse molde, "… a resposta é X."."""
+    (o 9B dizia "Dorival Júnior" com duas fontes dizendo Carlo Ancelotti), direto ao
+    fato e sem citar a fonte: "quem é o atual técnico da seleção?" → "O atual técnico
+    da seleção é Carlo Ancelotti." Fora desse molde, "A resposta é X."."""
     resposta = resposta.strip().rstrip(".")
     if m := _PERGUNTA.match(pergunta):
-        return f"Segundo {fonte}, {m['sujeito'].rstrip('.!')} é {resposta}."
+        return f"{_maiuscula(m['sujeito'].rstrip('.!'))} é {resposta}."
     if m := _PLURAL.match(pergunta):
-        return f"Segundo {fonte}, {m['sujeito'].rstrip('.!')} são {resposta}."
-    return f"Segundo {fonte}, a resposta é {resposta}."
+        return f"{_maiuscula(m['sujeito'].rstrip('.!'))} são {resposta}."
+    return f"A resposta é {resposta}."

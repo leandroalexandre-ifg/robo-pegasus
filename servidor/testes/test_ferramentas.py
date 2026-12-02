@@ -4,7 +4,7 @@ import pytest
 
 from app import ferramentas
 from app.config import carregar_config
-from app.ferramentas import Consulta, busca, clima, wikipedia
+from app.ferramentas import busca, clima, wikipedia
 from app.ferramentas.rede import Resultado
 
 
@@ -12,12 +12,9 @@ def _config(**amb):
     return carregar_config({"PEGASUS_FERRAMENTAS": "clima,wikipedia,busca_web"} | amb)
 
 
-def test_citacao():
-    c = [Consulta("wikipedia", True, "x", "a Wikipédia", 1)]
-    assert ferramentas.citacao(c) == "Segundo a Wikipédia,"
-    c.append(Consulta("clima", True, "x", "a previsão do tempo", 1))
-    assert ferramentas.citacao(c) == "Segundo a Wikipédia e a previsão do tempo,"
-    assert ferramentas.citacao([Consulta("clima", False, "x", None, 1)]) is None
+def test_prompt_pede_resposta_sem_citar_a_fonte():
+    texto = ferramentas.prompt(_config())
+    assert "sem citar" in texto and "Wikipédia, busca" in texto
 
 
 def test_executar_passa_os_argumentos(monkeypatch):
