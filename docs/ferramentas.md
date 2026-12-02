@@ -2,6 +2,41 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Cargos pelo Wikidata (2026-12-02, noite)
+
+`ferramentas/wikidata.py`, ligado junto com a `wikipedia`. A pergunta é reconhecida por regra (`wikidata.pedido`): "quem é o (atual) prefeito/governador/presidente/primeiro-ministro/rei/rainha de X" e "quem é o papa".
+
+| Cargo | Propriedade | Lugar (P31) |
+| --- | --- | --- |
+| prefeito | P6, chefe de governo | município (nem país nem estado) |
+| governador | P6 | estado (unidade federativa, estado dos EUA, estado federado) |
+| presidente, rei, rainha | P35, chefe de Estado | país ou Estado soberano |
+| primeiro-ministro | P6 | país ou Estado soberano |
+| papa | P35 | Vaticano (Q237, fixo) |
+
+- Pedidos: `wbsearchentities` (o lugar, 3 candidatos), `wbgetclaims` do cargo e do P31 de cada candidato (em paralelo) e `wbgetentities` (o nome da pessoa). Destino fixo `www.wikidata.org`; o lugar vai só como texto de busca. Limite da Wikipédia (2 s); cache de 6 h.
+- Vale a declaração sem data de fim (P582) e não depreciada; entre várias, a preferida e, empatando, a de início (P580) mais recente.
+- Frase do servidor, sem fonte: "O prefeito de Goiânia é Sandro Mabel."; rei e rainha viram "Quem reina na Dinamarca é Frederico X." (o P35 não diz se é rei ou rainha).
+- Sem o dado (Inhumas não tem P6; o Senado não é país), com falha ou fora do limite: segue o caminho de antes, com a busca na web obrigatória.
+- Grafias: o "Guiânia" vinha do Whisper, e o LLM só repetia. O dicionário agora corrige a transcrição em `stt.transcrever`, o que vale para todos os caminhos, inclusive a palavra de ativação.
+
+**Teste** (10 perguntas de cargos, 9B, 3 rodadas):
+
+| Pergunta (quem é o atual…) | Caminho | Resposta |
+| --- | --- | --- |
+| presidente da França | Wikidata | Emmanuel Macron |
+| presidente do Brasil | Wikidata | Luiz Inácio Lula da Silva |
+| governador de Goiás | Wikidata | Ronaldo Caiado (a busca dizia Daniel Vilela; ver abaixo) |
+| prefeito de Goiânia | Wikidata | Sandro Mabel (depois da correção do "Guiânia") |
+| papa | Wikidata | Leão XIV |
+| secretário-geral da ONU | busca (fora do Wikidata) | António Guterres |
+| primeiro-ministro do Reino Unido | Wikidata | Andy Burnham |
+| presidente dos Estados Unidos | Wikidata | Donald Trump |
+| técnico da seleção brasileira | busca (fora do Wikidata) | Carlo Ancelotti numa rodada; "não achei" em outra |
+| presidente do Senado | Wikidata sem o dado → busca | "não encontrei" |
+
+Resposta pelo Wikidata (fala até a resposta, 19 turnos): mediana em torno de 1,2 s, contra 2,2 s com a busca. Riscos: o Wikidata pode estar atrasado (Goiás: a declaração de Ronaldo Caiado não tem data de fim) e é o dado dele que vale, sem conferência; na 3ª rodada o Whisper ouviu "Gurias" em vez de "Goiás", e a pergunta foi para a busca.
+
 ## Sem citar fontes (2026-12-02, noite)
 
 O robô não diz mais de onde veio a informação: a resposta vai direto ao fato. Antes, a segunda requisição (depois das ferramentas) começava com "Segundo a Wikipédia," via `continue_final_message`; isso saiu.
