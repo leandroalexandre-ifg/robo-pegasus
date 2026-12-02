@@ -10,7 +10,12 @@ Aqui a pergunta é reconhecida por regra, sem o LLM:
 - primeiro-ministro → chefe de governo (P6) de um país;
 - papa → chefe de Estado (P35) do Vaticano.
 
-Vale a declaração vigente: sem data de fim (P582), não depreciada; entre várias, a
+Para prefeito e governador, vale antes o campo "prefeito" ou "governador" da caixa de
+informações do artigo do lugar na Wikipédia em português (pelo link do item): os
+editores o atualizam antes do Wikidata (em 2026-12, Daniel Vilela em Goiás e Márcio
+Corrêa em Anápolis, que o Wikidata não tinha). Sem o campo, vale o Wikidata.
+
+No Wikidata, vale a declaração vigente: sem data de fim (P582), não depreciada; entre várias, a
 preferida e, empatando, a de início (P580) mais recente. Nos cargos eletivos, a
 declaração só vale se começou há menos de um mandato (MANDATO_ANOS): o Wikidata
 deixava Ronaldo Caiado (início em 2019, sem fim) como governador de Goiás depois da
@@ -25,9 +30,13 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+import httpx
+
 from app.ferramentas.rede import Cache, Resultado, obter_json
 
 API = "https://www.wikidata.org/w/api.php"
+WIKIPEDIA = "https://pt.wikipedia.org/w/api.php"
+CAMPOS = {"municipio": "prefeito", "estado": "governador"}  # campo da caixa de informações
 FONTE = "a Wikipédia"  # nome interno (registro); o robô não cita fontes em voz
 
 CHEFE_DE_GOVERNO, CHEFE_DE_ESTADO = "P6", "P35"
@@ -220,28 +229,120 @@ async def _nome(item: str) -> str | None:
     return None
 
 
+async def _titulos(itens: list[str]) -> dict[str, str]:
+    """Item → título do artigo na Wikipédia em português."""
+    if not itens:
+        return {}
+    dados = await obter_json(
+        API,
+        {
+            "action": "wbgetentities",
+            "ids": "|".join(itens),
+            "props": "sitelinks",
+            "sitefilter": "ptwiki",
+            "format": "json",
+        },
+    )
+    entidades = (dados or {}).get("entities") or {}
+    titulos = {}
+    for item in itens:
+        links = (entidades.get(item) or {}).get("sitelinks") or {}
+        if isinstance(titulo := (links.get("ptwiki") or {}).get("title"), str):
+            titulos[item] = titulo
+    return titulos
+
+
+_SUBPREDEFINICAO = re.compile(r"\{\{\s*(Info/[^{}|\n]+/[^{}|\n]+?)\s*\}\}")
+_NOME = re.compile(r"[^\W\d_](?:[^\W\d_]|[ .'-])*", re.UNICODE)
+_SEM_OCUPANTE = frozenset({"nenhum", "nenhuma", "vago", "vaga", "n/a"})
+
+
+def campo(wikitexto: str, nome: str) -> str | None:
+    """O valor cru do campo ("| prefeito = [[Sandro Mabel]]"), ou, na Info/Assentamento,
+    o líder_nomeN cujo líder_títuloN fala do cargo."""
+    if m := re.search(rf"^\s*\|\s*{nome}\s*=(.*)$", wikitexto, re.M | re.I):
+        return m[1]
+    for t in re.finditer(r"^\s*\|\s*líder_título(\d*)\s*=(.*)$", wikitexto, re.M):
+        if re.search(nome, t[2], re.I):
+            n = re.search(rf"^\s*\|\s*líder_nome{t[1]}\s*=(.*)$", wikitexto, re.M)
+            return n[1] if n else None
+    return None
+
+
+def limpar_nome(valor: str) -> str | None:
+    """ "[[Bruno Soares Reis|Bruno Reis]]<ref>…</ref> (PL)" → "Bruno Reis". Só fica o que
+    é nome (letras, espaço, ponto, apóstrofo, hífen); o resto descarta o valor."""
+    v = re.sub(r"<!--.*?-->|<ref[^>]*/>|<ref[^>]*>.*?</ref>|<ref[^>]*>.*$", "", valor, flags=re.S)
+    v = re.split(r"<br\s*/?>|\(|,|;", v)[0]
+    while (sem := re.sub(r"\{\{[^{}]*\}\}", "", v)) != v:
+        v = sem
+    v = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", r"\1", v)
+    v = re.sub(r"'{2,}", "", v).strip()
+    if not v or v.casefold() in _SEM_OCUPANTE or not _NOME.fullmatch(v) or len(v) > 80:
+        return None
+    return v
+
+
+async def _wikitexto(titulo: str) -> str:
+    dados = await obter_json(
+        WIKIPEDIA,
+        {
+            "action": "parse",
+            "page": titulo,
+            "prop": "wikitext",
+            "section": "0",
+            "redirects": "1",
+            "format": "json",
+            "formatversion": "2",
+        },
+    )
+    texto = ((dados or {}).get("parse") or {}).get("wikitext")
+    return texto if isinstance(texto, str) else ""
+
+
+async def _da_caixa(titulo: str, nome_campo: str) -> str | None:
+    """O ocupante pelo campo da caixa de informações; None sem o campo ou com falha
+    (aí vale o Wikidata). As cidades grandes guardam a caixa numa predefinição à parte
+    ("{{Info/Município do Brasil/São Paulo}}")."""
+    try:
+        texto = await _wikitexto(titulo)
+        valor = campo(texto, nome_campo)
+        if valor is None and (m := _SUBPREDEFINICAO.search(texto)):
+            valor = campo(await _wikitexto(f"Predefinição:{m[1]}"), nome_campo)
+    except (httpx.HTTPError, ValueError):
+        return None
+    return limpar_nome(valor) if valor else None
+
+
 async def _ocupante(p: Pedido) -> tuple[str, str] | None:
-    """(item da pessoa, nome do lugar) ou None."""
+    """(nome da pessoa, nome do lugar) ou None."""
     if p.tipo == "vaticano":
         candidatos = [(VATICANO, "")]
     else:
         candidatos = await _candidatos(p.lugar)
-    # O cargo e o tipo de cada candidato, todos em paralelo (só as duas propriedades).
+    nome_campo = CAMPOS.get(p.tipo)
+    # O cargo e o tipo de cada candidato, todos em paralelo (só as duas propriedades),
+    # e, para prefeito e governador, os títulos dos artigos.
     pedidos = [
         asyncio.gather(_declaracoes(item, p.propriedade), _declaracoes(item, INSTANCIA))
         for item, _ in candidatos
     ]
-    for (_, rotulo), (cargo, instancias) in zip(
-        candidatos, await asyncio.gather(*pedidos), strict=True
-    ):
+    titulos, *respostas = await asyncio.gather(
+        _titulos([i for i, _ in candidatos] if nome_campo else []), *pedidos
+    )
+    for (item, rotulo), (cargo, instancias) in zip(candidatos, respostas, strict=True):
         tipos = {i for d in instancias if (i := _valor(d))}
         if not (p.tipo == "vaticano" or _serve(p.tipo, tipos)):
             continue
+        if nome_campo and (titulo := titulos.get(item)):
+            if nome := await _da_caixa(titulo, nome_campo):
+                return nome, rotulo
         if not (melhor := _melhor(cargo)):
             continue
         if p.cargo not in VITALICIOS and not recente(melhor):
             return None  # o lugar é esse, mas o dado pode estar velho: fica para a busca
-        return _valor(melhor), rotulo
+        nome = await _nome(_valor(melhor))
+        return (nome, rotulo) if nome else None
     return None
 
 
@@ -256,8 +357,7 @@ async def wikidata(p: Pedido) -> Resultado:
         return guardado
     nome = None
     if achado := await _ocupante(p):
-        pessoa, lugar = achado
-        nome = await _nome(pessoa)
+        nome, lugar = achado
     if not nome:
         resultado = Resultado(json.dumps({"erro": "sem o dado"}, ensure_ascii=False))
     else:
