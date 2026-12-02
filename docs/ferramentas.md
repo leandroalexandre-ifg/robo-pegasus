@@ -2,6 +2,35 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Regras do servidor para o 9B (2026-12-02)
+
+Com o Qwen3.5 9B no lugar do 27B, quatro erros apareceram nas 10 perguntas rápidas: "sete vezes oito dá quarenta e oito", piada sem sentido, consulta à Wikipédia sobre luto para "o meu cachorro morreu ontem" e nenhuma consulta para "vai chover amanhã?". Em vez de depender do modelo, o servidor classifica a fala por palavras (`servidor/app/pipeline/regras.py`) e decide o caminho:
+
+| Regra | Quando | O que acontece |
+| --- | --- | --- |
+| Emocional | morreu, triste, medo, sozinho, saudade… **e** a pessoa fala de si (eu, meu, estou…) | sem ferramentas, pedido de acolher em uma ou duas frases junto da fala, rosto triste (sem o pedido de emoção ao LLM) |
+| Piada / curiosidade | piada, charada, adivinha, curiosidade, coisa interessante | o servidor escolhe da lista curada `servidor/app/persona/piadas.toml`, sem o LLM, evitando as já ditas na conversa; rosto feliz ou surpreso |
+| Conta | número, operador (vezes, mais, menos, dividido, x, %) e número; metade de, ao quadrado | `calcular` obrigatória; a fala é montada pelo servidor ("15 por cento de 200 dá 30.") e lida pelo `voz.py` |
+| Clima | chover, chuva, temperatura, frio, calor, previsão; "tempo" com amanhã, hoje, fim de semana | `clima` obrigatória; a cidade só vale se foi dita na conversa, senão vale `PEGASUS_CIDADE` |
+
+A ordem é essa: "estou triste porque choveu" é emocional. "Mais" e "menos" sozinhos não são conta ("me conta mais"); "Tiradentes morreu como?" não é emocional; "por que chove?" não é clima. A regra aplicada vai no `turnos.jsonl` (campo `regra`).
+
+**`calcular`.** O modelo só escreve a expressão; o servidor percorre a árvore do `ast` aceitando números, `+ - * / ( )`, potência até 12 e `%`, sem `eval`. Resultado até 10^15. A primeira versão devolvia o resultado ao LLM numa segunda requisição: a conta saía certa, mas o 9B errava os números por extenso ("Dezoito por cento de duzentos", "Cento dividido por quatro dá vintecinco"), mesmo pedindo algarismos. Por isso a fala passou a ser montada no servidor, o que também poupa uma requisição.
+
+**Resultado** (`comparar_modelos.py --regras`: as 10 perguntas rápidas e 10 novas, voz do Piper, 9B a 0,43 da GPU):
+
+| Medida | 9B sem regras (10 perguntas) | 9B com regras (20 perguntas) |
+| --- | --- | --- |
+| Ferramenta certa | 8 de 10 | 20 de 20 |
+| Emoção esperada | 3 de 3 | 9 de 9 |
+| Contas certas | 0 de 1 | 4 de 4 |
+| 1º áudio, mediana / p90 | 734 / 774 ms | 736 / 753 ms |
+| Resposta de conta, mediana | 753 ms (errada) | 736 ms |
+| Resposta com clima, mediana | 907 ms | 725 ms |
+| Resposta com busca, mediana | 1658 ms | 1732 ms |
+
+Falhas que ficam: a conferência de divergência marcou "quem é o atual presidente da França?" como divergente numa rodada (na anterior respondeu Macron); numa rodada o 9B se contradisse no clima ("não fará calor… até 31 graus"). Os 20 casos revisados estão em `servidor/dados/exemplos_ft/` para o fine-tuning.
+
 ## Busca obrigatória, divergência, voz e ativação (2026-11-13, fim da tarde)
 
 **Busca obrigatória.** Com termo de tempo ou atualidade na fala, detectado no servidor, a requisição vai com `tool_choice` nomeado para a `busca_web`. Mesmas 10 perguntas, 3 vezes cada: busca em 30 de 30, sem nada dito antes da consulta (era 1 de 30 de memória). Gerar os argumentos leva o mesmo que antes (~370–470 ms do nome da ferramenta ao fim da chamada). Falas como "quem é a Cora Coralina?" passam a ir à busca em vez da Wikipédia.

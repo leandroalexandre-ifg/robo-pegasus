@@ -113,7 +113,8 @@ Regras do servidor:
 
 ## Ferramentas de internet do LLM
 
-- `PEGASUS_FERRAMENTAS=data_hora,clima,wikipedia,busca_web` (vazio desliga). Código em `servidor/app/ferramentas/`.
+- `PEGASUS_FERRAMENTAS=data_hora,clima,wikipedia,busca_web,calcular` (vazio desliga). Código em `servidor/app/ferramentas/`.
+- **Regras do servidor** (`pipeline/regras.py`, valem antes do LLM): conta obriga `calcular` (avaliada com `ast`, sem `eval`; a fala "7 vezes 8 dá 56." é montada no servidor); clima obriga `clima` (cidade só se dita na conversa); fala emocional vai sem ferramentas, com pedido de acolher e rosto triste; piada e curiosidade saem de `persona/piadas.toml`, sem o LLM. Detalhes e medições em `docs/ferramentas.md`.
 - `data_hora` não é ferramenta: a fala atual vai ao LLM com `[agora: …]` na frente (fuso `PEGASUS_FUSO`), sem rodada extra.
 - `clima` (Open-Meteo, cidade padrão `PEGASUS_CIDADE=Goiânia`), `wikipedia` (pt.wikipedia) e `busca_web` (SearXNG local) são oferecidas na requisição da fala. Ao chamar uma, o robô diz "Deixa eu ver…" (já sintetizada), consulta com limite (clima 2,5 s, wikipedia 2 s, busca 3 s; 4 s no total) e responde numa segunda requisição **sem ferramentas**, começando pela fonte ("Segundo a Wikipédia, …", via `continue_final_message`).
 - Busca obrigatória: se a fala tem termo de tempo ou atualidade (`ferramentas/atualidade.py`: atual, placar, resultado, preço, notícia; e último, hoje, agora, "quem é o/a" fora de conversa pessoal), a requisição vai com `tool_choice` nomeado para a `busca_web`. Hora, data, clima e contas ficam de fora.
