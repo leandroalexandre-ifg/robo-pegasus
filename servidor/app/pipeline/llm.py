@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from app.ferramentas import (
     Espera,
     atualidade,
     divergencia,
+    wikidata,
 )
 from app.ferramentas.agora import agora
 from app.ferramentas.atualidade import _normalizar
@@ -459,6 +461,20 @@ ACOLHER = (
 _OBRIGATORIAS = {Intencao.CONTA: "calcular", Intencao.CLIMA: "clima"}
 
 
+async def _cargo(pedido: wikidata.Pedido, config: Config) -> Consulta:
+    """Consulta o Wikidata com o limite da Wikipédia; a Consulta vai para o registro."""
+    t = time.perf_counter()
+    try:
+        async with asyncio.timeout(config.wikipedia_limite_s):
+            r = await wikidata.wikidata(pedido)
+    except Exception as e:  # rede, HTTP, JSON ou limite: a busca na web fica de reserva
+        ms = round((time.perf_counter() - t) * 1000)
+        log.warning("wikidata falhou em %d ms: %s", ms, type(e).__name__)
+        return Consulta("wikidata", False, '{"erro": "consulta indisponível agora"}', None, ms)
+    ms = round((time.perf_counter() - t) * 1000)
+    return Consulta("wikidata", True, r.texto, r.fonte, ms, r.dados)
+
+
 async def gerar(
     texto_usuario: str, config: Config, historico: Historico = ()
 ) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia]:
@@ -489,6 +505,21 @@ async def gerar(
         tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
         yield piadas.escolher(tipo, (robo for _, robo in historico))
         return
+
+    if (
+        intencao is Intencao.LIVRE
+        and "wikipedia" in config.ferramentas
+        and (cargo := wikidata.pedido(texto_usuario))
+    ):
+        # Quem ocupa um cargo agora: o Wikidata responde e o servidor monta a frase.
+        yield Espera("wikidata")
+        consulta = await _cargo(cargo, config)
+        yield consulta
+        if isinstance(consulta.dados, dict) and (pronta := consulta.dados.get("fala")):
+            log.info("cargo respondido pelo Wikidata em %d ms", consulta.ms)
+            yield pronta
+            return
+        log.info("cargo sem o dado no Wikidata; a busca na web fica de reserva")
 
     cliente, modelo = await _preparar(config)
     rede = ferramentas_rede.ativas_de_rede(config)

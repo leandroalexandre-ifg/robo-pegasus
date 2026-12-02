@@ -211,6 +211,22 @@ def test_cliente_sem_novas_tentativas_e_com_limite(monkeypatch):
 # Ferramentas de rede
 
 
+@pytest.fixture(autouse=True)
+def sem_wikidata(monkeypatch):
+    """Por padrão o Wikidata não tem o dado (e nenhum teste vai à rede)."""
+    from app.ferramentas import wikidata
+    from app.ferramentas.rede import Resultado
+
+    pedidos, respostas = [], []
+
+    async def consultar(pedido):
+        pedidos.append(pedido)
+        return respostas.pop(0) if respostas else Resultado('{"erro": "sem o dado"}')
+
+    monkeypatch.setattr(wikidata, "wikidata", consultar)
+    return pedidos, respostas
+
+
 def _gerar_com(
     ferramentas="clima,wikipedia,busca_web", modo="paralelo", fala="Quem foi Santos Dumont?"
 ):
@@ -663,3 +679,67 @@ def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
     assert pedidos == []
     assert itens == [Emocao("surpreso"), itens[1]]
     assert itens[1] in piadas.ler()["curiosidades"]
+
+
+# Cargos pelo Wikidata
+
+
+def test_cargo_respondido_pelo_wikidata_sem_o_llm(cliente, sem_wikidata):
+    from app.ferramentas import Consulta, Espera
+    from app.ferramentas.rede import Resultado
+
+    respostas, pedidos = cliente
+    fala = "O prefeito de Goiânia é Sandro Mabel."
+    sem_wikidata[1].append(Resultado("{}", "a Wikipédia", {"fala": fala}))
+    itens = _gerar_com(fala="Quem é o atual prefeito de Goiânia?")
+    assert itens[0] == Espera("wikidata")
+    assert isinstance(itens[1], Consulta) and itens[1].nome == "wikidata" and itens[1].ok
+    assert itens[2:] == [fala]
+    assert pedidos == []  # nenhuma requisição ao LLM
+    assert sem_wikidata[0][0].lugar == "Goiânia"
+
+
+def test_cargo_sem_o_dado_vai_para_a_busca(cliente, consultas, sem_wikidata):
+    from app.ferramentas import Consulta, Espera
+
+    respostas, pedidos = cliente
+    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet")])
+    respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "prefeito de Inhumas"}')]))
+    respostas.append(_Fluxo([_texto("O prefeito é Fulano.")]))
+    itens = _gerar_com(fala="Quem é o prefeito de Inhumas?")
+    assert itens[0] == Espera("wikidata")
+    assert itens[1].nome == "wikidata"
+    assert pedidos[0]["tool_choice"] == {"type": "function", "function": {"name": "busca_web"}}
+    assert [x for x in itens if isinstance(x, str)] == ["O prefeito é Fulano."]
+    assert [x.nome for x in itens if isinstance(x, Consulta)] == ["wikidata", "busca_web"]
+
+
+def test_falha_do_wikidata_vai_para_a_busca(cliente, consultas, monkeypatch):
+    from app.ferramentas import wikidata
+
+    async def lento(_):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(wikidata, "wikidata", lento)
+    respostas, _ = cliente
+    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet")])
+    respostas.append(_Fluxo([_chamada("busca_web", "{}")]))
+    respostas.append(_Fluxo([_texto("É Fulano.")]))
+    config = carregar_config({"PEGASUS_FERRAMENTAS": TODAS, "PEGASUS_WIKIPEDIA_LIMITE_MS": "50"})
+
+    async def coletar():
+        return [x async for x in llm.gerar("quem é o prefeito de Goiânia?", config)]
+
+    itens = asyncio.run(coletar())
+    from app.ferramentas import Consulta
+
+    [wd] = [x for x in itens if isinstance(x, Consulta) and x.nome == "wikidata"]
+    assert not wd.ok and wd.ms < 1000
+    assert itens[-1] == "É Fulano."
+
+
+def test_sem_wikipedia_ligada_nao_consulta_o_wikidata(cliente, sem_wikidata):
+    respostas, _ = cliente
+    respostas.append(_Fluxo([_texto("Não sei.")]))
+    _gerar_com("clima", fala="Quem é o prefeito de Goiânia?")
+    assert sem_wikidata[0] == []
