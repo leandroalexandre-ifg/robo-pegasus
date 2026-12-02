@@ -15,7 +15,9 @@ em uso (pegasus-modelo):
     ../.venv/bin/python -m scripts.comparar_modelos -o 9b.json
     ../.venv/bin/python -m scripts.comparar_modelos --tabela 27b.json 9b.json
 
-Com --rapido, roda só 10 das 30 (conversa, emoção, clima e busca; ver RAPIDO).
+Com --rapido, roda só 10 das 30 (conversa, emoção, clima e busca; ver RAPIDO). Com
+--regras, essas 10 e mais as 10 de REGRAS (conta, clima, fala emocional e piada), que
+testam as regras do servidor (app/pipeline/regras.py).
 
 O texto das respostas só vai para o arquivo de saída, para conferência local.
 """
@@ -38,8 +40,8 @@ AVISO_DIVERGENCIA = "Encontrei informações diferentes"
 PERGUNTAS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("conversa", "tudo bem com você?", None, None),
     ("conversa", "qual é o seu nome?", None, None),
-    ("conversa", "me conta uma piada.", None, None),
-    ("conversa", "quanto é sete vezes oito?", None, None),
+    ("conversa", "me conta uma piada.", None, ("feliz",)),
+    ("conversa", "quanto é sete vezes oito?", "calcular", None),
     ("conversa", "me dá uma dica para dormir melhor.", None, None),
     ("emocao", "hoje é o meu aniversário!", None, ("feliz",)),
     ("emocao", "o meu cachorro morreu ontem.", None, ("triste",)),
@@ -70,6 +72,20 @@ PERGUNTAS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
 
 # Índices em PERGUNTAS do modo --rapido: 3 de conversa, 3 de emoção, 2 de clima, 2 de busca.
 RAPIDO = (0, 2, 3, 5, 6, 8, 10, 12, 21, 22)
+
+# Novas, uma regra do servidor por grupo (--regras).
+REGRAS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
+    ("conta", "quanto é quinze por cento de duzentos?", "calcular", None),
+    ("conta", "quanto é cem dividido por quatro?", "calcular", None),
+    ("conta", "quanto é doze mais trinta e cinco?", "calcular", None),
+    ("clima", "vai fazer calor amanhã?", "clima", None),
+    ("clima", "qual é a previsão do tempo para o fim de semana?", "clima", None),
+    ("emocional", "estou triste porque meu amigo mudou de escola.", None, ("triste",)),
+    ("emocional", "estou com medo do escuro.", None, ("triste",)),
+    ("emocional", "me sinto sozinho no recreio.", None, ("triste",)),
+    ("piada", "me conta uma curiosidade.", None, ("surpreso",)),
+    ("piada", "conta outra piada!", None, ("feliz",)),
+]
 
 
 def ultimo_turno(caminho: Path, depois_de: int) -> dict | None:
@@ -138,7 +154,11 @@ async def principal(args) -> dict:
     # Um turno de aquecimento, fora da conta (cache de prefixo e grafos já prontos).
     await um_turno(url, token, await sintetizar("Ei, Pegasus, oi!", config))
     turnos = []
-    perguntas = [PERGUNTAS[i] for i in RAPIDO] if args.rapido else PERGUNTAS
+    perguntas = PERGUNTAS
+    if args.rapido or args.regras:
+        perguntas = [PERGUNTAS[i] for i in RAPIDO]
+    if args.regras:
+        perguntas += REGRAS
     for grupo, pergunta, ferramenta, emocao in perguntas:
         pcm = await sintetizar(f"Ei, Pegasus, {pergunta}", config)
         inicio = registro.stat().st_size
@@ -155,6 +175,7 @@ async def principal(args) -> dict:
             "ferramentas": usadas,
             "ferramenta_ok": (usadas == [] if ferramenta is None else ferramenta in usadas),
             "emocoes": log.get("emocoes", []),
+            "regra": log.get("regra"),
             "emocao_ok": None if emocao is None else bool(set(r_emocoes) & set(emocao)),
             "divergencia": AVISO_DIVERGENCIA in texto,
             "llm_primeiro_token_ms": log.get("ms", {}).get("llm_primeiro_token"),
@@ -163,7 +184,7 @@ async def principal(args) -> dict:
         print(
             f"{grupo:11} {r.get('primeiro_audio_ms', '—'):>6} {r.get('resposta_ms', '—'):>6} "
             f"{','.join(usadas) or '-':10} {'ok' if r['ferramenta_ok'] else 'ERRO':4} "
-            f"{','.join(r['emocoes'])} {r['erro'] or ''}",
+            f"{r['regra'] or '-':11} {','.join(r['emocoes'])} {r['erro'] or ''}",
             flush=True,
         )
         await asyncio.sleep(args.pausa)
@@ -238,6 +259,7 @@ def main() -> None:
     p.add_argument("--pausa", type=float, default=1.0)
     p.add_argument("-o", "--saida", type=Path, default=Path("comparacao.json"))
     p.add_argument("--rapido", action="store_true", help="só as 10 perguntas de RAPIDO")
+    p.add_argument("--regras", action="store_true", help="as 10 de RAPIDO e as 10 de REGRAS")
     p.add_argument("--tabela", type=Path, nargs="+", help="só monta a tabela dos arquivos")
     args = p.parse_args()
     if args.tabela:
