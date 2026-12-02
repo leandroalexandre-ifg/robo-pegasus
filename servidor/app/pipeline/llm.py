@@ -331,15 +331,21 @@ def _cidade_dita(argumentos: str, texto_usuario: str, historico: Historico) -> s
     return "{}"
 
 
-def _fala_da_conta(consultas: Sequence[Consulta]) -> str | None:
-    """A resposta de uma conta, montada pelo servidor (calcular.fala), sem a segunda
-    requisição: o 9B erra ao escrever os números. None se não foi só uma conta certa."""
-    from app.ferramentas import calcular
+def _fala_pronta(consultas: Sequence[Consulta], texto_usuario: str) -> str | None:
+    """A resposta montada pelo servidor, sem a segunda requisição, quando o turno foi só
+    uma conta (calcular.fala) ou só o clima (clima.fala): o 9B erra ao escrever os
+    números e às vezes os contradiz. None se não for o caso; aí o LLM responde."""
+    from app.ferramentas import calcular, clima
 
-    if len(consultas) != 1 or consultas[0].nome != "calcular" or not consultas[0].ok:
+    if len(consultas) != 1 or not consultas[0].ok:
         return None
-    dados = ferramentas_rede._argumentos(consultas[0].texto)
-    return calcular.fala(str(dados.get("expressao", "")), str(dados.get("resultado", "")))
+    consulta = consultas[0]
+    if consulta.nome == "calcular":
+        dados = ferramentas_rede._argumentos(consulta.texto)
+        return calcular.fala(str(dados.get("expressao", "")), str(dados.get("resultado", "")))
+    if consulta.nome == "clima":
+        return clima.fala(consulta.dados, texto_usuario)
+    return None
 
 
 # Vai na frente da fala emocional, como o "[agora: …]": o prompt de sistema não muda
@@ -427,8 +433,8 @@ async def gerar(
         )
         for consulta in consultas:
             yield consulta
-        if not falou and (conta := _fala_da_conta(consultas)):
-            yield conta
+        if not falou and (pronta := _fala_pronta(consultas, texto_usuario)):
+            yield pronta
             return
         resultados = dict(zip(consultar, (c.texto for c in consultas), strict=False))
         for i in list(consultar)[len(consultas) :]:  # além do máximo por turno

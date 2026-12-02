@@ -499,6 +499,23 @@ def test_clima_so_com_cidade_dita(args, fala, historico, esperado):
     assert llm._cidade_dita(args, fala, historico) == esperado
 
 
+def test_clima_com_dados_tem_a_fala_montada_pelo_servidor(cliente, consultas):
+    from test_clima_fala import DADOS  # testes/ entra no sys.path pelo pytest
+
+    from app.ferramentas import Consulta
+
+    respostas, pedidos = cliente
+    consulta = Consulta("clima", True, "DADOS", "a previsão do tempo", 300, DADOS)
+    consultas[1].append([consulta])
+    respostas.append(_Fluxo([_chamada("clima", "{}")]))
+    itens = _gerar_com(TODAS, fala="Vai chover amanhã?")
+    assert len(pedidos) == 1  # sem a segunda requisição
+    assert [x for x in itens if isinstance(x, str)] == [
+        "Segundo a previsão do tempo, em Goiânia, amanhã deve chover: a chance de chuva é "
+        "de 97%, com trovoadas."
+    ]
+
+
 def test_clima_obrigatorio_descarta_cidade_inventada(cliente, consultas):
     respostas, pedidos = cliente
     feitas, resultado = consultas
