@@ -232,6 +232,14 @@ class _Desempate:
     busca_texto: str
 
 
+@dataclass(frozen=True)
+class _Consenso:
+    """2 ou mais fontes da busca concordam: a fala é a resposta extraída, montada pelo
+    servidor (divergencia.fala), sem o LLM reescrever."""
+
+    fala: str
+
+
 async def extrair_respostas(
     pergunta: str, resultados: str, config: Config
 ) -> tuple[list[tuple[int, str]], str]:
@@ -260,10 +268,11 @@ async def extrair_respostas(
 
 async def conferir(
     pergunta: str, termos: str, busca: Consulta, config: Config
-) -> Divergencia | _Desempate | None:
+) -> Divergencia | _Desempate | _Consenso | None:
     """Confere se as fontes da busca dão respostas diferentes para o mesmo fato.
 
-    None: concordam (ou só uma responde). Se 2 ou mais fontes divergem, a Wikipédia
+    _Consenso: 2 ou mais fontes concordam e nenhuma diverge. None: só uma responde
+    (ou nenhuma); a fala fica com o LLM. Se 2 ou mais fontes divergem, a Wikipédia
     desempata: se a resposta dela coincide com um dos grupos, _Desempate; senão (ou
     sem Wikipédia), Divergencia."""
     respostas, assunto = await asyncio.wait_for(
@@ -276,6 +285,11 @@ async def conferir(
     ]
     grupos = divergencia.agrupar(pares)
     if not divergencia.divergem(grupos):
+        if grupo := divergencia.consenso(grupos):
+            log.info(
+                "busca: %d fontes concordam; a fala sai da resposta extraída", len(grupo.fontes)
+            )
+            return _Consenso(divergencia.fala(pergunta, grupo.completa, busca.fonte or "a busca"))
         return None
     log.info("busca: %d respostas diferentes em %d fontes", len(grupos), len(pares))
     if "wikipedia" not in config.ferramentas:
@@ -335,7 +349,8 @@ async def _depois_das_consultas(
     primeiro pedaço do LLM; se a continuação vier vazia, repete sem a citação.
 
     `conferencia` (conferir, em paralelo) é esperada quando chega o primeiro pedaço:
-    se 2 ou mais fontes divergem e a Wikipédia não desempata, a geração para e o robô
+    se 2 ou mais fontes concordam, a fala é a resposta extraída (sem o LLM); se 2 ou
+    mais divergem e a Wikipédia não desempata, a geração para e o robô
     diz FALA_DIVERGENTE, sem afirmar nenhuma; se ela desempata, a fala recomeça só com
     os dados da Wikipédia ("Segundo a Wikipédia, …")."""
     citacao = ferramentas_rede.citacao(consultas)
@@ -355,6 +370,9 @@ async def _depois_das_consultas(
                         log.info("resultados da busca divergem; o robô não afirma nenhum")
                         yield veredito
                         yield FALA_DIVERGENTE
+                        return
+                    if isinstance(veredito, _Consenso):
+                        yield veredito.fala
                         return
                     if isinstance(veredito, _Desempate):
                         yield veredito.wikipedia  # vai para o registro do turno

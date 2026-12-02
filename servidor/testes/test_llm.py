@@ -458,6 +458,14 @@ def test_wikipedia_desempata_e_a_fala_usa_so_ela(cliente, consultas, vereditos):
     assert [m["content"] for m in ferramenta] == ["Verbete: o presidente é Fulano."]
 
 
+def test_fontes_concordantes_a_fala_e_a_resposta_extraida(cliente, consultas, vereditos):
+    _busca_e_resposta(cliente, consultas, " é Dorival Júnior.")
+    vereditos[1].append(llm._Consenso("Segundo uma busca na internet, o técnico é Ancelotti."))
+    itens = _gerar_com(fala="Quem é o atual técnico da seleção?")
+    textos = [x for x in itens if isinstance(x, str)]
+    assert textos == ["Segundo uma busca na internet, o técnico é Ancelotti."]
+
+
 def _extracao(cliente, *jsons):
     respostas, pedidos = cliente
     for j in jsons:
@@ -500,7 +508,7 @@ def test_extracao_com_saida_restrita_e_fontes_concordantes(cliente, wikipedia):
         '{"respostas": [{"fonte": 1, "resposta": "Emmanuel Macron"}, '
         '{"fonte": 2, "resposta": "Macron"}, {"fonte": 3, "resposta": ""}], "assunto": "x"}',
     )
-    assert _conferir() is None
+    assert _conferir() == llm._Consenso("Segundo uma busca, o presidente é Emmanuel Macron.")
     pedido = pedidos[0]
     assert pedido["temperature"] == 0
     assert pedido["extra_body"]["structured_outputs"] == {"json": llm._ESQUEMA_EXTRACAO}
