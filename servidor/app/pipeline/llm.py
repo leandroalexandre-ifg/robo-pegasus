@@ -14,6 +14,7 @@ from app import persona
 from app.config import Config
 from app.ferramentas import FALA_DIVERGENTE, Consulta, Divergencia, Espera, atualidade
 from app.ferramentas.agora import agora
+from app.ferramentas.atualidade import _normalizar
 from app.persona import piadas
 from app.pipeline import regras
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
@@ -316,6 +317,20 @@ def prefixos_fixos(config: Config) -> list[tuple[str, list[dict]]]:
     return prefixos
 
 
+def _cidade_dita(argumentos: str, texto_usuario: str, historico: Historico) -> str:
+    """Tira a cidade da chamada do clima se ninguém a disse: o 9B inventa "São Paulo"
+    para "vai chover amanhã?". Vale a fala atual e as falas anteriores do usuário
+    ("e em Lisboa?" … "e amanhã?"); sem cidade, o clima usa a do robô."""
+    cidade = ferramentas_rede._argumentos(argumentos).get("cidade")
+    if not isinstance(cidade, str) or not cidade.strip():
+        return argumentos
+    falas = " ".join([texto_usuario, *(usuario for usuario, _ in historico)])
+    if _normalizar(cidade.strip()) in _normalizar(falas):
+        return argumentos
+    log.info("clima: cidade que não foi dita descartada; usando a padrão")
+    return "{}"
+
+
 def _fala_da_conta(consultas: Sequence[Consulta]) -> str | None:
     """A resposta de uma conta, montada pelo servidor (calcular.fala), sem a segunda
     requisição: o 9B erra ao escrever os números. None se não foi só uma conta certa."""
@@ -404,6 +419,9 @@ async def gerar(
 
     consultar = {i: c for i, c in chamadas.items() if c["nome"] in executaveis}
     if consultar:
+        for c in consultar.values():
+            if c["nome"] == "clima":
+                c["args"] = _cidade_dita(c["args"], texto_usuario, historico)
         consultas = await ferramentas_rede.executar(
             [(c["nome"], c["args"]) for c in consultar.values()], config
         )

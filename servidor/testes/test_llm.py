@@ -485,6 +485,30 @@ def test_conta_que_falhou_volta_ao_llm(cliente, consultas):
     assert [x for x in itens if isinstance(x, str)] == ["Não dá para dividir por zero."]
 
 
+@pytest.mark.parametrize(
+    ("args", "fala", "historico", "esperado"),
+    [
+        ('{"cidade": "São Paulo"}', "Vai chover amanhã?", (), "{}"),
+        ('{"cidade": "Curitiba"}', "Vai fazer frio em Curitiba?", (), '{"cidade": "Curitiba"}'),
+        ('{"cidade": "Goiânia"}', "vai chover em goiania?", (), '{"cidade": "Goiânia"}'),
+        ('{"cidade": "Lisboa"}', "E amanhã?", (("E em Lisboa?", "Sol."),), '{"cidade": "Lisboa"}'),
+        ("{}", "Vai chover?", (), "{}"),
+    ],
+)
+def test_clima_so_com_cidade_dita(args, fala, historico, esperado):
+    assert llm._cidade_dita(args, fala, historico) == esperado
+
+
+def test_clima_obrigatorio_descarta_cidade_inventada(cliente, consultas):
+    respostas, pedidos = cliente
+    feitas, resultado = consultas
+    resultado.append([_consulta("clima", fonte="a previsão do tempo")])
+    respostas.append(_Fluxo([_chamada("clima", '{"cidade": "São Paulo"}')]))
+    respostas.append(_Fluxo([_texto(" não vai chover.")]))
+    _gerar_com(TODAS, fala="Vai chover amanhã?")
+    assert feitas == [[("clima", "{}")]]
+
+
 def test_clima_obrigatorio(cliente, consultas):
     respostas, pedidos = cliente
     consultas[1].append([_consulta("clima", fonte="a previsão do tempo")])
