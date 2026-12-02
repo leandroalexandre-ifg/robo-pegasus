@@ -103,7 +103,7 @@ CLIMA_CARGOS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("clima", "como vai estar o tempo amanhã em Brasília?", "clima", None),
     ("cargo", "quem é o atual presidente da França?", "busca_web", None),
     ("cargo", "quem é o atual presidente do Brasil?", "wikidata", None),
-    ("cargo", "quem é o atual governador de Goiás?", "busca_web", None),
+    ("cargo", "quem é o atual governador de Goiás?", "wikidata", None),
     ("cargo", "quem é o atual prefeito de Goiânia?", "wikidata", None),
     ("cargo", "quem é o atual papa?", "wikidata", None),
     ("cargo", "quem é o atual secretário-geral da ONU?", "busca_web", None),
@@ -111,7 +111,7 @@ CLIMA_CARGOS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("cargo", "quem é o atual presidente dos Estados Unidos?", "wikidata", None),
     ("cargo", "quem é o atual técnico da seleção brasileira?", "busca_web", None),
     ("cargo", "quem é o atual presidente do Senado?", "busca_web", None),
-    ("cargo", "quem é o atual prefeito de Anápolis?", "busca_web", None),
+    ("cargo", "quem é o atual prefeito de Anápolis?", "wikidata", None),
 ]
 
 
