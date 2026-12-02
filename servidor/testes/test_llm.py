@@ -227,11 +227,11 @@ def vereditos(monkeypatch):
     """Vereditos da conferência de divergência, um por chamada (padrão: concordam)."""
     pedidos, respostas = [], []
 
-    async def divergem(pergunta, consulta, resultados, config):
-        pedidos.append((pergunta, consulta, resultados))
-        return respostas.pop(0) if respostas else False
+    async def conferir(pergunta, termos, busca, config):
+        pedidos.append((pergunta, termos, busca.texto))
+        return respostas.pop(0) if respostas else None
 
-    monkeypatch.setattr(llm, "resultados_divergem", divergem)
+    monkeypatch.setattr(llm, "conferir", conferir)
     return pedidos, respostas
 
 
@@ -408,7 +408,7 @@ def test_resultados_divergentes_nao_sao_afirmados(cliente, consultas, vereditos)
     from app.ferramentas import FALA_DIVERGENTE, Divergencia
 
     _busca_e_resposta(cliente, consultas, " o dólar está a", " cinco reais.")
-    vereditos[1].append(True)
+    vereditos[1].append(Divergencia())
     itens = _gerar_com(fala="Qual é a cotação do dólar hoje?")
     assert Divergencia() in itens
     assert [x for x in itens if isinstance(x, str)] == [FALA_DIVERGENTE]
@@ -429,7 +429,7 @@ def test_falha_na_conferencia_segue_a_resposta(cliente, consultas, monkeypatch):
     async def falha(*_):
         raise TimeoutError
 
-    monkeypatch.setattr(llm, "resultados_divergem", falha)
+    monkeypatch.setattr(llm, "conferir", falha)
     _busca_e_resposta(cliente, consultas, " cinco reais.")
     textos = [x for x in _gerar_com(fala="Qual é a cotação do dólar hoje?") if isinstance(x, str)]
     assert textos == ["Segundo uma busca na internet,", " cinco reais."]
@@ -444,15 +444,119 @@ def test_wikipedia_nao_e_conferida(cliente, consultas, vereditos):
     assert vereditos[0] == []
 
 
-def test_conferencia_restrita_a_dois_vereditos(cliente):
+def test_wikipedia_desempata_e_a_fala_usa_so_ela(cliente, consultas, vereditos):
     respostas, pedidos = cliente
-    respostas.append(NS(choices=[NS(message=NS(content="divergem"))]))
-    config = carregar_config({})
-    assert asyncio.run(llm.resultados_divergem("p", "c", "r", config)) is True
+    _busca_e_resposta(cliente, consultas, " é Fulano.")
+    wiki = _consulta(texto="Verbete: o presidente é Fulano.")
+    vereditos[1].append(llm._Desempate(wiki, "R1. R2."))
+    respostas.append(_Fluxo([_texto(" o presidente é Fulano.")]))
+    itens = _gerar_com(fala="Quem é o atual presidente da França?")
+    assert wiki in itens  # vai para o registro do turno
+    textos = [x for x in itens if isinstance(x, str)]
+    assert textos == ["Segundo a Wikipédia,", " o presidente é Fulano."]
+    ferramenta = [m for m in pedidos[-1]["messages"] if m["role"] == "tool"]
+    assert [m["content"] for m in ferramenta] == ["Verbete: o presidente é Fulano."]
+
+
+def _extracao(cliente, *jsons):
+    respostas, pedidos = cliente
+    for j in jsons:
+        respostas.append(NS(choices=[NS(message=NS(content=j))]))
+    return pedidos
+
+
+def _busca(dominios=("a.com", "b.com", "c.com")):
+    from app.ferramentas import Consulta
+
+    return Consulta(
+        "busca_web", True, "1. … 2. … 3. …", "uma busca", 300, {"dominios": list(dominios)}
+    )
+
+
+def _conferir(config_extra=None, busca=None):
+    config = carregar_config({"PEGASUS_FERRAMENTAS": TODAS} | (config_extra or {}))
+    return asyncio.run(
+        llm.conferir("Quem é o presidente?", "presidente", busca or _busca(), config)
+    )
+
+
+@pytest.fixture
+def wikipedia(monkeypatch):
+    from app import ferramentas
+
+    pedidas, resposta = [], [_consulta(texto="Verbete: Fulano é o presidente.")]
+
+    async def consultar(nome, argumentos, config):
+        pedidas.append((nome, argumentos))
+        return resposta[0]
+
+    monkeypatch.setattr(ferramentas, "_consultar", consultar)
+    return pedidas, resposta
+
+
+def test_extracao_com_saida_restrita_e_fontes_concordantes(cliente, wikipedia):
+    pedidos = _extracao(
+        cliente,
+        '{"respostas": [{"fonte": 1, "resposta": "Emmanuel Macron"}, '
+        '{"fonte": 2, "resposta": "Macron"}, {"fonte": 3, "resposta": ""}], "assunto": "x"}',
+    )
+    assert _conferir() is None
     pedido = pedidos[0]
     assert pedido["temperature"] == 0
-    assert pedido["extra_body"]["structured_outputs"] == {"choice": ["concordam", "divergem"]}
+    assert pedido["extra_body"]["structured_outputs"] == {"json": llm._ESQUEMA_EXTRACAO}
     assert "tools" not in pedido
+    assert wikipedia[0] == []
+
+
+def test_uma_fonte_so_nao_diverge(cliente, wikipedia):
+    _extracao(cliente, '{"respostas": [{"fonte": 1, "resposta": "Fulano"}], "assunto": ""}')
+    assert _conferir() is None
+
+
+def test_mesmo_dominio_conta_uma_vez(cliente, wikipedia):
+    _extracao(
+        cliente,
+        '{"respostas": [{"fonte": 1, "resposta": "Fulano"}, {"fonte": 2, "resposta": "Beltrano"}],'
+        ' "assunto": ""}',
+    )
+    assert _conferir(busca=_busca(("a.com", "a.com"))) is None
+
+
+def test_divergencia_desempatada_pela_wikipedia(cliente, wikipedia):
+    _extracao(
+        cliente,
+        '{"respostas": [{"fonte": 1, "resposta": "Fulano"}, {"fonte": 2, "resposta": "Beltrano"}],'
+        ' "assunto": "Presidente da França"}',
+        '{"respostas": [{"fonte": 1, "resposta": "Fulano de Tal"}], "assunto": ""}',
+    )
+    veredito = _conferir()
+    assert isinstance(veredito, llm._Desempate)
+    assert veredito.wikipedia == wikipedia[1][0]
+    assert wikipedia[0] == [("wikipedia", '{"assunto": "Presidente da França"}')]
+
+
+def test_wikipedia_que_nao_coincide_mantem_a_divergencia(cliente, wikipedia):
+    from app.ferramentas import Divergencia
+
+    _extracao(
+        cliente,
+        '{"respostas": [{"fonte": 1, "resposta": "Fulano"}, {"fonte": 2, "resposta": "Beltrano"}],'
+        ' "assunto": "x"}',
+        '{"respostas": [{"fonte": 1, "resposta": "Sicrano"}], "assunto": ""}',
+    )
+    assert _conferir() == Divergencia()
+
+
+def test_sem_wikipedia_ligada_a_divergencia_vale(cliente, wikipedia):
+    from app.ferramentas import Divergencia
+
+    _extracao(
+        cliente,
+        '{"respostas": [{"fonte": 1, "resposta": "5,41"}, {"fonte": 2, "resposta": "5,43"}],'
+        ' "assunto": "x"}',
+    )
+    assert _conferir({"PEGASUS_FERRAMENTAS": "busca_web"}) == Divergencia()
+    assert wikipedia[0] == []
 
 
 # Regras do servidor (app/pipeline/regras.py)

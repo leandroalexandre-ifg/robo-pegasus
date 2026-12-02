@@ -1,10 +1,12 @@
 """Texto → resposta com o LLM servido pelo vLLM (API compatível com OpenAI)."""
 
 import asyncio
+import json
 import logging
 import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
+from dataclasses import dataclass
 
 import httpx
 from openai import AsyncOpenAI
@@ -12,7 +14,14 @@ from openai import AsyncOpenAI
 from app import ferramentas as ferramentas_rede
 from app import persona
 from app.config import Config
-from app.ferramentas import FALA_DIVERGENTE, Consulta, Divergencia, Espera, atualidade
+from app.ferramentas import (
+    FALA_DIVERGENTE,
+    Consulta,
+    Divergencia,
+    Espera,
+    atualidade,
+    divergencia,
+)
 from app.ferramentas.agora import agora
 from app.ferramentas.atualidade import _normalizar
 from app.persona import piadas
@@ -186,48 +195,130 @@ def _emocoes(chamadas: dict[int, dict], executaveis: Sequence[str]) -> list[Emoc
     return emocoes
 
 
-SISTEMA_DIVERGENCIA = (
-    "Você confere resultados de busca. Responda se eles concordam ou divergem sobre a "
-    "resposta à pergunta. Divergem quando dão valores, nomes, datas ou placares diferentes "
-    "para a mesma coisa. Resultados que falam de assuntos diferentes, ou em que só um "
-    "responde, concordam."
+SISTEMA_EXTRACAO = (
+    "Você lê resultados numerados e diz, para cada um, a resposta curta que ele dá à "
+    "pergunta: só o nome, o valor ou o fato, em até 6 palavras, sem data se a pergunta não "
+    "pedir. Se o resultado não responde à pergunta, deixe a resposta vazia. Em assunto, "
+    "dê o título do verbete da Wikipédia em português que responderia à pergunta."
 )
-_VEREDITOS = ["concordam", "divergem"]
-LIMITE_DIVERGENCIA_S = 1.5
+_ESQUEMA_EXTRACAO = {
+    "type": "object",
+    "properties": {
+        "respostas": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "fonte": {"type": "integer"},
+                    "resposta": {"type": "string", "maxLength": 60},
+                },
+                "required": ["fonte", "resposta"],
+            },
+        },
+        "assunto": {"type": "string", "maxLength": 60},
+    },
+    "required": ["respostas", "assunto"],
+}
+LIMITE_EXTRACAO_S = 1.5
 
 
-async def resultados_divergem(
-    pergunta: str, consulta: str, resultados: str, config: Config
-) -> bool:
-    """Pergunta ao LLM se os resultados da busca discordam entre si. A saída é
-    restrita a "concordam" ou "divergem" (~70 ms); um texto de página pode, no
-    máximo, trocar o veredito."""
+@dataclass(frozen=True)
+class _Desempate:
+    """A busca divergia e a Wikipédia concorda com uma das respostas: a fala usa só a
+    Wikipédia, no lugar dos resultados da busca."""
+
+    wikipedia: Consulta
+    busca_texto: str
+
+
+async def extrair_respostas(
+    pergunta: str, resultados: str, config: Config
+) -> tuple[list[tuple[int, str]], str]:
+    """Pede ao LLM a resposta curta de cada resultado numerado e o verbete provável da
+    Wikipédia. A saída é JSON restrito ao esquema; um texto de página pode, no máximo,
+    trocar uma resposta, e quem compara as respostas é o servidor (divergencia.py)."""
     cliente, modelo = await _preparar(config)
     resposta = await cliente.chat.completions.create(
         model=modelo,
         messages=[
-            {"role": "system", "content": SISTEMA_DIVERGENCIA},
-            {
-                "role": "user",
-                "content": f"Pergunta: {pergunta}\nBusca: {consulta}\nResultados:\n{resultados}",
-            },
+            {"role": "system", "content": SISTEMA_EXTRACAO},
+            {"role": "user", "content": f"Pergunta: {pergunta}\nResultados:\n{resultados}"},
         ],
-        max_tokens=4,
+        max_tokens=150,
         temperature=0,
-        extra_body=_SEM_RACIOCINIO | {"structured_outputs": {"choice": _VEREDITOS}},
+        extra_body=_SEM_RACIOCINIO | {"structured_outputs": {"json": _ESQUEMA_EXTRACAO}},
     )
-    return (resposta.choices[0].message.content or "").strip() == "divergem"
+    dados = ferramentas_rede._argumentos(resposta.choices[0].message.content or "")
+    respostas = []
+    for item in dados.get("respostas") or []:
+        if isinstance(item, dict) and isinstance(item.get("fonte"), int):
+            respostas.append((item["fonte"], str(item.get("resposta") or "")))
+    assunto = dados.get("assunto")
+    return respostas, assunto if isinstance(assunto, str) else ""
 
 
-async def _divergem(conferencia: asyncio.Task | None) -> bool:
-    """O veredito da conferência; sem ele (falha ou demora), a resposta segue normal."""
-    if conferencia is None:
-        return False
+async def conferir(
+    pergunta: str, termos: str, busca: Consulta, config: Config
+) -> Divergencia | _Desempate | None:
+    """Confere se as fontes da busca dão respostas diferentes para o mesmo fato.
+
+    None: concordam (ou só uma responde). Se 2 ou mais fontes divergem, a Wikipédia
+    desempata: se a resposta dela coincide com um dos grupos, _Desempate; senão (ou
+    sem Wikipédia), Divergencia."""
+    respostas, assunto = await asyncio.wait_for(
+        extrair_respostas(pergunta, busca.texto, config), LIMITE_EXTRACAO_S
+    )
+    dominios = (busca.dados or {}).get("dominios") or [] if isinstance(busca.dados, dict) else []
+    pares = [
+        (dominios[f - 1] if 0 < f <= len(dominios) else f"fonte {f}", resposta)
+        for f, resposta in respostas
+    ]
+    grupos = divergencia.agrupar(pares)
+    if not divergencia.divergem(grupos):
+        return None
+    log.info("busca: %d respostas diferentes em %d fontes", len(grupos), len(pares))
+    if "wikipedia" not in config.ferramentas:
+        return Divergencia()
     try:
-        return await asyncio.wait_for(asyncio.shield(conferencia), LIMITE_DIVERGENCIA_S)
+        argumentos = json.dumps({"assunto": assunto or termos}, ensure_ascii=False)
+        wiki = await ferramentas_rede._consultar("wikipedia", argumentos, config)
+        if not (wiki.ok and wiki.fonte):
+            return Divergencia()
+        da_wikipedia, _ = await asyncio.wait_for(
+            extrair_respostas(pergunta, f"1. pt.wikipedia.org — {wiki.texto}", config),
+            LIMITE_EXTRACAO_S,
+        )
+    except Exception as e:  # sem o desempate, vale a divergência
+        log.warning("desempate pela Wikipédia falhou: %s", type(e).__name__)
+        return Divergencia()
+    resposta = da_wikipedia[0][1] if da_wikipedia else ""
+    if divergencia.desempate(grupos, resposta) is None:
+        return Divergencia()
+    log.info("a Wikipédia desempatou a busca")
+    return _Desempate(wiki, busca.texto)
+
+
+async def _veredito(conferencia: asyncio.Task | None, config: Config):
+    """O resultado da conferência; sem ele (falha ou demora), a resposta segue normal."""
+    if conferencia is None:
+        return None
+    limite = 2 * LIMITE_EXTRACAO_S + config.wikipedia_limite_s + 0.5
+    try:
+        return await asyncio.wait_for(asyncio.shield(conferencia), limite)
     except Exception as e:
         log.warning("conferência dos resultados da busca falhou: %s", type(e).__name__)
-        return False
+        return None
+
+
+def _so_a_wikipedia(mensagens: list[dict], desempate: _Desempate) -> list[dict]:
+    """As mensagens com o resultado da busca trocado pelo da Wikipédia."""
+    return [
+        m | {"content": desempate.wikipedia.texto}
+        if m.get("role") == "tool" and m.get("content") == desempate.busca_texto
+        else m
+        for m in mensagens
+    ]
 
 
 async def _depois_das_consultas(
@@ -237,15 +328,16 @@ async def _depois_das_consultas(
     config: Config,
     consultas: list[Consulta],
     conferencia: asyncio.Task | None = None,
-) -> AsyncIterator[str | Divergencia]:
+) -> AsyncIterator[str | Divergencia | Consulta]:
     """Segunda requisição, sem ferramentas, com os resultados. Se alguma fonte deu
     resultado, a fala começa citando-a ("Segundo a Wikipédia,"): o texto vai na
     mensagem do assistente e o LLM continua a frase. A citação só sai junto com o
     primeiro pedaço do LLM; se a continuação vier vazia, repete sem a citação.
 
-    `conferencia` (resultados_divergem, em paralelo) é esperada quando chega o
-    primeiro pedaço: se os resultados divergem, a geração para e o robô diz
-    FALA_DIVERGENTE, sem afirmar nenhum deles."""
+    `conferencia` (conferir, em paralelo) é esperada quando chega o primeiro pedaço:
+    se 2 ou mais fontes divergem e a Wikipédia não desempata, a geração para e o robô
+    diz FALA_DIVERGENTE, sem afirmar nenhuma; se ela desempata, a fala recomeça só com
+    os dados da Wikipédia ("Segundo a Wikipédia, …")."""
     citacao = ferramentas_rede.citacao(consultas)
     tentativas = [(mensagens + [{"role": "assistant", "content": citacao}], citacao)]
     if not citacao:
@@ -258,10 +350,22 @@ async def _depois_das_consultas(
             async for pedaco in pedacos:
                 if not comecou and _TEM_TEXTO.search(pedaco):
                     comecou = True
-                    if await _divergem(conferencia):
+                    veredito = await _veredito(conferencia, config)
+                    if isinstance(veredito, Divergencia):
                         log.info("resultados da busca divergem; o robô não afirma nenhum")
-                        yield Divergencia()
+                        yield veredito
                         yield FALA_DIVERGENTE
+                        return
+                    if isinstance(veredito, _Desempate):
+                        yield veredito.wikipedia  # vai para o registro do turno
+                        async for p in _depois_das_consultas(
+                            cliente,
+                            modelo,
+                            _so_a_wikipedia(mensagens, veredito),
+                            config,
+                            [veredito.wikipedia],
+                        ):
+                            yield p
                         return
                     if citar:
                         # A continuação às vezes já vem com o espaço; outras, não.
@@ -284,9 +388,7 @@ def _conferir(
             argumentos = ferramentas_rede._argumentos(chamada["args"])
             termos = argumentos.get("consulta")
             termos = termos if isinstance(termos, str) else ""
-            return asyncio.create_task(
-                resultados_divergem(pergunta, termos[:100], consulta.texto, config)
-            )
+            return asyncio.create_task(conferir(pergunta, termos[:100], consulta, config))
     return None
 
 
@@ -313,7 +415,7 @@ def prefixos_fixos(config: Config) -> list[tuple[str, list[dict]]]:
     if config.emocao_modo == "paralelo":
         prefixos.append((persona.prompt_sistema(config), [FERRAMENTA]))
     if "busca_web" in ferramentas_rede.ativas_de_rede(config):
-        prefixos.append((SISTEMA_DIVERGENCIA, []))
+        prefixos.append((SISTEMA_EXTRACAO, []))
     return prefixos
 
 
