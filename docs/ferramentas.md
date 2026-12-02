@@ -2,6 +2,22 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Pronúncias e o prefeito de Goiânia (2026-12-02, noite)
+
+- **Dicionário** em `servidor/app/persona/pronuncias.toml`, lido por `pipeline/voz.py`. `[grafias]` corrige erros de escrita do LLM no texto que vai ao tablet, à memória e à voz ("Guiânia", "Goiania" e "Goias" viram "Goiânia" e "Goiás"); `[pronuncias]` vale só para a voz ("Pégasus", "I-F-G", "U-F-G"). "Guiânia" não era erro do espeak: o 9B escreveu assim. Fonemas conferidos com `PiperVoice.phonemize`: "Goiânia", "Inhumas", "Anápolis" e "Trindade" já saem certos; "IFG" junto sai "iéfejê" com a tônica no fim.
+- **Prefeito de Goiânia:** 6 consultas, 3 vezes cada, contando quando a extração achou o nome (Sandro Mabel):
+
+| Consulta | Achou o nome (1ª rodada isolada + 3 rodadas) |
+| --- | --- |
+| quem é o atual prefeito de Goiânia | 0 de 3 |
+| atual prefeito de Goiânia | 1 de 4 (só a página da prefeitura) |
+| prefeito de Goiânia | 0 de 4 |
+| "prefeito de Goiânia" | 0 de 4 |
+| prefeito de Goiânia 2026 | 0 de 4 (traz a prefeitura de Janduís-RN) |
+| "prefeito de Goiânia" 2026 | 0 de 4 |
+
+  Aspas e ano não ajudam; o ano piora. Os trechos que voltam são da prefeitura ("Compete privativamente ao Prefeito") e da lista da Wikipédia, sem o nome. A consulta ficou como estava.
+
 ## Consenso de fontes e consulta da busca (2026-12-02, noite)
 
 - **Consenso:** quando 2 ou mais fontes (domínios distintos) dão a mesma resposta e nenhuma diverge, a fala é montada pelo servidor (`divergencia.fala`): "quem é o atual X?" vira "Segundo uma busca na internet, o atual X é Y.", com a forma mais completa de Y. O LLM não reescreve. Com uma fonte só, a fala continua com o LLM.
