@@ -11,14 +11,19 @@ Aqui a pergunta é reconhecida por regra, sem o LLM:
 - papa → chefe de Estado (P35) do Vaticano.
 
 Vale a declaração vigente: sem data de fim (P582), não depreciada; entre várias, a
-preferida e, empatando, a de início (P580) mais recente. Sem o dado, devolve None e a
-busca na web fica de reserva. Destino fixo (www.wikidata.org); o lugar vem da fala do
-usuário e vai só como texto de busca, nunca como endereço."""
+preferida e, empatando, a de início (P580) mais recente. Nos cargos eletivos, a
+declaração só vale se começou há menos de um mandato (MANDATO_ANOS): o Wikidata
+deixava Ronaldo Caiado (início em 2019, sem fim) como governador de Goiás depois da
+posse de Daniel Vilela. Entre os lugares achados, valem antes os de nome igual ao dito
+("Anápolis" trazia "Annapolis", nos EUA, em primeiro). Sem o dado, ou com dado velho,
+devolve None e a busca na web fica de reserva. Destino fixo (www.wikidata.org); o lugar
+vem da fala do usuário e vai só como texto de busca, nunca como endereço."""
 
 import asyncio
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 
 from app.ferramentas.rede import Cache, Resultado, obter_json
 
@@ -29,6 +34,8 @@ CHEFE_DE_GOVERNO, CHEFE_DE_ESTADO = "P6", "P35"
 INSTANCIA, INICIO, FIM = "P31", "P580", "P582"
 VATICANO = "Q237"
 CANDIDATOS = 3  # resultados da busca do lugar examinados
+MANDATO_ANOS = 4  # declaração de cargo eletivo mais velha que isso fica para a busca
+VITALICIOS = frozenset({"rei", "rainha", "papa"})
 
 # Tipos (P31) que decidem se o lugar serve ao cargo.
 PAISES = frozenset({"Q6256", "Q3624078"})  # país, Estado soberano
@@ -122,9 +129,9 @@ def _inicio(declaracao: dict) -> str:
     return ""
 
 
-def vigente(declaracoes: list) -> str | None:
-    """O item (Q…) da declaração em vigor: sem data de fim e não depreciada; a
-    preferida antes da normal e, empatando, a de início mais recente."""
+def _melhor(declaracoes: list) -> dict | None:
+    """A declaração em vigor: sem data de fim e não depreciada; a preferida antes da
+    normal e, empatando, a de início mais recente."""
     validas = [
         d
         for d in declaracoes or []
@@ -135,8 +142,26 @@ def vigente(declaracoes: list) -> str | None:
     ]
     if not validas:
         return None
-    melhor = max(validas, key=lambda d: (d.get("rank") == "preferred", _inicio(d)))
-    return _valor(melhor)
+    return max(validas, key=lambda d: (d.get("rank") == "preferred", _inicio(d)))
+
+
+def vigente(declaracoes: list) -> str | None:
+    """O item (Q…) da declaração em vigor (ver _melhor)."""
+    melhor = _melhor(declaracoes)
+    return _valor(melhor) if melhor else None
+
+
+def _hoje() -> date:
+    return date.today()
+
+
+def recente(declaracao: dict, hoje: date | None = None) -> bool:
+    """Começou há menos de MANDATO_ANOS. Sem data de início, não dá para saber: não vale."""
+    if not (m := re.match(r"(\d{4})-(\d{2})-(\d{2})", _inicio(declaracao))):
+        return False
+    ano, mes, dia = (int(x) for x in m.groups())
+    hoje = hoje or _hoje()
+    return (ano + MANDATO_ANOS, mes, dia) > (hoje.year, hoje.month, hoje.day)
 
 
 def _serve(tipo: str, instancias: set[str]) -> bool:
@@ -168,11 +193,13 @@ async def _candidatos(lugar: str) -> list[tuple[str, str]]:
             "format": "json",
         },
     )
-    return [
+    achados = [
         (r["id"], r.get("label") or lugar)
         for r in (dados or {}).get("search") or []
         if isinstance(r, dict) and re.fullmatch(r"Q\d+", str(r.get("id", "")))
     ]
+    iguais = [a for a in achados if a[1].casefold() == lugar.casefold()]
+    return iguais or achados
 
 
 async def _nome(item: str) -> str | None:
@@ -208,8 +235,13 @@ async def _ocupante(p: Pedido) -> tuple[str, str] | None:
         candidatos, await asyncio.gather(*pedidos), strict=True
     ):
         tipos = {i for d in instancias if (i := _valor(d))}
-        if (p.tipo == "vaticano" or _serve(p.tipo, tipos)) and (pessoa := vigente(cargo)):
-            return pessoa, rotulo
+        if not (p.tipo == "vaticano" or _serve(p.tipo, tipos)):
+            continue
+        if not (melhor := _melhor(cargo)):
+            continue
+        if p.cargo not in VITALICIOS and not recente(melhor):
+            return None  # o lugar é esse, mas o dado pode estar velho: fica para a busca
+        return _valor(melhor), rotulo
     return None
 
 

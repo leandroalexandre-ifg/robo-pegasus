@@ -1,4 +1,5 @@
 import asyncio
+from datetime import date
 
 import httpx
 import pytest
@@ -77,14 +78,22 @@ def test_vigente():
     assert wikidata.vigente([]) is None
 
 
+HOJE = date(2026, 12, 2)
+
+
 @pytest.fixture
-def api():
-    """Wikidata falso: Goiânia (município com prefeito), Goiás (estado e município)."""
+def api(monkeypatch):
+    """Wikidata falso: Goiânia (município com prefeito), Goiás (estado e município),
+    Anápolis (sem prefeito, atrás da Annapolis dos EUA), Mato Grosso (dado velho)."""
+    monkeypatch.setattr(wikidata, "_hoje", lambda: HOJE)
     pedidos = []
     busca = {
         "Goiânia": [("Q83189", "Goiânia")],
         "Goiás": [("Q427697", "Goiás"), ("Q41587", "Goiás")],  # o município vem antes
         "Inhumas": [("Q986245", "Inhumas")],
+        "Anápolis": [("Q28271", "Annapolis"), ("Q223422", "Anápolis")],
+        "Mato Grosso": [("Q42824", "Mato Grosso")],
+        "Dinamarca": [("Q35", "Dinamarca")],
     }
     declaracoes = {
         ("Q83189", "P31"): [_declaracao("Q3184121")],
@@ -95,10 +104,23 @@ def api():
         ("Q427697", "P31"): [_declaracao("Q3184121")],
         ("Q427697", "P6"): [_declaracao("Q11", inicio=2025)],
         ("Q41587", "P31"): [_declaracao("Q20617590")],
-        ("Q41587", "P6"): [_declaracao("Q12", inicio=2019)],
+        ("Q41587", "P6"): [_declaracao("Q12", inicio=2026)],
         ("Q986245", "P31"): [_declaracao("Q3184121")],
+        ("Q28271", "P31"): [_declaracao("Q1093829")],  # cidade dos EUA
+        ("Q28271", "P6"): [_declaracao("Q13", inicio=2025)],
+        ("Q223422", "P31"): [_declaracao("Q3184121")],
+        ("Q42824", "P31"): [_declaracao("Q20617590")],
+        ("Q42824", "P6"): [_declaracao("Q14", inicio=2019)],
+        ("Q35", "P31"): [_declaracao("Q6256")],
+        ("Q35", "P35"): [_declaracao("Q15", inicio=2024)],
     }
-    nomes = {"Q10": "Sandro Mabel", "Q12": "Fulano de Tal"}
+    nomes = {
+        "Q10": "Sandro Mabel",
+        "Q12": "Fulano de Tal",
+        "Q13": "Prefeito de Annapolis",
+        "Q14": "Governador Antigo",
+        "Q15": "Frederico X",
+    }
 
     def responder(pedido: httpx.Request) -> httpx.Response:
         pedidos.append(pedido)
@@ -135,6 +157,32 @@ def test_prefeito_vigente_e_fala_sem_fonte(api):
 def test_governador_pula_o_municipio_de_mesmo_nome(api):
     r = _perguntar("quem é o governador de Goiás?")
     assert r.dados["fala"] == "O governador de Goiás é Fulano de Tal."
+
+
+def test_mandato_velho_fica_para_a_busca(api):
+    # Início em 2019 e sem fim: o Wikidata pode não ter registrado a troca.
+    r = _perguntar("quem é o governador de Mato Grosso?")
+    assert r.fonte is None and r.dados is None
+
+
+def test_lugar_de_nome_igual_vem_antes(api):
+    # "Anápolis" não tem prefeito no Wikidata; a Annapolis dos EUA tem, mas não serve.
+    r = _perguntar("quem é o prefeito de Anápolis?")
+    assert r.fonte is None and r.dados is None
+
+
+def test_cargo_vitalicio_nao_expira(api, monkeypatch):
+    monkeypatch.setattr(wikidata, "_hoje", lambda: date(2040, 1, 1))
+    r = _perguntar("quem é o rei da Dinamarca?")
+    assert r.dados["fala"] == "Quem reina na Dinamarca é Frederico X."
+
+
+@pytest.mark.parametrize(
+    ("inicio", "vale"),
+    [(2023, True), (2022, False), (2019, False), (None, False)],
+)
+def test_recente(inicio, vale):
+    assert wikidata.recente(_declaracao("Q1", inicio=inicio), HOJE) is vale
 
 
 def test_sem_o_dado_fica_para_a_busca(api):
