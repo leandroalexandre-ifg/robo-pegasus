@@ -27,6 +27,7 @@ vem da fala do usuário e vai só como texto de busca, nunca como endereço."""
 import asyncio
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 
@@ -69,13 +70,23 @@ class Pedido:
 
 
 _CARGO = r"prefeit[oa]|governador(?:a)?|president[ea]|primeir[oa][\s-]+ministr[oa]|rei|rainha|papa"
+_VERBO = r"(?:é|e|eh|está|esta|tá|ta|seria)"
+# "quem é o prefeito de X", "qual (é) o prefeito de X", "quem (é) que é…", "qual o nome do
+# prefeito de X", "…lá de X", "…de X, Goiás".
 _PERGUNTA = re.compile(
-    rf"\bquem\s+(?:é|e|eh|está|esta|tá|ta)\s+(?:(?P<artigo>[oa])\s+)?(?:atual\s+)?"
-    rf"(?P<cargo>{_CARGO})(?:\s+atual)?"
-    r"(?:\s+(?P<prep>d[aoe]s?)\s+(?P<lugar>[^?!.,;]+?))?"
-    r"(?:\s+(?:agora|hoje|atualmente|no\s+momento|neste\s+momento))?\s*[?!.]*\s*$",
+    rf"\b(?:quem|qual)(?:\s+(?:é\s+)?que)?(?:\s+{_VERBO})?(?:\s+o\s+nome\s+d[oa])?"
+    rf"\s+(?:(?P<artigo>[oa])\s+)?(?:atual\s+)?"
+    rf"(?P<cargo>{_CARGO})(?:\s+atual)?(?:\s+(?:lá|aí|ali))?"
+    r"(?:\s+(?P<prep>d[aoe]s?)\s+(?P<lugar>[^?!.;]+?))?"
+    r"(?:,?\s+(?:agora|hoje|atualmente|no\s+momento|neste\s+momento))?\s*[?!.]*\s*$",
     re.IGNORECASE,
 )
+# "cidade de Anápolis", "estado de Goiás": fica o nome, com a preposição de dentro.
+_TIPO_DO_LUGAR = re.compile(
+    r"(?:cidade|munic[ií]pio|estado|pa[ií]s)\s+(?P<prep>d[aoe]s?)\s+(?P<lugar>.+)", re.I
+)
+# "Anápolis, Goiás", "Anápolis em Goiás": fica a cidade.
+_COMPLEMENTO = re.compile(r"\s*,\s*|\s+(?:em|no|na)\s+", re.I)
 
 
 def _tipo(cargo: str) -> tuple[str, str]:
@@ -97,13 +108,14 @@ def pedido(texto: str) -> Pedido | None:
         return None
     cargo = re.sub(r"[\s-]+", "-", m["cargo"].lower())
     propriedade, tipo = _tipo(cargo)
-    lugar = (m["lugar"] or "").strip()
+    lugar = _COMPLEMENTO.split((m["lugar"] or "").strip())[0]
+    preposicao = (m["prep"] or "").lower()
+    if t := _TIPO_DO_LUGAR.fullmatch(lugar):
+        preposicao, lugar = t["prep"].lower(), t["lugar"]
     if tipo != "vaticano" and not lugar:
         return None
     if tipo == "vaticano":
         lugar, preposicao = "", ""
-    else:
-        preposicao = m["prep"].lower()
     feminino = cargo in ("prefeita", "governadora", "presidenta", "rainha") or (
         cargo.startswith("primeira")
     )
@@ -189,6 +201,12 @@ async def _declaracoes(item: str, propriedade: str) -> list:
     return ((dados or {}).get("claims") or {}).get(propriedade) or []
 
 
+def _sem_acento(texto: str) -> str:
+    """ "Anápolis" e "anapolis" (o Whisper às vezes tira o acento) contam igual."""
+    decomposto = unicodedata.normalize("NFD", texto.casefold())
+    return "".join(c for c in decomposto if not unicodedata.combining(c))
+
+
 async def _candidatos(lugar: str) -> list[tuple[str, str]]:
     dados = await obter_json(
         API,
@@ -207,7 +225,7 @@ async def _candidatos(lugar: str) -> list[tuple[str, str]]:
         for r in (dados or {}).get("search") or []
         if isinstance(r, dict) and re.fullmatch(r"Q\d+", str(r.get("id", "")))
     ]
-    iguais = [a for a in achados if a[1].casefold() == lugar.casefold()]
+    iguais = [a for a in achados if _sem_acento(a[1]) == _sem_acento(lugar)]
     return iguais or achados
 
 

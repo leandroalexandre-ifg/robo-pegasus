@@ -29,6 +29,40 @@ from app.ferramentas import rede, wikidata
         ),
         ("quem é a rainha da Dinamarca?", ("rainha", "A", "da", "Dinamarca", "P35", "pais")),
         ("quem é o papa?", ("papa", "O", "", "", "P35", "vaticano")),
+        ("Qual é o prefeito de Anápolis?", ("prefeito", "O", "de", "Anápolis", "P6", "municipio")),
+        ("qual o prefeito de Anápolis", ("prefeito", "O", "de", "Anápolis", "P6", "municipio")),
+        (
+            "Quem é que é o prefeito de Anápolis?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "quem que é o prefeito de Anápolis?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "Qual o nome do prefeito de Anápolis?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "Quem é o prefeito de Anápolis, Goiás?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "quem é o prefeito de Anápolis em Goiás, atualmente?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "Quem é o prefeito lá de Anápolis?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "quem é o atual prefeito da cidade de Anápolis?",
+            ("prefeito", "O", "de", "Anápolis", "P6", "municipio"),
+        ),
+        (
+            "Quem é o governador do estado de Goiás?",
+            ("governador", "O", "de", "Goiás", "P6", "estado"),
+        ),
     ],
 )
 def test_pedido(texto, esperado):
@@ -43,6 +77,8 @@ def test_pedido(texto, esperado):
         "quem é o presidente?",  # sem lugar
         "o presidente da França visitou o Brasil",
         "quem foi o primeiro presidente do Brasil?",
+        "qual é o partido do presidente da França?",
+        "qual é o presidente?",
     ],
 )
 def test_nao_e_pergunta_de_cargo(texto):
@@ -92,6 +128,7 @@ def api(monkeypatch):
         "Goiás": [("Q427697", "Goiás"), ("Q41587", "Goiás")],  # o município vem antes
         "Inhumas": [("Q986245", "Inhumas")],
         "Anápolis": [("Q28271", "Annapolis"), ("Q223422", "Anápolis")],
+        "Anapolis": [("Q28271", "Annapolis"), ("Q223422", "Anápolis")],
         "Mato Grosso": [("Q42824", "Mato Grosso")],
         "Dinamarca": [("Q35", "Dinamarca")],
         "Tocantins": [("Q43695", "Tocantins")],
@@ -202,6 +239,12 @@ def test_caixa_de_informacoes_vale_antes_do_wikidata(api):
 def test_caixa_sem_prefeito_no_wikidata(api):
     # Anápolis: sem P6 no Wikidata, a Annapolis dos EUA vem antes na busca do lugar.
     r = _perguntar("quem é o prefeito de Anápolis?")
+    assert r.dados["fala"] == "O prefeito de Anápolis é Márcio Aurélio Correa."
+
+
+def test_lugar_sem_acento(api):
+    # O Whisper pode escrever "Anapolis": vale a Anápolis, não a Annapolis dos EUA.
+    r = _perguntar("quem é o prefeito de Anapolis?")
     assert r.dados["fala"] == "O prefeito de Anápolis é Márcio Aurélio Correa."
 
 
