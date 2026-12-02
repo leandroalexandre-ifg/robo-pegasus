@@ -48,9 +48,11 @@ def _dominio(url: str) -> str:
     return dominio.removeprefix("www.")
 
 
-def _resumir(dados: object) -> str:
+def _resumir(dados: object) -> tuple[str, list[str]]:
+    """O texto dos resultados ("1. dominio — título. trecho") e o domínio de cada um, na
+    mesma ordem (a conferência de divergência conta cada domínio uma vez)."""
     itens = (dados.get("results") if isinstance(dados, dict) else None) or []
-    linhas, total = [], 0
+    linhas, dominios, total = [], [], 0
     for item in itens:
         if not isinstance(item, dict):
             continue
@@ -58,14 +60,16 @@ def _resumir(dados: object) -> str:
         trecho = cortar(str(item.get("content") or ""), LIMITE_TRECHO)
         if not (titulo or trecho):
             continue
-        linha = f"{len(linhas) + 1}. {_dominio(str(item.get('url') or ''))} — {titulo}. {trecho}"
+        dominio = _dominio(str(item.get("url") or ""))
+        linha = f"{len(linhas) + 1}. {dominio} — {titulo}. {trecho}"
         if total + len(linha) > LIMITE_TOTAL:
             break
         linhas.append(linha)
+        dominios.append(dominio)
         total += len(linha)
         if len(linhas) == RESULTADOS:
             break
-    return "\n".join(linhas)
+    return "\n".join(linhas), dominios
 
 
 async def busca_web(consulta: str, url: str, por_minuto: int) -> Resultado:
@@ -86,8 +90,10 @@ async def busca_web(consulta: str, url: str, por_minuto: int) -> Resultado:
             "categories": "general",
         },
     )
-    texto = _resumir(dados)
-    resultado = Resultado(texto, FONTE) if texto else Resultado("A busca não achou resultados.")
+    texto, dominios = _resumir(dados)
+    resultado = Resultado("A busca não achou resultados.")
+    if texto:
+        resultado = Resultado(texto, FONTE, {"dominios": dominios})
     _buscas.guardar(chave, resultado)
     return resultado
 
