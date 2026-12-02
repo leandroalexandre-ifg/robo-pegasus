@@ -2,7 +2,7 @@
 
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -52,6 +52,8 @@ class Resultado:
 
     texto: str
     fonte: str | None = None
+    # Dados brutos para o servidor montar a fala (clima); não vão ao LLM.
+    dados: object = field(default=None, compare=False, repr=False)
 
 
 class Cache:

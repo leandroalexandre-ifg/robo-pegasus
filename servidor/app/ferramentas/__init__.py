@@ -9,7 +9,7 @@ import asyncio
 import json
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.ferramentas.limpeza import envolver
 
@@ -73,6 +73,8 @@ class Consulta:
     texto: str  # o que vai na mensagem "tool"
     fonte: str | None  # citada em voz; None em erro ou sem resultado
     ms: int
+    # Dados brutos da ferramenta, para o servidor montar a fala; não vão ao registro.
+    dados: object = field(default=None, compare=False, repr=False)
 
 
 def definicoes(config) -> list[dict]:
@@ -140,7 +142,8 @@ async def _consultar(nome: str, argumentos: str, config) -> Consulta:
         erro = json.dumps({"erro": "consulta indisponível agora"}, ensure_ascii=False)
         return Consulta(nome, False, erro, None, ms)
     ms = round((time.perf_counter() - t) * 1000)
-    return Consulta(nome, True, envolver(resultado.texto, resultado.fonte), resultado.fonte, ms)
+    texto = envolver(resultado.texto, resultado.fonte)
+    return Consulta(nome, True, texto, resultado.fonte, ms, resultado.dados)
 
 
 MAX_CHAMADAS = 2
