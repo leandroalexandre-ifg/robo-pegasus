@@ -1,0 +1,16 @@
+# Dicionário de pronúncias e grafias do Pegasus, aplicado por app/pipeline/voz.py.
+# Cada entrada troca a palavra inteira (sem diferenciar maiúsculas) pelo valor.
+# Confira a leitura do espeak antes de acrescentar (piper: voz.phonemize("palavra")):
+# "Goiânia", "Inhumas", "Anápolis" e "Trindade" já saem certos e não precisam estar aqui.
+
+# Erros de escrita do LLM: corrigidos no texto, que vai ao tablet, à memória e à voz.
+[grafias]
+"Guiânia" = "Goiânia"   # o 9B escreveu assim (2026-12-02)
+"Goiania" = "Goiânia"   # sem acento, o espeak lê "goianÍa"
+"Goias" = "Goiás"       # sem acento, o espeak lê "GÓias"
+
+# Só a voz: o texto do tablet fica como está.
+[pronuncias]
+"Pegasus" = "Pégasus"   # o espeak lê como oxítona (pegaZUS)
+"IFG" = "I-F-G"         # junto, sai "iéfejê" com a tônica no fim; separado, letra a letra
+"UFG" = "U-F-G"

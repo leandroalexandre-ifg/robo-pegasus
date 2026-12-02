@@ -110,3 +110,43 @@ def test_sem_numeros_o_texto_fica(texto):
 def test_pegasus_com_a_tonica_na_primeira_silaba():
     assert para_voz("Eu sou o Pegasus.") == "Eu sou o Pégasus."
     assert para_voz("PEGASUS") == "Pégasus"
+
+
+def test_dicionario_do_repositorio_e_valido():
+    from app.pipeline.voz import ler_dicionario
+
+    secoes = ler_dicionario()
+    assert secoes["grafias"]["guiânia"] == "Goiânia"
+    assert secoes["pronuncias"]["pegasus"] == "Pégasus"
+
+
+@pytest.mark.parametrize(
+    ("texto", "falado"),
+    [
+        ("O prefeito de Guiânia é Fulano.", "O prefeito de Goiânia é Fulano."),
+        ("Moro em GOIANIA, Goias.", "Moro em Goiânia, Goiás."),
+        ("Estudo no IFG de Inhumas.", "Estudo no I-F-G de Inhumas."),
+        ("pegasus, o robô", "Pégasus, o robô"),
+        ("Goianésia e IFGoiano ficam como estão.", "Goianésia e IFGoiano ficam como estão."),
+    ],
+)
+def test_dicionario_na_voz(texto, falado):
+    assert para_voz(texto) == falado
+
+
+def test_grafia_vale_para_o_texto_e_pronuncia_so_para_a_voz():
+    from app.pipeline.voz import corrigir_grafia
+
+    assert corrigir_grafia("Guiânia, IFG e Pegasus") == "Goiânia, IFG e Pegasus"
+
+
+def test_dicionario_invalido(tmp_path):
+    from app.pipeline.voz import DicionarioInvalido, ler_dicionario
+
+    caminho = tmp_path / "p.toml"
+    caminho.write_text('[grafias]\n"X" = ""\n', encoding="utf-8")
+    with pytest.raises(DicionarioInvalido):
+        ler_dicionario(caminho)
+    caminho.write_text("[grafias\n", encoding="utf-8")
+    with pytest.raises(DicionarioInvalido):
+        ler_dicionario(caminho)

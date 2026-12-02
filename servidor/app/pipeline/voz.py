@@ -8,7 +8,9 @@ como "três cinco", "25.º" como "vinte e cinco ordinal masculino" e "2 horas" c
 LLM escreveu."""
 
 import re
+import tomllib
 from collections.abc import Callable
+from pathlib import Path
 
 _UNIDADES = (
     "zero um dois três quatro cinco seis sete oito nove dez onze doze treze catorze "
@@ -267,14 +269,60 @@ _SUBSTITUICOES: list[tuple[re.Pattern, Callable[[re.Match], str]]] = [
 ]
 
 
-# O espeak lê "Pegasus" como oxítona (/pega'zus/), com o "pega" átono; o acento põe
-# a tônica na primeira sílaba, como se diz em português.
-_PEGASUS = re.compile(r"\bPegasus\b", re.IGNORECASE)
+DICIONARIO = Path(__file__).parents[1] / "persona" / "pronuncias.toml"
+_SECOES = ("grafias", "pronuncias")
+_trocas: dict[str, tuple[re.Pattern, dict[str, str]] | None] = {}
+
+
+class DicionarioInvalido(ValueError):
+    pass
+
+
+def ler_dicionario(caminho: Path = DICIONARIO) -> dict[str, dict[str, str]]:
+    """As seções do dicionário (grafias e pronúncias), validadas."""
+    try:
+        dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as e:
+        raise DicionarioInvalido(f"{caminho}: TOML inválido: {e}") from None
+    secoes = {}
+    for secao in _SECOES:
+        tabela = dados.get(secao, {})
+        if not isinstance(tabela, dict):
+            raise DicionarioInvalido(f"{caminho}: [{secao}] deve ser uma tabela")
+        for chave, valor in tabela.items():
+            if not (isinstance(valor, str) and valor.strip() and chave.strip()):
+                raise DicionarioInvalido(f"{caminho}: [{secao}] {chave!r} precisa de um texto")
+        secoes[secao] = {k.casefold(): v for k, v in tabela.items()}
+    return secoes
+
+
+def _compilar(tabela: dict[str, str]) -> tuple[re.Pattern, dict[str, str]] | None:
+    if not tabela:
+        return None
+    chaves = sorted(tabela, key=len, reverse=True)  # "Aparecida de Goiânia" antes de "Goiânia"
+    alternativas = "|".join(re.escape(c) for c in chaves)
+    return re.compile(rf"(?<!\w)(?:{alternativas})(?!\w)", re.IGNORECASE), tabela
+
+
+def _trocar(secao: str, texto: str) -> str:
+    if secao not in _trocas:
+        for nome, tabela in ler_dicionario().items():
+            _trocas[nome] = _compilar(tabela)
+    if not (troca := _trocas[secao]):
+        return texto
+    padrao, tabela = troca
+    return padrao.sub(lambda m: tabela[m.group(0).casefold()], texto)
+
+
+def corrigir_grafia(texto: str) -> str:
+    """O texto do LLM com os erros de escrita conhecidos corrigidos ("Guiânia" →
+    "Goiânia"). Vale para o tablet, a memória e a voz."""
+    return _trocar("grafias", texto)
 
 
 def para_voz(texto: str) -> str:
     """O texto como deve ser falado."""
-    texto = _PEGASUS.sub("Pégasus", texto)
+    texto = _trocar("pronuncias", corrigir_grafia(texto))
     for padrao, troca in _SUBSTITUICOES:
         texto = padrao.sub(troca, texto)
     return texto
