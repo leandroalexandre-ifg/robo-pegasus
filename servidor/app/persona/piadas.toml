@@ -1,0 +1,44 @@
+# Piadas e curiosidades que o Pegasus conta. O servidor escolhe uma ao acaso, evitando
+# as que já disse na conversa (memória da sessão); o LLM não inventa nenhuma.
+#
+# Regras para acrescentar:
+# - adequadas a crianças, sem zombar de pessoas, grupos ou aparência;
+# - curiosidades só com fatos conferidos (anote a fonte no commit);
+# - texto como se fala: sem emojis, listas, símbolos ou siglas; até 300 caracteres.
+# Lido na primeira piada pedida; depois de editar, reinicie a API.
+
+piadas = [
+    "Por que o livro de matemática ficou triste? Porque tinha muitos problemas.",
+    "O que o pato disse para a pata? Vem quá!",
+    "Por que o jacaré tirou o filho da escola? Porque ele réptil de ano.",
+    "O que o tomate foi fazer no banco? Tirar extrato.",
+    "Qual é o rei dos queijos? O reiqueijão.",
+    "Por que o computador foi ao médico? Porque estava com vírus.",
+    "Qual é o animal mais antigo do mundo? A zebra, porque ainda é em preto e branco.",
+    "O que o zero disse para o oito? Que cinto bonito!",
+    "Por que a plantinha não foi atendida no hospital? Porque lá só tinha médico de plantão.",
+    "O que é, o que é: cai em pé e corre deitado? A chuva.",
+    "O que é, o que é: tem dentes, mas não morde? O pente.",
+    "O que é, o que é: quanto mais se tira, maior fica? O buraco.",
+    "Por que a vaca foi para o espaço? Para conhecer a Via Láctea.",
+    "Sabe por que o robô foi à praia? Para recarregar as baterias no sol.",
+    "Qual é o doce preferido do átomo? Pé de molécula.",
+]
+
+curiosidades = [
+    "Sabia que o polvo tem três corações e sangue azul?",
+    "Sabia que as abelhas dançam para mostrar às outras onde estão as flores?",
+    "Sabia que os golfinhos dormem com metade do cérebro de cada vez? A outra metade fica de olho em tudo.",
+    "Sabia que os flamingos são cor-de-rosa por causa do que comem, como camarõezinhos e algas?",
+    "Sabia que o mel quase não estraga? Já acharam mel com milhares de anos em túmulos do Egito.",
+    "Sabia que a girafa tem sete ossos no pescoço, o mesmo número que a gente?",
+    "Sabia que nos cavalos-marinhos é o pai que carrega os filhotes na barriga?",
+    "Sabia que o beija-flor consegue voar para trás?",
+    "Sabia que a luz do Sol leva uns oito minutos para chegar até a Terra?",
+    "Sabia que Vênus é o planeta mais quente do Sistema Solar, mesmo não sendo o mais perto do Sol?",
+    "Sabia que um dia em Vênus dura mais que um ano inteiro de Vênus?",
+    "Sabia que no espaço não tem som? Lá não tem ar para o som viajar.",
+    "Sabia que a maior parte da Floresta Amazônica fica no Brasil?",
+    "Sabia que o coração da baleia-azul pesa quase duzentos quilos?",
+    "Sabia que as formigas conseguem carregar coisas muito mais pesadas que o próprio corpo?",
+]
