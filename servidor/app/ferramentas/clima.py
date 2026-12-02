@@ -12,8 +12,8 @@ from app.ferramentas.rede import Cache, Resultado, obter_json
 
 GEOCODIFICACAO = "https://geocoding-api.open-meteo.com/v1/search"
 PREVISAO = "https://api.open-meteo.com/v1/forecast"
-# Dito em voz ("Segundo a previsão do tempo, …"), por escolha do projeto, em vez do
-# nome do serviço; a atribuição do Open-Meteo (CC BY 4.0) fica em docs/licencas.md.
+# Nome interno da fonte (registro e Consulta.fonte); o robô não cita fontes em voz.
+# A atribuição do Open-Meteo (CC BY 4.0) fica em docs/licencas.md.
 FONTE = "a previsão do tempo"
 
 DEFINICAO = {
@@ -287,9 +287,9 @@ def _agora(aspecto: str, p: dict, hoje: dict) -> str | None:
 
 
 def fala(dados: object, pergunta: str) -> str | None:
-    """A resposta dita pelo robô, citando a fonte: "Segundo a previsão do tempo, amanhã
-    em Goiânia deve chover: a chance de chuva é de 97%, com trovoadas." None se os
-    dados não bastam (aí o LLM responde com o JSON, como antes)."""
+    """A resposta dita pelo robô, direto ao fato, sem citar a fonte: "Amanhã em Goiânia
+    deve chover: a chance de chuva é de 97%, com trovoadas." None se os dados não
+    bastam (aí o LLM responde com o JSON, como antes)."""
     if not isinstance(dados, dict) or not isinstance(dados.get("previsao"), dict):
         return None
     t = _normalizar(pergunta)
@@ -300,7 +300,7 @@ def fala(dados: object, pergunta: str) -> str | None:
         datas = [date.fromisoformat(d) for d in diario.get("time") or []]
     except (TypeError, ValueError):
         datas = []
-    cidade = dados.get("cidade") or "aqui"
+    em = f" em {dados['cidade']}" if dados.get("cidade") else ""
     dias = _dias_pedidos(t, datas)
     if dias is None:
         if aspecto == "chuva" and datas:
@@ -308,14 +308,17 @@ def fala(dados: object, pergunta: str) -> str | None:
         else:
             if (agora := _agora(aspecto, previsao, _dia(diario, 0))) is None:
                 return None
-            return f"Segundo {FONTE}, em {cidade}, {agora}."
+            return f"Agora{em} {agora.removeprefix('agora ')}."
     frases = []
-    for i in dias:
+    for n, i in enumerate(dias):
         if (sobre := _sobre_o_dia(aspecto, _dia(diario, i))) is None:
             return None
-        frases.append(f"{_rotulo(i, datas[i])}{_junto(sobre)}")
+        rotulo = _rotulo(i, datas[i])
+        if n == 0:  # "Amanhã em Goiânia vai fazer calor"
+            rotulo = f"{rotulo[0].upper()}{rotulo[1:]}{em}"
+        frases.append(f"{rotulo}{_junto(sobre)}")
     primeira, *outras = frases
-    texto = f"Segundo {FONTE}, em {cidade}, {primeira}."
+    texto = f"{primeira}."
     for frase in outras:
         texto += f" E {frase}."
     return texto

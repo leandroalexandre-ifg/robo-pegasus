@@ -14,45 +14,54 @@ PREVISAO = {
     },
 }
 DADOS = {"cidade": "Goiânia", "previsao": PREVISAO}
-INICIO = "Segundo a previsão do tempo, em Goiânia, "
 
 
 @pytest.mark.parametrize(
     ("pergunta", "resposta"),
     [
-        ("vai chover amanhã?", "amanhã deve chover: a chance de chuva é de 97%, com trovoadas."),
+        (
+            "vai chover amanhã?",
+            "Amanhã em Goiânia deve chover: a chance de chuva é de 97%, com trovoadas.",
+        ),
         (
             "preciso levar guarda-chuva hoje?",
-            "hoje deve chover: a chance de chuva é de 90%, com trovoadas.",
+            "Hoje em Goiânia deve chover: a chance de chuva é de 90%, com trovoadas.",
         ),
         (
             "vai chover depois de amanhã?",
-            "depois de amanhã pode chover: a chance de chuva é de 40%, com chuva fraca.",
+            "Depois de amanhã em Goiânia pode chover: a chance de chuva é de 40%, com chuva fraca.",
         ),
-        ("vai chover no domingo?", "no domingo não deve chover: a chance de chuva é de 10%."),
-        ("vai fazer calor amanhã?", "amanhã vai fazer calor, com temperatura entre 21 e 31 graus."),
+        (
+            "vai chover no domingo?",
+            "No domingo em Goiânia não deve chover: a chance de chuva é de 10%.",
+        ),
+        (
+            "vai fazer calor amanhã?",
+            "Amanhã em Goiânia vai fazer calor, com temperatura entre 21 e 31 graus.",
+        ),
         (
             "vai fazer frio amanhã?",
-            "amanhã não vai fazer frio, com temperatura entre 21 e 31 graus.",
+            "Amanhã em Goiânia não vai fazer frio, com temperatura entre 21 e 31 graus.",
         ),
         (
             "qual é a temperatura?",
-            "agora faz 25 graus; hoje a temperatura fica entre 20 e 31 graus.",
+            "Agora em Goiânia faz 25 graus; hoje a temperatura fica entre 20 e 31 graus.",
         ),
         (
             "como está o tempo?",
-            "agora faz 25 graus, nublado; hoje: trovoadas, entre 20 e 31 graus, "
+            "Agora em Goiânia faz 25 graus, nublado; hoje: trovoadas, entre 20 e 31 graus, "
             "com 90% de chance de chuva.",
         ),
         (
             "qual é a previsão para o fim de semana?",
-            "no sábado: chuva, entre 19 e 26 graus, com 70% de chance de chuva. "
+            "No sábado em Goiânia: chuva, entre 19 e 26 graus, com 70% de chance de chuva. "
             "E no domingo: poucas nuvens, entre 17 e 29 graus, com 10% de chance de chuva.",
         ),
     ],
 )
 def test_fala_montada_dos_dados(pergunta, resposta):
-    assert fala(DADOS, pergunta) == INICIO + resposta
+    assert fala(DADOS, pergunta) == resposta
+    assert "Segundo" not in resposta
 
 
 def test_frio_de_verdade():
@@ -68,11 +77,15 @@ def test_frio_de_verdade():
         },
     }
     assert fala(dados, "vai fazer frio amanhã?") == (
-        "Segundo a previsão do tempo, em Curitiba, amanhã vai fazer frio, "
-        "com temperatura entre 5 e 14 graus."
+        "Amanhã em Curitiba vai fazer frio, com temperatura entre 5 e 14 graus."
     )
 
 
 @pytest.mark.parametrize("dados", [None, {}, {"previsao": "x"}, {"previsao": {}}])
 def test_sem_dados_volta_ao_llm(dados):
     assert fala(dados, "vai chover amanhã?") is None
+
+
+def test_sem_cidade_nos_dados():
+    dados = {"previsao": PREVISAO}
+    assert fala(dados, "vai chover amanhã?").startswith("Amanhã deve chover")
