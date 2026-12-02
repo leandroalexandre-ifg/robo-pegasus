@@ -2,6 +2,20 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Cargos: caixa de informações da Wikipédia e mandato velho (2026-12-02, noite)
+
+O Wikidata estava atrasado em Goiás: a declaração de Ronaldo Caiado (início em 2019) não tinha data de fim, e o robô dizia Caiado depois da posse de Daniel Vilela. Também não tinha o prefeito de Anápolis (Márcio Corrêa), e a busca do lugar "Anápolis" trazia "Annapolis" (EUA) em primeiro.
+
+- **Caixa de informações primeiro** (prefeito e governador): o servidor pega o título do artigo pelo sitelink `ptwiki` do item (`wbgetentities`, junto com as declarações) e lê o campo `prefeito` ou `governador` da seção 0 (`action=query&prop=revisions&rvsection=0`; o `action=parse` levava ~1,2 s em São Paulo, a revisão ~0,2 s). Cidades grandes guardam a caixa numa predefinição à parte (`{{Info/Município do Brasil/São Paulo}}`), lida em seguida; na `Info/Assentamento` vale o `líder_nomeN` cujo `líder_títuloN` fala do cargo. O valor passa só se, sem links, referências e predefinições, for um nome (letras, espaço, ponto, apóstrofo, hífen; até 80 caracteres).
+- **Mandato velho** (Wikidata, cargos eletivos): a declaração vigente só vale se começou há menos de 4 anos (`MANDATO_ANOS`); sem data de início, não vale. Senão, a pergunta vai para a busca. Rei, rainha e papa não expiram. Por isso o presidente da França (declaração de 2017) vai para a busca.
+- **Lugar de nome igual:** entre os achados do `wbsearchentities`, os de rótulo igual ao dito vêm antes.
+
+Conferido em 2026-12-02 (só o caminho do Wikidata, sem o LLM): Goiás → Daniel Vilela; Anápolis → Márcio Aurélio Correa; Goiânia → Sandro Mabel; Inhumas → Zé Essado; Aparecida de Goiânia → Leandro Vilela; Rio Verde → Wellington Carrijo; São Paulo → Ricardo Nunes (1,6 s); Rio de Janeiro → Eduardo Cavaliere; Belo Horizonte → Álvaro Damião; Salvador → Bruno Reis; Minas Gerais → Mateus Simões; Distrito Federal → Celina Leão. A consulta leva de 0,7 a 1,6 s.
+
+**Teste** (11 perguntas de cargo, 9B, pelo pipeline completo): 11 de 11 certas. Governador de Goiás e prefeito de Anápolis pela caixa; presidente do Brasil e dos EUA, primeiro-ministro do Reino Unido e papa pelo Wikidata; França, ONU, técnico da seleção e Senado pela busca (Macron, Guterres, Ancelotti, Alcolumbre).
+
+O risco que fica: a caixa e o Wikidata são editados por voluntários e podem atrasar ou ser vandalizados; o valor é dito sem conferência com a busca.
+
 ## Cargos pelo Wikidata (2026-12-02, noite)
 
 `ferramentas/wikidata.py`, ligado junto com a `wikipedia`. A pergunta é reconhecida por regra (`wikidata.pedido`): "quem é o (atual) prefeito/governador/presidente/primeiro-ministro/rei/rainha de X" e "quem é o papa".
