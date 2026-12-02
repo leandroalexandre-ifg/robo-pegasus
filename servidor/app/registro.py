@@ -23,6 +23,7 @@ CAMPOS = frozenset(
         "frases",
         "memoria",
         "emocoes",
+        "regra",  # regras.Intencao: só o nome da regra, nunca a fala
         "ferramentas",
         "ms",
         "etapa",

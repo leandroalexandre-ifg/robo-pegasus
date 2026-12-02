@@ -12,7 +12,7 @@ import numpy as np
 
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
-from app.pipeline import llm, stt, tts
+from app.pipeline import llm, regras, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
@@ -43,6 +43,7 @@ class Turno:
     despedida: bool = False  # a fala encerrou a conversa e o robô se despediu
     consultas: list[Consulta] = field(default_factory=list)  # ferramentas de rede usadas
     divergencia: bool = False  # os resultados da busca discordavam; o robô não afirmou
+    regra: str = "livre"  # regras.Intencao da fala: conta, clima, emocional, piada…
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -218,7 +219,9 @@ async def falar(
     vazio, o robô diz FALA_RESERVA em vez de ficar mudo."""
     fila: asyncio.Queue = asyncio.Queue()
     pedido = None
-    if config.emocao_modo == "paralelo":
+    turno.regra = regras.classificar(texto)
+    # Com a emoção fixada pela regra (triste, feliz, surpreso), ela vem do próprio gerar.
+    if config.emocao_modo == "paralelo" and turno.regra not in regras.EMOCAO_FIXA:
         # Requisição própria, em paralelo com a fala; o resultado entra na fila.
         pedido = asyncio.create_task(_emocao_medida(texto, config, turno, historico))
         pedido.add_done_callback(lambda t: t.cancelled() or fila.put_nowait(t.result() or NEUTRO))

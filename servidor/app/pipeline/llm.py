@@ -14,7 +14,10 @@ from app import persona
 from app.config import Config
 from app.ferramentas import FALA_DIVERGENTE, Consulta, Divergencia, Espera, atualidade
 from app.ferramentas.agora import agora
+from app.persona import piadas
+from app.pipeline import regras
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
+from app.pipeline.regras import Intencao
 
 log = logging.getLogger("pegasus.llm")
 
@@ -169,10 +172,10 @@ def _resultado_das_chamadas(
     ]
 
 
-def _emocoes(chamadas: dict[int, dict], rede: Sequence[str]) -> list[Emocao]:
+def _emocoes(chamadas: dict[int, dict], executaveis: Sequence[str]) -> list[Emocao]:
     emocoes = []
     for c in chamadas.values():
-        if c["nome"] in rede:
+        if c["nome"] in executaveis:
             continue
         if emocao := emocao_da_chamada(c["nome"], c["args"]):
             emocoes.append(emocao)
@@ -294,8 +297,8 @@ def _prompt_da_fala(config: Config) -> tuple[str, list[dict]]:
     if config.emocao_modo == "antes":
         oferecidas = [FERRAMENTA, *oferecidas]
         sistema += f"\n{persona.PROMPT_EMOCAO}"
-    if ferramentas_rede.ativas_de_rede(config):
-        sistema += f"\n{ferramentas_rede.PROMPT}"
+    if orientacao := ferramentas_rede.prompt(config):
+        sistema += f"\n{orientacao}"
     return sistema, oferecidas
 
 
@@ -311,6 +314,16 @@ def prefixos_fixos(config: Config) -> list[tuple[str, list[dict]]]:
     if "busca_web" in ferramentas_rede.ativas_de_rede(config):
         prefixos.append((SISTEMA_DIVERGENCIA, []))
     return prefixos
+
+
+# Vai na frente da fala emocional, como o "[agora: …]": o prompt de sistema não muda
+# e o cache de prefixo continua valendo.
+ACOLHER = (
+    "[a pessoa está contando algo triste ou difícil: acolha com carinho, em uma ou duas "
+    "frases curtas, sem dar explicações nem informações]"
+)
+# Ferramenta obrigatória de cada intenção (se estiver ligada).
+_OBRIGATORIAS = {Intencao.CONTA: "calcular", Intencao.CLIMA: "clima"}
 
 
 async def gerar(
@@ -330,18 +343,40 @@ async def gerar(
     robô diz que encontrou informações diferentes.
     Se a fala pergunta por algo recente (atualidade.pede_busca), a busca_web é
     obrigatória: o modelo não tem como responder de memória.
+
+    Antes de tudo valem as regras do servidor (regras.classificar): piada e
+    curiosidade saem da lista curada, sem o LLM; a fala emocional vai sem
+    ferramentas, com o rosto triste e o pedido de acolher; conta e clima obrigam a
+    ferramenta calcular ou clima.
     `historico` são os turnos anteriores da sessão."""
+    intencao = regras.classificar(texto_usuario)
+    if emocao := regras.EMOCAO_FIXA.get(intencao):
+        yield Emocao(emocao)
+    if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):
+        tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
+        yield piadas.escolher(tipo, (robo for _, robo in historico))
+        return
+
     cliente, modelo = await _preparar(config)
     rede = ferramentas_rede.ativas_de_rede(config)
+    executaveis = ferramentas_rede.executaveis(config)
     sistema, oferecidas = _prompt_da_fala(config)
-    mensagens = _mensagens(_fala_atual(texto_usuario, config), sistema, historico)
+    fala = _fala_atual(texto_usuario, config)
+    if intencao is Intencao.EMOCIONAL:
+        # Sem ferramentas: nada de consultar a Wikipédia sobre o luto da criança.
+        fala = _fala_atual(f"{ACOLHER}\n{texto_usuario}", config)
+        oferecidas = []
+    mensagens = _mensagens(fala, sistema, historico)
     if not oferecidas:
         async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config)):
             yield pedaco
         return
 
     obrigatoria = None
-    if "busca_web" in rede and atualidade.pede_busca(texto_usuario):
+    if (nome := _OBRIGATORIAS.get(intencao)) and nome in executaveis:
+        obrigatoria = nome
+        log.info("regra %s: %s obrigatória", intencao, nome)
+    elif "busca_web" in rede and atualidade.pede_busca(texto_usuario):
         obrigatoria = "busca_web"
         log.info("pergunta sobre fato recente: busca_web obrigatória")
     chamadas: dict[int, dict] = {}
@@ -353,10 +388,10 @@ async def gerar(
             dito.append(pedaco)
         yield pedaco
     falou = bool(_TEM_TEXTO.search("".join(dito)))
-    for emocao in _emocoes(chamadas, rede):
+    for emocao in _emocoes(chamadas, executaveis):
         yield emocao
 
-    consultar = {i: c for i, c in chamadas.items() if c["nome"] in rede}
+    consultar = {i: c for i, c in chamadas.items() if c["nome"] in executaveis}
     if consultar:
         consultas = await ferramentas_rede.executar(
             [(c["nome"], c["args"]) for c in consultar.values()], config

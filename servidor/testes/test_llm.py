@@ -386,7 +386,7 @@ def test_pergunta_recente_obriga_a_busca(cliente, consultas):
 def test_pergunta_sem_termo_de_atualidade_deixa_a_escolha(cliente):
     respostas, pedidos = cliente
     respostas.append(_Fluxo([_texto("Oi!")]))
-    _gerar_com(fala="Me conta uma piada.")
+    _gerar_com(fala="Me conta sobre você.")
     assert pedidos[0]["tool_choice"] == "auto"
 
 
@@ -453,3 +453,74 @@ def test_conferencia_restrita_a_dois_vereditos(cliente):
     assert pedido["temperature"] == 0
     assert pedido["extra_body"]["structured_outputs"] == {"choice": ["concordam", "divergem"]}
     assert "tools" not in pedido
+
+
+# Regras do servidor (app/pipeline/regras.py)
+
+TODAS = "clima,wikipedia,busca_web,calcular"
+
+
+def test_conta_obriga_calcular_e_nao_cita_fonte(cliente, consultas):
+    respostas, pedidos = cliente
+    feitas, resultado = consultas
+    resultado.append([_consulta("calcular", fonte=None, texto='{"resultado": "56"}')])
+    respostas.append(_Fluxo([_chamada("calcular", '{"expressao": "7 * 8"}')]))
+    respostas.append(_Fluxo([_texto("Sete vezes oito dá cinquenta e seis.")]))
+    itens = _gerar_com(TODAS, fala="Quanto é sete vezes oito?")
+    assert pedidos[0]["tool_choice"] == {"type": "function", "function": {"name": "calcular"}}
+    assert "calcular" in pedidos[0]["messages"][0]["content"]
+    assert feitas == [[("calcular", '{"expressao": "7 * 8"}')]]
+    assert "tools" not in pedidos[1]
+    assert [x for x in itens if isinstance(x, str)] == ["Sete vezes oito dá cinquenta e seis."]
+
+
+def test_clima_obrigatorio(cliente, consultas):
+    respostas, pedidos = cliente
+    consultas[1].append([_consulta("clima", fonte="a previsão do tempo")])
+    respostas.append(_Fluxo([_chamada("clima", "{}")]))
+    respostas.append(_Fluxo([_texto(" não vai chover.")]))
+    _gerar_com(TODAS, fala="Vai chover amanhã?")
+    assert pedidos[0]["tool_choice"] == {"type": "function", "function": {"name": "clima"}}
+
+
+def test_regra_sem_a_ferramenta_ligada_deixa_a_escolha(cliente):
+    respostas, pedidos = cliente
+    respostas.append(_Fluxo([_texto("Cinquenta e seis.")]))
+    _gerar_com("wikipedia", fala="Quanto é sete vezes oito?")
+    assert pedidos[0]["tool_choice"] == "auto"
+
+
+def test_fala_emocional_vai_sem_ferramentas_e_triste(cliente):
+    respostas, pedidos = cliente
+    respostas.append(_Fluxo([_texto("Sinto muito pelo seu cachorro.")]))
+    itens = _gerar_com(TODAS, fala="O meu cachorro morreu ontem.")
+    assert itens[0] == Emocao("triste")
+    assert "tools" not in pedidos[0]
+    fala = pedidos[0]["messages"][-1]["content"]
+    assert llm.ACOLHER in fala and fala.endswith("O meu cachorro morreu ontem.")
+    assert (
+        pedidos[0]["messages"][0]["content"]
+        == llm._prompt_da_fala(
+            carregar_config({"PEGASUS_FERRAMENTAS": TODAS, "PEGASUS_EMOCAO_MODO": "paralelo"})
+        )[0]
+    )
+
+
+def test_piada_sai_da_lista_sem_o_llm(cliente):
+    from app.persona import piadas
+
+    _, pedidos = cliente
+    itens = _gerar_com(TODAS, fala="Me conta uma piada!")
+    assert pedidos == []
+    assert itens[0] == Emocao("feliz")
+    assert itens[1] in piadas.ler()["piadas"]
+
+
+def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
+    from app.persona import piadas
+
+    _, pedidos = cliente
+    itens = _gerar_com(TODAS, fala="Me conta uma curiosidade.")
+    assert pedidos == []
+    assert itens == [Emocao("surpreso"), itens[1]]
+    assert itens[1] in piadas.ler()["curiosidades"]

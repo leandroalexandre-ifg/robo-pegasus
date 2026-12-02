@@ -637,6 +637,7 @@ class Sessao:
             "frases": len(turno.frases),
             "memoria": turno.memoria,
             "emocoes": turno.emocoes,
+            "regra": str(turno.regra),
             "ms": ms,
         } | self._ferramentas(turno)
 
