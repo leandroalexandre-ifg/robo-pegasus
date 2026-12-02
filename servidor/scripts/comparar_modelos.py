@@ -105,14 +105,19 @@ def vram_gpu1() -> dict:
         check=False,
     ).stdout.split("\n")
     processos = {}
-    for linha in filter(None, apps):
-        pid, mem = (x.strip() for x in linha.split(","))
+    for linha in apps:
+        # Com a GPU0 com defeito, o nvidia-smi também escreve "Unable to determine…" aqui.
+        campos = [x.strip() for x in linha.split(",")]
+        if len(campos) != 2 or not campos[1].isdigit():
+            continue
+        pid, mem = campos
         nome = subprocess.run(
             ["ps", "-o", "args=", "-p", pid], capture_output=True, text=True, check=False
         ).stdout
         chave = "vllm" if "vllm" in nome or "VLLM" in nome else "api" if "app.main" in nome else pid
         processos[chave] = processos.get(chave, 0) + int(mem)
-    return {"total": int(total or 0), **processos}
+    total = next((x for x in total.split("\n") if x.strip().isdigit()), "0")
+    return {"total": int(total), **processos}
 
 
 async def principal(args) -> dict:
