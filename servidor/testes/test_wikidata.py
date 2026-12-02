@@ -151,8 +151,9 @@ def api(monkeypatch):
         pedidos.append(pedido)
         q = pedido.url.params
         if pedido.url.host == "pt.wikipedia.org":
-            assert q["action"] == "parse"
-            return httpx.Response(200, json={"parse": {"wikitext": wikitextos[q["page"]]}})
+            assert q["action"] == "query" and q["rvsection"] == "0"
+            revisao = {"slots": {"main": {"content": wikitextos[q["titles"]]}}}
+            return httpx.Response(200, json={"query": {"pages": [{"revisions": [revisao]}]}})
         assert pedido.url.host == "www.wikidata.org"
         if q["action"] == "wbsearchentities":
             itens = [{"id": i, "label": r} for i, r in busca.get(q["search"], [])]

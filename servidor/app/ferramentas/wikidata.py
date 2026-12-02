@@ -284,20 +284,28 @@ def limpar_nome(valor: str) -> str | None:
 
 
 async def _wikitexto(titulo: str) -> str:
+    """O começo (seção 0) do artigo. Pela revisão e não pelo action=parse: ~0,2 s em vez
+    de ~1,2 s em São Paulo."""
     dados = await obter_json(
         WIKIPEDIA,
         {
-            "action": "parse",
-            "page": titulo,
-            "prop": "wikitext",
-            "section": "0",
+            "action": "query",
+            "prop": "revisions",
+            "rvprop": "content",
+            "rvslots": "main",
+            "rvsection": "0",
+            "titles": titulo,
             "redirects": "1",
             "format": "json",
             "formatversion": "2",
         },
     )
-    texto = ((dados or {}).get("parse") or {}).get("wikitext")
-    return texto if isinstance(texto, str) else ""
+    for pagina in ((dados or {}).get("query") or {}).get("pages") or []:
+        revisoes = pagina.get("revisions") or [{}]
+        texto = ((revisoes[0].get("slots") or {}).get("main") or {}).get("content")
+        if isinstance(texto, str):
+            return texto
+    return ""
 
 
 async def _da_caixa(titulo: str, nome_campo: str) -> str | None:
