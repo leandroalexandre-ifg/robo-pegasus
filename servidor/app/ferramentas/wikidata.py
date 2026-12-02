@@ -1,0 +1,239 @@
+"""Quem ocupa um cargo agora, pelo Wikidata, com a frase montada no servidor.
+
+A busca na web errava os cargos ("atual prefeito de Goiânia" trazia as empresas Atual
+Card e Atual Cargas; o 9B dizia "Dorival Júnior" com duas fontes dizendo Ancelotti).
+Aqui a pergunta é reconhecida por regra, sem o LLM:
+
+- prefeito → chefe de governo (P6) de um município;
+- governador → chefe de governo (P6) de um estado;
+- presidente, rei, rainha → chefe de Estado (P35) de um país;
+- primeiro-ministro → chefe de governo (P6) de um país;
+- papa → chefe de Estado (P35) do Vaticano.
+
+Vale a declaração vigente: sem data de fim (P582), não depreciada; entre várias, a
+preferida e, empatando, a de início (P580) mais recente. Sem o dado, devolve None e a
+busca na web fica de reserva. Destino fixo (www.wikidata.org); o lugar vem da fala do
+usuário e vai só como texto de busca, nunca como endereço."""
+
+import asyncio
+import json
+import re
+from dataclasses import dataclass
+
+from app.ferramentas.rede import Cache, Resultado, obter_json
+
+API = "https://www.wikidata.org/w/api.php"
+FONTE = "a Wikipédia"  # nome interno (registro); o robô não cita fontes em voz
+
+CHEFE_DE_GOVERNO, CHEFE_DE_ESTADO = "P6", "P35"
+INSTANCIA, INICIO, FIM = "P31", "P580", "P582"
+VATICANO = "Q237"
+CANDIDATOS = 3  # resultados da busca do lugar examinados
+
+# Tipos (P31) que decidem se o lugar serve ao cargo.
+PAISES = frozenset({"Q6256", "Q3624078"})  # país, Estado soberano
+ESTADOS = frozenset(
+    {
+        "Q20617590",  # unidade federativa do Brasil
+        "Q485258",  # estado do Brasil
+        "Q35657",  # estado dos Estados Unidos
+        "Q107390",  # estado federado
+    }
+)
+
+
+@dataclass(frozen=True)
+class Pedido:
+    cargo: str  # como será dito: "prefeito", "primeira-ministra"
+    artigo: str  # "O" ou "A"
+    preposicao: str  # "de", "da", "do", "dos", "das" ("" no papa)
+    lugar: str  # como foi dito ("" no papa)
+    propriedade: str
+    tipo: str  # "municipio", "estado", "pais" ou "vaticano"
+
+
+_CARGO = r"prefeit[oa]|governador(?:a)?|president[ea]|primeir[oa][\s-]+ministr[oa]|rei|rainha|papa"
+_PERGUNTA = re.compile(
+    rf"\bquem\s+(?:é|e|eh|está|esta|tá|ta)\s+(?:(?P<artigo>[oa])\s+)?(?:atual\s+)?"
+    rf"(?P<cargo>{_CARGO})(?:\s+atual)?"
+    r"(?:\s+(?P<prep>d[aoe]s?)\s+(?P<lugar>[^?!.,;]+?))?"
+    r"(?:\s+(?:agora|hoje|atualmente|no\s+momento|neste\s+momento))?\s*[?!.]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def _tipo(cargo: str) -> tuple[str, str]:
+    if cargo.startswith("prefeit"):
+        return CHEFE_DE_GOVERNO, "municipio"
+    if cargo.startswith("governador"):
+        return CHEFE_DE_GOVERNO, "estado"
+    if cargo.startswith("primeir"):
+        return CHEFE_DE_GOVERNO, "pais"
+    if cargo == "papa":
+        return CHEFE_DE_ESTADO, "vaticano"
+    return CHEFE_DE_ESTADO, "pais"  # presidente, rei, rainha
+
+
+def pedido(texto: str) -> Pedido | None:
+    """O cargo e o lugar da pergunta ("quem é o atual prefeito de Goiânia?"), ou None
+    se a fala não é uma pergunta de cargo que o Wikidata responde."""
+    if not (m := _PERGUNTA.search(texto or "")):
+        return None
+    cargo = re.sub(r"[\s-]+", "-", m["cargo"].lower())
+    propriedade, tipo = _tipo(cargo)
+    lugar = (m["lugar"] or "").strip()
+    if tipo != "vaticano" and not lugar:
+        return None
+    if tipo == "vaticano":
+        lugar, preposicao = "", ""
+    else:
+        preposicao = m["prep"].lower()
+    feminino = cargo in ("prefeita", "governadora", "presidenta", "rainha") or (
+        cargo.startswith("primeira")
+    )
+    artigo = (m["artigo"] or ("a" if feminino else "o")).upper()
+    return Pedido(cargo, artigo, preposicao, lugar[:80], propriedade, tipo)
+
+
+_EM = {"de": "em", "da": "na", "do": "no", "das": "nas", "dos": "nos"}
+
+
+def fala(p: Pedido, nome: str, lugar: str) -> str:
+    """ "O prefeito de Goiânia é Sandro Mabel." (sem citar a fonte). Para rei e rainha,
+    "Quem reina na Dinamarca é Frederico X.": o P35 não diz se é rei ou rainha, e a
+    pergunta "quem é a rainha da Dinamarca?" tem rei."""
+    if p.tipo == "vaticano":
+        return f"{p.artigo} {p.cargo} é {nome}."
+    if p.cargo in ("rei", "rainha"):
+        return f"Quem reina {_EM[p.preposicao]} {lugar} é {nome}."
+    return f"{p.artigo} {p.cargo} {p.preposicao} {lugar} é {nome}."
+
+
+def _valor(declaracao: dict) -> str | None:
+    valor = (declaracao.get("mainsnak") or {}).get("datavalue", {}).get("value")
+    return valor.get("id") if isinstance(valor, dict) else None
+
+
+def _inicio(declaracao: dict) -> str:
+    for q in (declaracao.get("qualifiers") or {}).get(INICIO, []):
+        tempo = (q.get("datavalue") or {}).get("value", {}).get("time")
+        if isinstance(tempo, str):
+            return tempo.lstrip("+")
+    return ""
+
+
+def vigente(declaracoes: list) -> str | None:
+    """O item (Q…) da declaração em vigor: sem data de fim e não depreciada; a
+    preferida antes da normal e, empatando, a de início mais recente."""
+    validas = [
+        d
+        for d in declaracoes or []
+        if isinstance(d, dict)
+        and d.get("rank") != "deprecated"
+        and FIM not in (d.get("qualifiers") or {})
+        and _valor(d)
+    ]
+    if not validas:
+        return None
+    melhor = max(validas, key=lambda d: (d.get("rank") == "preferred", _inicio(d)))
+    return _valor(melhor)
+
+
+def _serve(tipo: str, instancias: set[str]) -> bool:
+    if tipo == "pais":
+        return bool(instancias & PAISES)
+    if tipo == "estado":
+        return bool(instancias & ESTADOS)
+    return not instancias & (PAISES | ESTADOS)  # município: nem país nem estado
+
+
+async def _declaracoes(item: str, propriedade: str) -> list:
+    dados = await obter_json(
+        API,
+        {"action": "wbgetclaims", "entity": item, "property": propriedade, "format": "json"},
+    )
+    return ((dados or {}).get("claims") or {}).get(propriedade) or []
+
+
+async def _candidatos(lugar: str) -> list[tuple[str, str]]:
+    dados = await obter_json(
+        API,
+        {
+            "action": "wbsearchentities",
+            "search": lugar,
+            "language": "pt",
+            "uselang": "pt",
+            "type": "item",
+            "limit": str(CANDIDATOS),
+            "format": "json",
+        },
+    )
+    return [
+        (r["id"], r.get("label") or lugar)
+        for r in (dados or {}).get("search") or []
+        if isinstance(r, dict) and re.fullmatch(r"Q\d+", str(r.get("id", "")))
+    ]
+
+
+async def _nome(item: str) -> str | None:
+    dados = await obter_json(
+        API,
+        {
+            "action": "wbgetentities",
+            "ids": item,
+            "props": "labels",
+            "languages": "pt|pt-br|en",
+            "format": "json",
+        },
+    )
+    rotulos = ((dados or {}).get("entities") or {}).get(item, {}).get("labels") or {}
+    for lingua in ("pt-br", "pt", "en"):
+        if valor := (rotulos.get(lingua) or {}).get("value"):
+            return valor
+    return None
+
+
+async def _ocupante(p: Pedido) -> tuple[str, str] | None:
+    """(item da pessoa, nome do lugar) ou None."""
+    if p.tipo == "vaticano":
+        candidatos = [(VATICANO, "")]
+    else:
+        candidatos = await _candidatos(p.lugar)
+    # O cargo e o tipo de cada candidato, todos em paralelo (só as duas propriedades).
+    pedidos = [
+        asyncio.gather(_declaracoes(item, p.propriedade), _declaracoes(item, INSTANCIA))
+        for item, _ in candidatos
+    ]
+    for (_, rotulo), (cargo, instancias) in zip(
+        candidatos, await asyncio.gather(*pedidos), strict=True
+    ):
+        tipos = {i for d in instancias if (i := _valor(d))}
+        if (p.tipo == "vaticano" or _serve(p.tipo, tipos)) and (pessoa := vigente(cargo)):
+            return pessoa, rotulo
+    return None
+
+
+_respostas = Cache(validade_s=6 * 3600)
+
+
+async def wikidata(p: Pedido) -> Resultado:
+    """Resultado com a fala em `dados["fala"]`; sem `fonte` (e sem fala) quando o
+    Wikidata não tem o dado."""
+    chave = (p.propriedade, p.tipo, p.lugar.casefold())
+    if (guardado := _respostas.obter(chave)) is not None:
+        return guardado
+    nome = None
+    if achado := await _ocupante(p):
+        pessoa, lugar = achado
+        nome = await _nome(pessoa)
+    if not nome:
+        resultado = Resultado(json.dumps({"erro": "sem o dado"}, ensure_ascii=False))
+    else:
+        texto = json.dumps({"cargo": p.cargo, "lugar": lugar, "nome": nome}, ensure_ascii=False)
+        resultado = Resultado(texto, FONTE, {"fala": fala(p, nome, lugar)})
+    _respostas.guardar(chave, resultado)
+    return resultado
+
+
+def limpar() -> None:
+    _respostas.limpar()
