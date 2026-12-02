@@ -112,6 +112,37 @@ _LIMPEZA = [
 ]
 
 
+# O robô não cita fontes (decisão de 2026-12-02): o prompt pede a resposta direta e as
+# falas montadas no servidor já vêm sem fonte; isto tira o que o LLM escrever mesmo
+# assim ("Segundo a Wikipédia,", ", de acordo com uma busca na internet", "Encontrei na
+# internet que", "(fonte: G1)"). "Encontrei informações diferentes sobre isso na
+# internet" (o aviso de divergência) não é citação e fica.
+_ARTIGO = r"(?:(?:a|o|as|os|uma|um|umas|uns|minha|minhas)\s+)?"
+_FONTE = (
+    r"(?:wikip[eé]dia|busca(?:s)?(?:\s+(?:na|da)\s+(?:internet|web)|\s+que\s+fiz)?|"
+    r"pesquisa(?:s)?(?:\s+(?:na|da)\s+(?:internet|web)|\s+que\s+fiz)?|internet|web|"
+    r"previs[aã]o\s+do\s+tempo|meteorologia|open-?meteo|searxng|site\s+[\w.-]+|sites?|"
+    r"fontes?|resultados?(?:\s+da\s+(?:busca|pesquisa))?|dados(?:\s+da\s+(?:busca|pesquisa))?)"
+)
+_CITACAO = re.compile(
+    rf",?\s*\b(?:segundo|de\s+acordo\s+com|conforme|com\s+base\s+(?:em|n[ao]s?))\s+"
+    rf"{_ARTIGO}{_FONTE}\b\s*,?"
+    rf"|,?\s*\b(?:pelo\s+que\s+)?(?:eu\s+)?(?:vi|encontrei|achei|li)\s+(?:n[ao]s?|em)\s+"
+    rf"{_ARTIGO}{_FONTE}\b\s*,?(?:\s*que\b)?"
+    r"|\(\s*fontes?\s*:[^)]*\)",
+    re.IGNORECASE,
+)
+
+
+def sem_citacao(frase: str) -> str:
+    """A frase sem a citação da fonte; se ela abria a frase, o resto ganha maiúscula."""
+    abre = (m := _CITACAO.search(frase)) is not None and not frase[: m.start()].strip()
+    frase = _CITACAO.sub(" ", frase).strip()
+    if abre and frase:
+        frase = frase[:1].upper() + frase[1:]
+    return frase
+
+
 def _sem_emoji(texto: str) -> str:
     return "".join(
         c
@@ -129,6 +160,6 @@ def limpar_para_voz(frase: str) -> str:
     frase = _NEGRITO.sub(lambda m: m.group(1) or m.group(2), frase)
     for padrao in _LIMPEZA:
         frase = padrao.sub(" ", frase)
-    frase = _sem_emoji(frase)
+    frase = sem_citacao(_sem_emoji(frase))
     frase = re.sub(r"\s+([,.!?…;:])", r"\1", frase)
     return re.sub(r"\s+", " ", frase).strip()

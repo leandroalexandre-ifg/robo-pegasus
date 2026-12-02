@@ -184,8 +184,9 @@ def test_espera_sai_antes_da_resposta_e_fica_fora_da_memoria(monkeypatch):
     itens = _rodar(t, PEGASUS_FERRAMENTAS="wikipedia")
     frases = _frases(itens)
     assert frases[0] in turno.FRASES_ESPERA
-    assert frases[1:] == ["Segundo a Wikipédia,", "ele voou."]
-    assert t.frases == ["Segundo a Wikipédia,", "ele voou."]  # sem o "Deixa eu ver…"
+    # A citação que o LLM escreveu sai; a frase seguinte ganha a maiúscula.
+    assert frases[1:] == ["Ele voou."]
+    assert t.frases == ["Ele voou."]  # sem o "Deixa eu ver…"
     assert t.consultas == [consulta]
     assert t.tempos["ferramenta_chamada"] <= t.tempos["primeiro_audio"]
     assert t.tempos["primeiro_audio"] <= t.tempos["resposta_primeiro_audio"]

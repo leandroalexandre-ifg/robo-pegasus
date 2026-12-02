@@ -153,6 +153,7 @@ async def _produzir(
         return BlocoAudio(frase, pcm, taxa)
 
     emocao_vista = config.emocao_modo == "paralelo"  # no paralelo, a emoção vem à parte
+    maiuscula = False
     falou = False
     esperou = False
 
@@ -191,10 +192,16 @@ async def _produzir(
                     emocao_vista = True
                     await fila.put(item)
                     continue
-                # A voz nunca lê marcações; "Guiânia" vira "Goiânia" já no texto do tablet.
+                # A voz nunca lê marcações nem fontes; "Guiânia" vira "Goiânia" já no texto
+                # do tablet.
                 frase = corrigir_grafia(limpar_para_voz(item))
                 if not frase:
+                    # "Segundo a Wikipédia," sozinho (a 1ª frase corta na vírgula): a
+                    # próxima frase começa com maiúscula.
+                    maiuscula = maiuscula or bool(item.strip())
                     continue
+                if maiuscula:
+                    frase, maiuscula = frase[:1].upper() + frase[1:], False
                 turno.marcar("llm_primeira_frase")
                 await por(await sintetizar(frase))
             if falou:

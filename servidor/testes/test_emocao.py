@@ -97,3 +97,32 @@ def test_palavra_parecida_com_marcador_passa():
 )
 def test_limpar_para_voz(texto, limpo):
     assert limpar_para_voz(texto) == limpo
+
+
+@pytest.mark.parametrize(
+    ("frase", "limpa"),
+    [
+        ("Segundo a Wikipédia, ele foi um inventor.", "Ele foi um inventor."),
+        ("Segundo uma busca na internet,", ""),
+        ("De acordo com a previsão do tempo, amanhã chove.", "Amanhã chove."),
+        ("Lula é o presidente, segundo a Wikipédia.", "Lula é o presidente."),
+        (
+            "O dólar, de acordo com os resultados da busca, está a 5 reais.",
+            "O dólar está a 5 reais.",
+        ),
+        ("Encontrei na internet que o jogo foi 2 a 1.", "O jogo foi 2 a 1."),
+        ("Pelo que vi na Wikipédia, ele nasceu em 1873.", "Ele nasceu em 1873."),
+        ("Conforme o site G1, choveu.", "Choveu."),
+        ("Macron é o presidente (fonte: Wikipédia).", "Macron é o presidente."),
+        # Não são citações: ficam como estão.
+        (
+            "Encontrei informações diferentes sobre isso na internet, então não posso afirmar.",
+            "Encontrei informações diferentes sobre isso na internet, então não posso afirmar.",
+        ),
+        ("Ele cumpre o segundo mandato.", "Ele cumpre o segundo mandato."),
+        ("A Wikipédia é uma enciclopédia livre.", "A Wikipédia é uma enciclopédia livre."),
+        ("Segundo o técnico, o time jogou bem.", "Segundo o técnico, o time jogou bem."),
+    ],
+)
+def test_nomes_de_fontes_saem_da_fala(frase, limpa):
+    assert limpar_para_voz(frase) == limpa
