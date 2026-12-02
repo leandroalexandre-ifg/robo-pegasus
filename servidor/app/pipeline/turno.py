@@ -16,6 +16,7 @@ from app.pipeline import llm, regras, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
+from app.pipeline.voz import corrigir_grafia
 
 
 @dataclass
@@ -190,7 +191,8 @@ async def _produzir(
                     emocao_vista = True
                     await fila.put(item)
                     continue
-                frase = limpar_para_voz(item)  # a voz nunca lê marcações
+                # A voz nunca lê marcações; "Guiânia" vira "Goiânia" já no texto do tablet.
+                frase = corrigir_grafia(limpar_para_voz(item))
                 if not frase:
                     continue
                 turno.marcar("llm_primeira_frase")
