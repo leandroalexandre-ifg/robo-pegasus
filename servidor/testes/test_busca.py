@@ -66,3 +66,23 @@ def test_limite_por_minuto_e_cache(searxng):
     with pytest.raises(busca.LimiteDeBuscas):
         _buscar("três", por_minuto=2)
     assert len(searxng["pedidos"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("consulta", "limpa"),
+    [
+        ("atual prefeito de Goiânia", "prefeito de Goiânia"),
+        ("Atual presidente da França", "presidente da França"),
+        ("cotação do dólar hoje", "cotação do dólar"),
+        ("quem governa agora o Japão atualmente", "quem governa o Japão"),
+        ("atual hoje", "atual hoje"),  # sobraria nada: fica a original
+        ("atualização do Windows", "atualização do Windows"),  # palavra inteira só
+    ],
+)
+def test_consulta_sem_palavras_de_tempo(consulta, limpa):
+    assert busca.limpar_consulta(consulta) == limpa
+
+
+def test_buscador_recebe_a_consulta_limpa(searxng):
+    _buscar("atual prefeito de Goiânia")
+    assert searxng["pedidos"][0].url.params["q"] == "prefeito de Goiânia"

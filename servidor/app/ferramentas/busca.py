@@ -1,6 +1,7 @@
 """Ferramenta busca_web: os 3 primeiros resultados do SearXNG local (SafeSearch estrito)."""
 
 import collections
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -25,6 +26,19 @@ DEFINICAO = {
         },
     },
 }
+
+# O modelo põe "atual" e "hoje" na consulta, e o buscador acha empresas chamadas
+# "Atual Card" e "Atual Cargas" para "atual prefeito de Goiânia". A busca já é de
+# coisas recentes; essas palavras só atrapalham.
+_TEMPORAIS = re.compile(r"\b(atual|atuais|atualmente|hoje|agora)\b", re.IGNORECASE)
+
+
+def limpar_consulta(consulta: str) -> str:
+    """A consulta sem "atual", "hoje" e "agora" (ou a original, se sobrar nada)."""
+    consulta = " ".join((consulta or "").split())[:LIMITE_CONSULTA]
+    limpa = " ".join(_TEMPORAIS.sub(" ", consulta).split())
+    return limpa if re.search(r"\w", limpa) else consulta
+
 
 _buscas = Cache(validade_s=300)  # 5 min: notícias mudam
 _recentes: collections.deque[float] = collections.deque()
@@ -73,7 +87,7 @@ def _resumir(dados: object) -> tuple[str, list[str]]:
 
 
 async def busca_web(consulta: str, url: str, por_minuto: int) -> Resultado:
-    consulta = " ".join((consulta or "").split())[:LIMITE_CONSULTA]
+    consulta = limpar_consulta(consulta)
     if not consulta:
         return Resultado("Nenhuma consulta informada.")
     chave = consulta.casefold()
