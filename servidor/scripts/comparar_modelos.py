@@ -83,9 +83,19 @@ def ultimo_turno(caminho: Path, depois_de: int) -> dict | None:
 def vram_gpu1() -> dict:
     """MiB usados na GPU do Pegasus: total e por processo (vLLM e API).
 
-    A GPU vem de CUDA_VISIBLE_DEVICES (UUID ou índice do nvidia-smi).
+    A GPU vem de CUDA_VISIBLE_DEVICES (UUID ou índice do nvidia-smi). Com a GPU0 com
+    defeito, "nvidia-smi -i UUID" falha: o índice sai da listagem completa.
     """
-    gpu = os.environ.get("CUDA_VISIBLE_DEVICES") or "1"
+    alvo = os.environ.get("CUDA_VISIBLE_DEVICES") or "1"
+    lista = subprocess.run(
+        ["nvidia-smi", "--query-gpu=index,uuid", "--format=csv,noheader"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.split("\n")
+    gpu = next(
+        (c[0] for c in (linha.split(", ") for linha in lista) if len(c) == 2 and alvo in c), alvo
+    )
     total = subprocess.run(
         ["nvidia-smi", "-i", gpu, "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
         capture_output=True,
