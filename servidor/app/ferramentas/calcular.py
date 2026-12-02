@@ -28,6 +28,9 @@ DEFINICAO = {
 }
 
 LIMITE_TEXTO = 120
+# O 9B erra ao escrever números por extenso ("Cento dividido por quatro"); com
+# algarismos, quem lê por extenso é o pipeline/voz.py, sem erro.
+ORIENTACAO = "Diga a conta e o resultado com algarismos, por exemplo: 7 vezes 8 dá 56."
 LIMITE_VALOR = 1e15
 LIMITE_EXPOENTE = 12
 
@@ -105,6 +108,10 @@ def calcular(expressao: str) -> str:
     except ContaInvalida as e:
         return json.dumps({"erro": f"não consegui calcular: {e}"}, ensure_ascii=False)
     return json.dumps(
-        {"expressao": expressao.strip()[:LIMITE_TEXTO], "resultado": resultado},
+        {
+            "expressao": expressao.strip()[:LIMITE_TEXTO],
+            "resultado": resultado,
+            "orientacao": ORIENTACAO,
+        },
         ensure_ascii=False,
     )

@@ -57,5 +57,9 @@ def test_formatar_em_portugues():
 
 
 def test_calcular_devolve_json():
-    assert json.loads(calcular.calcular("7 * 8")) == {"expressao": "7 * 8", "resultado": "56"}
+    assert json.loads(calcular.calcular("7 * 8")) == {
+        "expressao": "7 * 8",
+        "resultado": "56",
+        "orientacao": calcular.ORIENTACAO,
+    }
     assert "erro" in json.loads(calcular.calcular("1 / 0"))
