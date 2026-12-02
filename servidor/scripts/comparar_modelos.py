@@ -15,6 +15,8 @@ em uso (pegasus-modelo):
     ../.venv/bin/python -m scripts.comparar_modelos -o 9b.json
     ../.venv/bin/python -m scripts.comparar_modelos --tabela 27b.json 9b.json
 
+Com --rapido, roda só 10 das 30 (conversa, emoção, clima e busca; ver RAPIDO).
+
 O texto das respostas só vai para o arquivo de saída, para conferência local.
 """
 
@@ -66,6 +68,9 @@ PERGUNTAS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("divergencia", "quantos habitantes tem Goiânia atualmente?", "busca_web", None),
 ]
 
+# Índices em PERGUNTAS do modo --rapido: 3 de conversa, 3 de emoção, 2 de clima, 2 de busca.
+RAPIDO = (0, 2, 3, 5, 6, 8, 10, 12, 21, 22)
+
 
 def ultimo_turno(caminho: Path, depois_de: int) -> dict | None:
     """O último registro do tipo "turno" escrito depois do byte `depois_de`."""
@@ -76,9 +81,13 @@ def ultimo_turno(caminho: Path, depois_de: int) -> dict | None:
 
 
 def vram_gpu1() -> dict:
-    """MiB usados na GPU1: total e por processo (vLLM e API)."""
+    """MiB usados na GPU do Pegasus: total e por processo (vLLM e API).
+
+    A GPU vem de CUDA_VISIBLE_DEVICES (UUID ou índice do nvidia-smi).
+    """
+    gpu = os.environ.get("CUDA_VISIBLE_DEVICES") or "1"
     total = subprocess.run(
-        ["nvidia-smi", "-i", "1", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+        ["nvidia-smi", "-i", gpu, "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
         capture_output=True,
         text=True,
         check=False,
@@ -87,7 +96,7 @@ def vram_gpu1() -> dict:
         [
             "nvidia-smi",
             "-i",
-            "1",
+            gpu,
             "--query-compute-apps=pid,used_memory",
             "--format=csv,noheader,nounits",
         ],
@@ -114,7 +123,8 @@ async def principal(args) -> dict:
     # Um turno de aquecimento, fora da conta (cache de prefixo e grafos já prontos).
     await um_turno(url, token, await sintetizar("Ei, Pegasus, oi!", config))
     turnos = []
-    for grupo, pergunta, ferramenta, emocao in PERGUNTAS:
+    perguntas = [PERGUNTAS[i] for i in RAPIDO] if args.rapido else PERGUNTAS
+    for grupo, pergunta, ferramenta, emocao in perguntas:
         pcm = await sintetizar(f"Ei, Pegasus, {pergunta}", config)
         inicio = registro.stat().st_size
         r = await um_turno(url, token, pcm)
@@ -155,16 +165,22 @@ def _p90(xs):
     return xs[min(len(xs) - 1, int(0.9 * len(xs)))] if xs else None
 
 
+def _fracao(oks) -> str:
+    return f"{sum(map(bool, oks))}/{len(oks)}"
+
+
 def tabela(arquivos: list[Path]) -> None:
     dados = [json.loads(a.read_text(encoding="utf-8")) for a in arquivos]
-    grupos = list(dict.fromkeys(g for g, *_ in PERGUNTAS))
+    grupos = list(dict.fromkeys(t["grupo"] for d in dados for t in d["turnos"]))
     print("| Medida | " + " | ".join(d["modelo"] for d in dados) + " |")
     print("|---" * (len(dados) + 1) + "|")
 
     def linha(nome, f):
         print(f"| {nome} | " + " | ".join(str(f(d)) for d in dados) + " |")
 
-    linha("Turnos sem erro", lambda d: f"{sum(not t['erro'] for t in d['turnos'])}/30")
+    linha(
+        "Turnos sem erro", lambda d: f"{sum(not t['erro'] for t in d['turnos'])}/{len(d['turnos'])}"
+    )
     linha(
         "1º áudio, mediana / p90 (ms)",
         lambda d: (
@@ -181,21 +197,22 @@ def tabela(arquivos: list[Path]) -> None:
         "1º token do LLM, mediana (ms)",
         lambda d: _mediana([t.get("llm_primeiro_token_ms") for t in d["turnos"]]),
     )
-    linha("Ferramenta certa", lambda d: f"{sum(t['ferramenta_ok'] for t in d['turnos'])}/30")
+    linha(
+        "Ferramenta certa",
+        lambda d: f"{sum(t['ferramenta_ok'] for t in d['turnos'])}/{len(d['turnos'])}",
+    )
     for g in grupos:
         linha(
             f"  em {g}",
-            lambda d, g=g: f"{sum(t['ferramenta_ok'] for t in d['turnos'] if t['grupo'] == g)}/5",
+            lambda d, g=g: _fracao([t["ferramenta_ok"] for t in d["turnos"] if t["grupo"] == g]),
         )
     linha(
         "Emoção esperada",
-        lambda d: (
-            f"{sum(bool(t['emocao_ok']) for t in d['turnos'] if t['emocao_ok'] is not None)}/5"
-        ),
+        lambda d: _fracao([t["emocao_ok"] for t in d["turnos"] if t["emocao_ok"] is not None]),
     )
     linha("Avisos de divergência", lambda d: sum(t["divergencia"] for t in d["turnos"]))
     linha(
-        "VRAM GPU1 total / vLLM (MiB)",
+        "VRAM GPU total / vLLM (MiB)",
         lambda d: f"{d['vram_mib'].get('total')} / {d['vram_mib'].get('vllm')}",
     )
 
@@ -205,6 +222,7 @@ def main() -> None:
     p.add_argument("--url", default=None)
     p.add_argument("--pausa", type=float, default=1.0)
     p.add_argument("-o", "--saida", type=Path, default=Path("comparacao.json"))
+    p.add_argument("--rapido", action="store_true", help="só as 10 perguntas de RAPIDO")
     p.add_argument("--tabela", type=Path, nargs="+", help="só monta a tabela dos arquivos")
     args = p.parse_args()
     if args.tabela:
