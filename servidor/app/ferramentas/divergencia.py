@@ -14,7 +14,7 @@ Com divergência, a Wikipédia desempata quando a resposta dela coincide com um 
 grupos (llm._conferir)."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.ferramentas.atualidade import _normalizar
 
@@ -32,8 +32,14 @@ _VAZIAS = frozenset(
 
 @dataclass
 class Grupo:
-    resposta: str  # a primeira forma vista, para o log
+    resposta: str  # a primeira forma vista
     fontes: list[str]
+    formas: list[str] = field(default_factory=list)  # todas as formas, na ordem
+
+    @property
+    def completa(self) -> str:
+        """A forma mais completa ("Emmanuel Macron" e não "Macron")."""
+        return max(self.formas or [self.resposta], key=lambda f: len(_palavras(_normalizar(f))))
 
 
 def _numeros(texto: str) -> frozenset[str]:
@@ -70,9 +76,10 @@ def agrupar(respostas: list[tuple[str, str]]) -> list[Grupo]:
         for grupo in grupos:
             if mesma(grupo.resposta, resposta):
                 grupo.fontes.append(fonte)
+                grupo.formas.append(resposta.strip())
                 break
         else:
-            grupos.append(Grupo(resposta.strip(), [fonte]))
+            grupos.append(Grupo(resposta.strip(), [fonte], [resposta.strip()]))
     return grupos
 
 
@@ -87,3 +94,34 @@ def desempate(grupos: list[Grupo], resposta_wikipedia: str) -> Grupo | None:
         return None
     iguais = [g for g in grupos if mesma(g.resposta, resposta_wikipedia)]
     return iguais[0] if len(iguais) == 1 else None
+
+
+def consenso(grupos: list[Grupo]) -> Grupo | None:
+    """O grupo único em que 2 ou mais fontes concordam (e nenhuma diverge)."""
+    if len(grupos) == 1 and len(grupos[0].fontes) >= 2:
+        return grupos[0]
+    return None
+
+
+_PERGUNTA = re.compile(
+    r"^\s*(?:(?:ei|oi|e|olha)[\s,]+)?(?:pegasus[\s,]+)?"
+    r"(?:quem|qual|quanto|quanta)\s+(?:é|e|eh)\s+(?P<sujeito>.+?)\s*\??\s*$",
+    re.IGNORECASE,
+)
+_PLURAL = re.compile(
+    r"^\s*(?:pegasus[\s,]+)?(?:quais|quantos|quantas)\s+(?:são|sao)\s+(?P<sujeito>.+?)\s*\??\s*$",
+    re.IGNORECASE,
+)
+
+
+def fala(pergunta: str, resposta: str, fonte: str) -> str:
+    """A resposta dita pelo robô quando as fontes concordam, montada aqui e não pelo LLM
+    (o 9B dizia "Dorival Júnior" com duas fontes dizendo Carlo Ancelotti):
+    "quem é o atual técnico da seleção?" → "Segundo uma busca na internet, o atual
+    técnico da seleção é Carlo Ancelotti." Fora desse molde, "… a resposta é X."."""
+    resposta = resposta.strip().rstrip(".")
+    if m := _PERGUNTA.match(pergunta):
+        return f"Segundo {fonte}, {m['sujeito'].rstrip('.!')} é {resposta}."
+    if m := _PLURAL.match(pergunta):
+        return f"Segundo {fonte}, {m['sujeito'].rstrip('.!')} são {resposta}."
+    return f"Segundo {fonte}, a resposta é {resposta}."
