@@ -2,6 +2,15 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Sem citar fontes (2026-12-02, noite)
+
+O robô não diz mais de onde veio a informação: a resposta vai direto ao fato. Antes, a segunda requisição (depois das ferramentas) começava com "Segundo a Wikipédia," via `continue_final_message`; isso saiu.
+
+- Falas montadas no servidor: clima "Amanhã em Goiânia deve chover: a chance de chuva é de 97%, com trovoadas." e "Agora em São Paulo faz 23 graus; …"; consenso da busca "O atual técnico da seleção brasileira é Carlo Ancelotti."; contas como antes.
+- Prompt: "diga só o fato que responde à pergunta, direto, sem citar de onde veio (Wikipédia, busca, internet, sites, previsão)". Os DADOS EXTERNOS não trazem mais o nome da fonte entre parênteses.
+- Garantia: `emocao.sem_citacao`, chamada por `limpar_para_voz` (texto do tablet, memória e voz), tira "Segundo a Wikipédia,", ", de acordo com os resultados da busca,", "Encontrei na internet que", "Pelo que vi na Wikipédia," e "(fonte: …)". Se a citação abria a frase, o resto ganha maiúscula; se era a frase inteira (a 1ª frase corta na vírgula), a próxima ganha. Ficam o "Deixa eu ver…", o aviso "Encontrei informações diferentes sobre isso na internet…" e usos que não são citação ("segundo mandato", "Segundo o técnico, …").
+- As seções abaixo registram o comportamento da época, com as citações.
+
 ## Pronúncias e o prefeito de Goiânia (2026-12-02, noite)
 
 - **Dicionário** em `servidor/app/persona/pronuncias.toml`, lido por `pipeline/voz.py`. `[grafias]` corrige erros de escrita do LLM no texto que vai ao tablet, à memória e à voz ("Guiânia", "Goiania" e "Goias" viram "Goiânia" e "Goiás"); `[pronuncias]` vale só para a voz ("Pégasus", "I-F-G", "U-F-G"). "Guiânia" não era erro do espeak: o 9B escreveu assim. Fonemas conferidos com `PiperVoice.phonemize`: "Goiânia", "Inhumas", "Anápolis" e "Trindade" já saem certos; "IFG" junto sai "iéfejê" com a tônica no fim.
