@@ -1,12 +1,11 @@
 #!/bin/bash
-# Estado do Robô Pegasus: serviços, vLLM, API, busca, GPU1 e turnos do dia.
-# Não mostra segredos: do pegasus.env lê só as portas e a pasta de log.
+# Estado do Robô Pegasus: serviços, vLLM, API, busca, GPU e turnos do dia.
+# Não mostra segredos: do pegasus.env lê só as portas, a GPU e a pasta de log.
 # Instalação: ln -s "$PWD/servidor/scripts/pegasus-status" ~/.local/bin/pegasus-status
 # Sai com 0 se o vLLM e a API respondem; 1 caso contrário.
 
 set -u
 ENV_ARQ="$HOME/.config/robo-pegasus/pegasus.env"
-GPU=1
 
 ler_env() {  # ler_env CHAVE PADRAO: o último valor da chave no pegasus.env, sem carregar o resto
     local valor=""
@@ -16,6 +15,9 @@ ler_env() {  # ler_env CHAVE PADRAO: o último valor da chave no pegasus.env, se
 
 PORTA_API=$(ler_env PEGASUS_PORTA_API 8100)
 PORTA_LLM=$(ler_env PEGASUS_PORTA_LLM 8101)
+# GPU do Pegasus (UUID ou índice do nvidia-smi). Com a GPU0 com defeito, "nvidia-smi -i UUID"
+# falha: a linha da GPU sai da listagem completa.
+GPU=$(ler_env CUDA_VISIBLE_DEVICES 1)
 PASTA_LOG=$(ler_env PEGASUS_LOG_PASTA "${XDG_STATE_HOME:-$HOME/.local/state}/robo-pegasus")
 codigo=0
 
@@ -79,12 +81,13 @@ else
     echo "não responde: busca_web fica indisponível"
 fi
 
-titulo "GPU$GPU"
-nvidia-smi -i "$GPU" --query-gpu=name,memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw \
-    --format=csv,noheader,nounits |
-    awk -F', ' '{printf "%s: %s / %s MiB (%.0f%%), uso %s%%, %s °C, %s W\n", $1, $2, $3, 100*$2/$3, $4, $5, $6}'
-uuid=$(nvidia-smi -i "$GPU" --query-gpu=uuid --format=csv,noheader)
-nvidia-smi --query-compute-apps=gpu_uuid,pid,used_memory --format=csv,noheader,nounits |
+titulo "GPU do Pegasus"
+nvidia-smi --query-gpu=index,uuid,name,memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw \
+    --format=csv,noheader,nounits 2>/dev/null |
+    awk -F', ' -v g="$GPU" '$1 == g || $2 == g {printf "GPU%s %s: %s / %s MiB (%.0f%%), uso %s%%, %s °C, %s W\n", $1, $3, $4, $5, 100*$4/$5, $6, $7, $8}'
+uuid=$(nvidia-smi --query-gpu=index,uuid --format=csv,noheader 2>/dev/null |
+    awk -F', ' -v g="$GPU" '$1 == g || $2 == g {print $2}')
+nvidia-smi --query-compute-apps=gpu_uuid,pid,used_memory --format=csv,noheader,nounits 2>/dev/null |
     while IFS=', ' read -r u pid mem; do
         [ "$u" = "$uuid" ] || continue
         printf '  pid %-8s %6s MiB  %s\n' "$pid" "$mem" "$(ps -o user=,comm= -p "$pid" 2>/dev/null || echo '?')"

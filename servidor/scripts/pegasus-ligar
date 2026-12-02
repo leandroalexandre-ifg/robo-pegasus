@@ -3,32 +3,62 @@
 # SearXNG em Docker, sem GPU), no systemd --user.
 # Não habilita nada para iniciar com o sistema.
 # Instalação: ln -s "$PWD/servidor/scripts/pegasus-ligar" ~/.local/bin/pegasus-ligar
+#
+# Antes de ligar, confere se a GPU tem livre só o que o Pegasus vai ocupar:
+#   vLLM    PEGASUS_LLM_GPU_UTIL (do perfil em llm.env) × memória total da GPU
+#   API     Whisper large-v3-turbo em float16 (medido: 2592 MiB)
+#   margem  contexto CUDA do vLLM fora da fração (~250 MiB) e crescimento depois do aquecimento
 set -u
-GPU=1
-# MiB que o vLLM ocupa: vem do perfil do LLM (servidor/llm/*.env, escolhido pelo pegasus-modelo).
-MIB_LLM=$(sed -n 's/^PEGASUS_LLM_MIB=//p' "$HOME/.config/robo-pegasus/llm.env" 2>/dev/null | tail -n 1)
-MIB_LLM=${MIB_LLM:-26000}
-MIB_API=3000   # Whisper large-v3-turbo em float16
+CONF="$HOME/.config/robo-pegasus"
+MIB_API=2600
+MIB_MARGEM=768
+
+ler() {  # ler ARQUIVO CHAVE: o último valor da chave, sem aspas e sem carregar o resto
+    sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n 1 | tr -d "\"'"
+}
+
+# GPU do Pegasus: a de CUDA_VISIBLE_DEVICES no pegasus.env (UUID ou índice do nvidia-smi).
+# Com a GPU0 com defeito, "nvidia-smi -i UUID" falha; a linha da GPU sai da listagem completa.
+GPU=$(ler "$CONF/pegasus.env" CUDA_VISIBLE_DEVICES)
+GPU=${GPU:-1}
+UTIL=$(ler "$CONF/llm.env" PEGASUS_LLM_GPU_UTIL)
+UTIL=${UTIL:-$(ler "$CONF/pegasus.env" PEGASUS_LLM_GPU_UTIL)}
+if [ -z "$UTIL" ]; then
+    echo "PEGASUS_LLM_GPU_UTIL não definido (perfil: pegasus-modelo). Nada foi ligado."
+    exit 1
+fi
 
 precisa=0
 llm_no_ar=1
-systemctl --user is-active -q pegasus-llm || { llm_no_ar=0; precisa=$((precisa + MIB_LLM)); }
-systemctl --user is-active -q pegasus-api || precisa=$((precisa + MIB_API))
+systemctl --user is-active -q pegasus-llm || llm_no_ar=0
 # A busca não usa GPU: sobe sempre. Se falhar, o robô funciona sem busca_web.
 systemctl --user start pegasus-busca || echo "Aviso: a busca (SearXNG) não subiu; busca_web fica indisponível."
-if [ "$precisa" -eq 0 ]; then
+api_no_ar=1
+systemctl --user is-active -q pegasus-api || api_no_ar=0
+if [ "$llm_no_ar" -eq 1 ] && [ "$api_no_ar" -eq 1 ]; then
     echo "vLLM e API já estão no ar."
     exit 0
 fi
-livre=$(nvidia-smi -i "$GPU" --query-gpu=memory.free --format=csv,noheader,nounits)
+
+read -r livre total < <(nvidia-smi --query-gpu=index,uuid,memory.free,memory.total \
+    --format=csv,noheader,nounits 2>/dev/null | awk -F', ' -v g="$GPU" '$1 == g || $2 == g {print $3, $4}')
+if [ -z "${total:-}" ]; then
+    echo "GPU $GPU não encontrada no nvidia-smi. Nada foi ligado."
+    exit 1
+fi
+mib_llm=$(awk -v u="$UTIL" -v t="$total" 'BEGIN {printf "%d", u * t + 0.999}')
+[ "$llm_no_ar" -eq 0 ] && precisa=$((precisa + mib_llm + MIB_MARGEM))
+[ "$api_no_ar" -eq 0 ] && precisa=$((precisa + MIB_API))
 if [ "$livre" -lt "$precisa" ]; then
-    echo "GPU$GPU com só ${livre} MiB livres (precisa de ${precisa} MiB). Nada foi ligado."
+    echo "GPU com só ${livre} MiB livres; o Pegasus precisa de ${precisa} MiB" \
+        "(vLLM ${mib_llm} = ${UTIL} × ${total}, Whisper ${MIB_API}, margem ${MIB_MARGEM}). Nada foi ligado."
     exit 1
 fi
 systemctl --user start pegasus-llm pegasus-api || exit 1
 if [ "$llm_no_ar" -eq 1 ]; then
     echo "API subindo (o vLLM já estava no ar)."
 else
-    echo "vLLM e API subindo. O vLLM leva cerca de 2 min; até lá os tablets veem \"desconectado\"."
+    echo "vLLM e API subindo (reservados ${precisa} de ${livre} MiB livres)."
+    echo "O vLLM leva cerca de 2 min; até lá os tablets veem \"desconectado\"."
 fi
 echo "Estado: pegasus-status. Logs: journalctl --user -u pegasus-llm -u pegasus-api -f"
