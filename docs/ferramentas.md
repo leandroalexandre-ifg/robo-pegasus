@@ -35,7 +35,7 @@ Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); códi
 | técnico da seleção brasileira | busca (fora do Wikidata) | Carlo Ancelotti numa rodada; "não achei" em outra |
 | presidente do Senado | Wikidata sem o dado → busca | "não encontrei" |
 
-Resposta pelo Wikidata (fala até a resposta, 19 turnos): mediana em torno de 1,2 s, contra 2,2 s com a busca. Riscos: o Wikidata pode estar atrasado (Goiás: a declaração de Ronaldo Caiado não tem data de fim) e é o dado dele que vale, sem conferência; na 3ª rodada o Whisper ouviu "Gurias" em vez de "Goiás", e a pergunta foi para a busca.
+Resposta pelo Wikidata (fala até a resposta, 18 turnos): mediana de 1182 ms (de 866 a 1594 ms), contra 2,2 s com a busca. Riscos: o Wikidata pode estar atrasado (Goiás: a declaração de Ronaldo Caiado não tem data de fim) e é o dado dele que vale, sem conferência; na 3ª rodada o Whisper ouviu "Gurias" em vez de "Goiás", e a pergunta foi para a busca.
 
 ## Sem citar fontes (2026-12-02, noite)
 
