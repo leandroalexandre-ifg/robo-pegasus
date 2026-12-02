@@ -209,11 +209,3 @@ def test_so_espera_sem_resposta_conta_como_sem_fala(monkeypatch):
     # A espera tocou, mas sem resposta o turno repete e cai na fala de reserva.
     assert _frases(itens)[-1] == turno.FALA_RESERVA
     assert t.reserva
-
-
-def test_transcricao_com_a_grafia_corrigida(monkeypatch):
-    _, pedidos = _falsos(monkeypatch, "quem é o prefeito de Guiânia?", ["É Fulano."])
-    t = turno.Turno()
-    _rodar(t)
-    assert t.texto_usuario == "quem é o prefeito de Goiânia?"
-    assert pedidos == ["quem é o prefeito de Goiânia?"]

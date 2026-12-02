@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from app.config import Config
+from app.pipeline.voz import corrigir_grafia
 
 _modelo = None
 _trava = asyncio.Lock()
@@ -76,4 +77,7 @@ def _transcrever(modelo, audio: np.ndarray, config: Config) -> str:
 async def transcrever(audio: np.ndarray, config: Config) -> str:
     """Transcreve áudio float32 mono a 16 kHz."""
     modelo = await carregar(config)
-    return await asyncio.to_thread(_transcrever, modelo, audio, config)
+    texto = await asyncio.to_thread(_transcrever, modelo, audio, config)
+    # O Whisper também erra a grafia ("prefeito de Guiânia"): o dicionário corrige aqui,
+    # antes da palavra de ativação, das regras, do Wikidata e do LLM.
+    return corrigir_grafia(texto)

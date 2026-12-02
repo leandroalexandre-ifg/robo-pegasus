@@ -118,10 +118,9 @@ async def _emocao_medida(
 
 
 async def transcrever(audio: np.ndarray, config: Config, turno: Turno) -> str:
-    texto = await asyncio.wait_for(stt.transcrever(audio, config), config.stt_limite_s)
-    # O Whisper também erra a grafia ("prefeito de Guiânia"): o dicionário corrige antes
-    # das regras, do Wikidata e do LLM.
-    turno.texto_usuario = corrigir_grafia(texto)
+    turno.texto_usuario = await asyncio.wait_for(
+        stt.transcrever(audio, config), config.stt_limite_s
+    )
     turno.marcar("stt")
     return turno.texto_usuario
 
