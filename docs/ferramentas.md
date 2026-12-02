@@ -2,6 +2,29 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Clima montado no servidor e divergência por fonte (2026-12-02, tarde)
+
+**Clima.** A resposta deixou de ser escrita pelo LLM: `clima.fala` monta a frase com os números do Open-Meteo (previsão de 7 dias), pelo dia (hoje, amanhã, depois de amanhã, dia da semana, fim de semana; sem dia, o tempo de agora e o de hoje) e pelo aspecto da pergunta (chuva, frio, calor, temperatura ou geral). Exemplos: "Segundo a previsão do tempo, em Goiânia, amanhã deve chover: a chance de chuva é de 94%, com trovoadas."; "em Curitiba, amanhã vai fazer frio, com temperatura entre 16 e 19 graus". Chuva: deve (≥ 60%), pode (30–59%), não deve (< 30%). Frio: máxima ≤ 20 ou mínima ≤ 12; um pouco de frio com mínima ≤ 16. Calor: máxima ≥ 30; um pouco de calor com máxima ≥ 26. Sem dados suficientes, o LLM responde como antes. A geocodificação passou a preferir o nome igual ao pedido ("Salvador" ia para El Salvador, mais populoso).
+
+**Divergência.** O veredito único do LLM (`concordam`/`divergem`) dava falso positivo ("quem é o atual presidente da França?"). Agora:
+
+1. o LLM só extrai, em JSON restrito a um esquema, a resposta curta de cada resultado e o verbete provável da Wikipédia (`llm.extrair_respostas`);
+2. o servidor compara (`ferramentas/divergencia.py`): respostas vazias não contam, o mesmo domínio conta uma vez, duas respostas são iguais se têm os mesmos números ou se as palavras de uma estão na outra; há divergência só com **2 ou mais fontes** dando respostas diferentes;
+3. com divergência, consulta a Wikipédia (o verbete sugerido) e extrai a resposta dela. Se coincide com um dos grupos, a fala recomeça só com os dados da Wikipédia ("Segundo a Wikipédia, …"); senão, ou sem Wikipédia, o robô diz que encontrou informações diferentes.
+
+**Teste** (`comparar_modelos.py --clima-cargos`, 10 de clima e 10 de cargos atuais, 9B):
+
+| Medida | Resultado |
+| --- | --- |
+| Ferramenta certa | 20 de 20 |
+| Clima com números conferidos com os dados | 10 de 10 (Salvador certo depois da correção da geocodificação) |
+| Resposta com clima, mediana | 1066 ms (era 725–907 ms com o LLM; agora inclui a cidade nova sem cache) |
+| Avisos de divergência / desempates | 0 / 0 (antes, a França virava divergência) |
+| Cargos respondidos com o que as fontes dizem | 7 de 10 |
+| Resposta com busca, mediana | 2210 ms |
+
+Os 3 erros de cargo não são da conferência: as fontes concordavam (a extração deu "Carlo Ancelotti" em 2 fontes e "Donald Trump" em 2), mas o LLM que escreve a resposta disse "Dorival Júnior" e falou de Jimmy Carter; e para "atual prefeito de Goiânia" a busca trouxe empresas chamadas "Atual Card" e "Atual Cargas". Os desempates e a divergência só aparecem nos testes de unidade, com respostas controladas.
+
 ## Regras do servidor para o 9B (2026-12-02)
 
 Com o Qwen3.5 9B no lugar do 27B, quatro erros apareceram nas 10 perguntas rápidas: "sete vezes oito dá quarenta e oito", piada sem sentido, consulta à Wikipédia sobre luto para "o meu cachorro morreu ontem" e nenhuma consulta para "vai chover amanhã?". Em vez de depender do modelo, o servidor classifica a fala por palavras (`servidor/app/pipeline/regras.py`) e decide o caminho:
