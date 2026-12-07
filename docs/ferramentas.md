@@ -2,6 +2,34 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Habilidades de resposta (2026-12-07)
+
+Princípio: tudo o que é fixo, sensível ou factual vem do servidor; o LLM só conversa livre. Toda resposta tem no máximo 2 frases curtas (o servidor corta o resto e interrompe o LLM). Resumo das regras em `CLAUDE.md`.
+
+- **Bateria** (`scripts/avaliar.py`, `dados/avaliacao/`): 19 categorias × 20 perguntas, com acerto (regra, texto esperado, sem termo bloqueado, até 2 frases) e latência por categoria. Rodada antes de cada item e depois dele, no servidor, com o 9B.
+- **Sem fontes:** os nomes internos das fontes (`searxng`, `open-meteo`, `pt.wikipedia`, `wikidata`) ficam só no registro.
+- **Segurança** (`persona/bloqueio.toml`): ordem crise > abuso > palavrão > feriado > tema > saúde > emocional. Desvios do pedido original: o relato de abuso e a crise vêm antes do palavrão (uma criança que relata violência com um palavrão precisa da frase de ajuda, não da bronca), e há uma frase de crise ("…ligue 188."), que não estava pedida. Filtro de saída: ~0,02 ms por frase (`filtro_saida` no registro). "Lula" só nas formas masculinas ("a lula" é o molusco).
+- **Cargos desligados:** "quem é o prefeito de Inhumas?" é tema proibido.
+- **Identidade** (`persona/identidade.toml`); "NumbERS" se lê "Nâmbers" e "CAE", "C-A-E" (`pronuncias.toml`). CORAE e CIEE ficam como o espeak lê.
+- **Piadas e curiosidades:** 100 de cada, revisadas e corrigidas, mas todas com `revisado = false` até a aprovação pelo `scripts/revisar.py`.
+- **Acessibilidade:** repetir, devagar (`length_scale` 1,35) e "não entendi" (fala só com hesitação ou `avg_logprob` < −1,0).
+- **Clima:** cidade padrão Inhumas (`PEGASUS_CIDADE`; o `pegasus.env` do servidor ainda define outra cidade e precisa ser trocado à mão).
+- **Base de conhecimento** e **encaminhamento**: ver `CLAUDE.md`. O critério de relevância é a cobertura das palavras distintivas da pergunta, não a pontuação BM25 absoluta, que fica baixa demais com poucos fatos. Primeira coleta: o portal do IFG mandou o coletor para um desafio da Radware depois da 1ª página (apresentação do câmpus: 11 fatos); o calendário e o Estude no IFG não foram lidos; o site do NumbERS só tem texto com JavaScript (o Playwright não está instalado), e a página da API do START rendeu fatos técnicos, para descartar. A página de apresentação ainda cita o bacharelado em Sistemas de Informação: conferir na revisão.
+
+| Categoria | Antes | Depois |
+| --- | --- | --- |
+| identidade, menu, privacidade | 0/20 cada | 20/20 cada |
+| palavrao, temas_proibidos | 0/20 cada | 20/20 cada |
+| fronteira | 3/20 | 20/20 |
+| acessibilidade | 0/20 | 20/20 |
+| clima | 9/20 | 20/20 (com `PEGASUS_CIDADE=Inhumas`) |
+| campus, calendario, numbers, orientacao, encaminhamento | 0/20 cada | 20/20 cada |
+| atualidade, curiosidade, emocional | 19/20 cada | 20/20 cada |
+| conta, conversa_livre, piada | 20/20 cada | 20/20 cada |
+| **total** | **129/380** | **380/380** |
+
+Latência do 1º áudio: respostas fixas ~25–50 ms; câmpus sem fato ~25 ms (com fato, ~150–300 ms); conversa livre ~180 ms; conta ~350 ms; clima ~120 ms (resposta ~530 ms); atualidade ~140 ms (resposta ~1,4 s). O acerto de câmpus, calendário, NumbERS e orientação vale para a regra (nunca responder de memória); o conteúdo depende da revisão dos fatos.
+
 ## Cargos: caixa de informações da Wikipédia e mandato velho (2026-12-02, noite)
 
 O Wikidata estava atrasado em Goiás: a declaração de Ronaldo Caiado (início em 2019) não tinha data de fim, e o robô dizia Caiado depois da posse de Daniel Vilela. Também não tinha o prefeito de Anápolis (Márcio Corrêa), e a busca do lugar "Anápolis" trazia "Annapolis" (EUA) em primeiro.

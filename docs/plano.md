@@ -9,6 +9,7 @@
 | 3 | Emoção (`definir_emocao`) e app com o rosto | concluída |
 | 4 | Silero VAD, memória, persona, palavra de ativação, janela de conversa | concluída |
 | 5 | Robustez: registro, limites de tempo, monitor do vLLM, carga, segurança; ferramentas de internet; publicação em `wss://…/pegasus/ws` | concluída (`docs/fase5.md`, `docs/ferramentas.md`) |
+| 5b | Habilidades de resposta: segurança, identidade, piadas revisadas, acessibilidade, base de conhecimento do câmpus, encaminhamento, bateria de avaliação | concluída em 2026-12-07 (`docs/ferramentas.md`) |
 | **6** | **Piloto: um dia inteiro com público real** | **próxima** |
 
 ## Fase 6: piloto
@@ -22,6 +23,8 @@
 Até agora, as medidas de ativação e latência usaram voz sintética (Piper) ou poucas falas reais. O piloto é a primeira medição com voz humana em ambiente aberto.
 
 Os itens marcados com **A decidir** dependem de quem coordena o piloto.
+
+**Antes do piloto (pendências da 5b):** revisar piadas e curiosidades (`python -m scripts.revisar piadas`, `… curiosidades`; nenhuma está aprovada, e o robô avisa que ainda está escolhendo), revisar os fatos coletados (`… fatos`), preencher `dados/conhecimento/orientacao/fatos_manuais.toml` (onde fica cada lugar), conferir os setores de `encaminhamento.toml`, decidir sobre o timer de coleta e rodar a bateria (`python -m scripts.avaliar`).
 
 ### 1. Local
 
