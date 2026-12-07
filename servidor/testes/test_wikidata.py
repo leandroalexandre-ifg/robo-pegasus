@@ -222,7 +222,7 @@ def _perguntar(texto):
 def test_prefeito_vigente_e_fala_sem_fonte(api):
     r = _perguntar("quem é o atual prefeito de Goiânia?")
     assert r.dados["fala"] == "O prefeito de Goiânia é Sandro Mabel."
-    assert r.fonte == "a Wikipédia"
+    assert r.fonte == "pt.wikipedia"
     assert "Segundo" not in r.dados["fala"]
 
 

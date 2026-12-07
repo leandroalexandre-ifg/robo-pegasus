@@ -1105,7 +1105,7 @@ def test_llm_mudo_sempre_usa_a_fala_de_reserva(cliente, pipeline, monkeypatch):
 def test_registro_das_ferramentas_sem_texto(monkeypatch, pipeline):
     from app.ferramentas import Consulta, Espera
 
-    consulta = Consulta("wikipedia", True, "DADOS EXTERNOS segredo do verbete", "a Wikipédia", 321)
+    consulta = Consulta("wikipedia", True, "DADOS EXTERNOS segredo do verbete", "pt.wikipedia", 321)
     pipeline["pedacos"] = [Espera("wikipedia"), consulta, "Segundo a Wikipédia, ", "ele voou."]
     monkeypatch.setenv("PEGASUS_FERRAMENTAS", "wikipedia")
     with TestClient(main.app) as c, c.websocket_connect("/ws") as ws:

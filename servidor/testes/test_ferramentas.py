@@ -22,12 +22,12 @@ def test_executar_passa_os_argumentos(monkeypatch):
 
     async def falso_clima(cidade, padrao):
         vistos.append((cidade, padrao))
-        return Resultado("{}", "a previsão do tempo")
+        return Resultado("{}", "open-meteo")
 
     monkeypatch.setattr(clima, "clima", falso_clima)
     r = asyncio.run(ferramentas.executar([("clima", '{"cidade": 7}')], _config()))
     assert vistos == [("", "Goiânia")]  # argumento que não é texto vira vazio
-    assert r[0].ok and r[0].fonte == "a previsão do tempo"
+    assert r[0].ok and r[0].fonte == "open-meteo"
 
 
 def test_argumentos_invalidos_viram_vazios(monkeypatch):
@@ -67,7 +67,7 @@ def test_limite_da_fase_inteira(monkeypatch):
 
 def test_no_maximo_duas_chamadas(monkeypatch):
     async def rapida(assunto):
-        return Resultado("ok", "a Wikipédia")
+        return Resultado("ok", "pt.wikipedia")
 
     monkeypatch.setattr(wikipedia, "wikipedia", rapida)
     r = asyncio.run(ferramentas.executar([("wikipedia", "{}")] * 5, _config()))

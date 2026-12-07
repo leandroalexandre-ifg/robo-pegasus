@@ -33,7 +33,7 @@ def test_tres_resultados_com_dominio_e_safesearch(searxng):
         ]
     }
     r = _buscar("jogo do Flamengo")
-    assert r.fonte == "uma busca na internet"
+    assert r.fonte == "searxng"
     assert r.texto.splitlines() == [
         "1. site0.com.br — Título 0. Trecho.",
         "2. site1.com.br — Título 1. Trecho.",
