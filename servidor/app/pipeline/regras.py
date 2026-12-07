@@ -76,6 +76,22 @@ FRASE_FIXA = {
     Intencao.BLOQUEIO_TEMA: "tema",
     Intencao.SAUDE: "saude",
 }
+# Respondidas só com textos do servidor (listas revisadas): o filtro de saída não vale.
+RESPOSTA_FIXA = frozenset(
+    {
+        Intencao.CRISE,
+        Intencao.ABUSO,
+        Intencao.BLOQUEIO_PALAVRAO,
+        Intencao.FERIADO,
+        Intencao.BLOQUEIO_TEMA,
+        Intencao.SAUDE,
+        Intencao.PIADA,
+        Intencao.CURIOSIDADE,
+        Intencao.IDENTIDADE,
+        Intencao.MENU,
+        Intencao.PRIVACIDADE,
+    }
+)
 # A fala e a resposta destas intenções não entram na memória da sessão.
 NAO_LEMBRAR = frozenset(
     {Intencao.CRISE, Intencao.ABUSO, Intencao.BLOQUEIO_PALAVRAO, Intencao.BLOQUEIO_TEMA}

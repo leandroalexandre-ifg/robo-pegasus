@@ -269,3 +269,29 @@ def test_sim_depois_do_tema_usa_a_conversa(monkeypatch):
 
     asyncio.run(coletar())
     assert t.regra == "curiosidade"
+
+
+def test_resposta_fixa_nao_passa_pelo_filtro(monkeypatch):
+    # "Páscoa" é termo de religião, mas a data do feriado é texto do servidor.
+    _falsos(monkeypatch, "quando é a Páscoa?", ["A próxima Páscoa é em 28 de março de 2027."])
+    t = turno.Turno()
+    assert _frases(_rodar(t)) == ["A próxima Páscoa é em 28 de março de 2027."]
+    assert t.regra == "feriado" and t.bloqueio == ""
+
+
+def test_fala_emocional_bloqueada_acolhe(monkeypatch):
+    _falsos(monkeypatch, "meu peixinho morreu hoje", ["Sinto muito. ", "Ele está com Deus agora."])
+    t = turno.Turno()
+    frases = _frases(_rodar(t))
+    assert frases[-1].startswith("Sinto muito por isso.")
+    assert t.regra == "emocional" and t.bloqueio == "saida"
+
+
+def test_resposta_cortada_no_limite_de_frases(monkeypatch):
+    sintetizadas, _ = _falsos(
+        monkeypatch, "tudo bem?", ["Olá, humano! ", "Tudo ótimo por aqui. ", "E com você?"]
+    )
+    t = turno.Turno()
+    # A 1ª frase corta na vírgula; o limite conta frases completas (persona: 2).
+    assert _frases(_rodar(t)) == ["Olá,", "humano!", "Tudo ótimo por aqui."]
+    assert "E com você?" not in sintetizadas

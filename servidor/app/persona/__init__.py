@@ -94,6 +94,12 @@ def carregar(caminho: Path) -> Persona:
     return persona
 
 
+def frases_max(config: Config) -> int:
+    """Quantas frases cabem numa resposta (o servidor corta o que passar)."""
+    persona = _carregadas.get(config.persona_arquivo) or carregar(config.persona_arquivo)
+    return persona.frases_max
+
+
 def prompt_sistema(config: Config) -> str:
     """Prompt de sistema da persona configurada; lê o arquivo só na primeira vez."""
     persona = _carregadas.get(config.persona_arquivo) or carregar(config.persona_arquivo)

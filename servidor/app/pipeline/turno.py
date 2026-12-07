@@ -5,6 +5,7 @@ import collections
 import contextlib
 import logging
 import random
+import re
 import time
 from collections.abc import AsyncIterator
 from contextlib import aclosing
@@ -12,6 +13,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from app import persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
@@ -96,6 +98,9 @@ class Conversa:
         self.historico.clear()
         self.ultima_resposta = self.ultima_regra = ""
 
+
+# Fim de frase numa frase já cortada: "?" ou "." no fim (o corte da vírgula não conta).
+_FIM_DE_FRASE = re.compile(r"[.!?…]+[\"')\]»]*$")
 
 NEUTRO = Emocao("neutro")
 REPETICOES_SEM_FALA = 1
@@ -216,8 +221,11 @@ async def _produzir(
         turno.filtro_s += time.perf_counter() - t
         return achou
 
+    limite = persona.frases_max(config)
+    ditas = 0  # frases completas da resposta, para o limite da persona
+
     async def rodada(contexto: Historico) -> None:
-        nonlocal emocao_vista, esperou, maiuscula
+        nonlocal emocao_vista, esperou, maiuscula, ditas
         pedacos = _pedacos_medidos(texto, config, turno, contexto)
         async with aclosing(cortar_frases(pedacos, primeira_na_virgula=True)) as itens:
             async for item in itens:
@@ -242,15 +250,25 @@ async def _produzir(
                 if maiuscula:
                     frase, maiuscula = frase[:1].upper() + frase[1:], False
                 turno.marcar("llm_primeira_frase")
-                if bloqueada(frase):
+                if turno.regra not in regras.RESPOSTA_FIXA and bloqueada(frase):
                     # O resto da resposta é descartado (o aclosing interrompe o LLM) e o
-                    # robô diz a frase de tema. O texto bloqueado não vai ao registro.
+                    # robô diz a frase de tema; numa fala emocional, uma frase de
+                    # acolhimento. O texto bloqueado não vai ao registro.
                     log.info("frase do LLM bloqueada pelo filtro de saída")
                     turno.bloqueio = "saida"
+                    if turno.regra == regras.Intencao.EMOCIONAL:
+                        await por(await sintetizar(bloqueio.frase("acolher")))
+                        return
                     turno.regra = regras.Intencao.BLOQUEIO_TEMA
                     await por(await sintetizar(bloqueio.frase("tema")))
                     return
                 await por(await sintetizar(frase))
+                if _FIM_DE_FRASE.search(frase):
+                    ditas += 1
+                    if ditas >= limite:
+                        # Toda resposta tem no máximo `frases_max` frases: o resto é
+                        # descartado e o aclosing interrompe o LLM.
+                        return
 
     try:
         for tentativa in range(1 + REPETICOES_SEM_FALA):

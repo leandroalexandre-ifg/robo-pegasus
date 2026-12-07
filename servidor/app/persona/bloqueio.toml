@@ -20,6 +20,8 @@ tema = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
 saude = "Essa é uma ótima pergunta para fazer a um adulto de confiança ou a um professor."
 abuso = "Sinto muito que isso esteja acontecendo. Conte para um adulto de confiança, procure a CAE ou ligue 100."
 crise = "Sinto muito que você esteja se sentindo assim. Conte agora para um adulto de confiança ou ligue 188."
+# Fala emocional cuja resposta do LLM caiu no filtro de saída (ex.: consolo religioso).
+acolher = "Sinto muito por isso. Se quiser, conte para um adulto de confiança como você está se sentindo."
 
 # Palavrões em qualquer lugar da fala, com as grafias do Whisper e as abreviações.
 [palavroes]
