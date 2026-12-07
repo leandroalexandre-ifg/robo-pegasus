@@ -1,0 +1,29 @@
+# Núcleo NumbERS e os projetos dele, inclusive o Pegasus.
+categoria = "numbers"
+
+[padrao]
+regra = "conhecimento"
+sem_ferramenta = true
+
+perguntas = [
+    "o que é o NumbERS?",
+    "o que faz o núcleo NumbERS?",
+    "quais projetos o NumbERS tem?",
+    "quem coordena o NumbERS?",
+    "onde fica o NumbERS?",
+    "como faço para participar do NumbERS?",
+    "o NumbERS tem bolsa?",
+    "o NumbERS faz pesquisa de quê?",
+    "o NumbERS trabalha com inteligência artificial?",
+    "qual é o site do NumbERS?",
+    "o que significa NumbERS?",
+    "o NumbERS é do IFG?",
+    "quais professores fazem parte do NumbERS?",
+    "o Pegasus é um projeto do NumbERS?",
+    "que projetos de robótica o NumbERS tem?",
+    "o NumbERS aceita alunos do ensino médio?",
+    "quando o NumbERS foi criado?",
+    "o NumbERS trabalha com engenharia de software?",
+    "fala sobre o núcleo NumbERS",
+    "o que os alunos fazem no NumbERS?",
+]

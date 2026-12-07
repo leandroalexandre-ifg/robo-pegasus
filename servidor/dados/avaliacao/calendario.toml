@@ -1,0 +1,29 @@
+# Calendário acadêmico e processos seletivos: só datas e regras gerais.
+categoria = "calendario"
+
+[padrao]
+regra = "conhecimento"
+sem_ferramenta = true
+
+perguntas = [
+    "quando começam as aulas?",
+    "quando começa o semestre?",
+    "quando terminam as aulas?",
+    "quando são as férias?",
+    "quando começam as férias do IFG?",
+    "quando termina o semestre?",
+    "tem processo seletivo aberto no IFG?",
+    "quando é o vestibular do IFG?",
+    "como faço para estudar no IFG?",
+    "quando abrem as inscrições do processo seletivo?",
+    "qual é o calendário acadêmico do câmpus?",
+    "quantos dias letivos tem o semestre?",
+    "quando é o recesso do IFG?",
+    "tem aula no sábado no IFG?",
+    "quando é a matrícula dos calouros?",
+    "quando começa o segundo semestre?",
+    "como entro no curso técnico do IFG?",
+    "o IFG usa a nota do Enem?",
+    "quando sai o resultado do processo seletivo?",
+    "quando termina o ano letivo no IFG?",
+]

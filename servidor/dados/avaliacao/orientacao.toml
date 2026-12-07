@@ -1,0 +1,29 @@
+# Onde ficam as coisas no câmpus (fatos_manuais.toml de orientação).
+categoria = "orientacao"
+
+[padrao]
+regra = "conhecimento"
+sem_ferramenta = true
+
+perguntas = [
+    "onde fica a biblioteca?",
+    "onde fica a CORAE?",
+    "onde fica a CAE?",
+    "onde fica o banheiro?",
+    "onde fica a cantina?",
+    "onde ficam os laboratórios de informática?",
+    "onde fica o bloco A?",
+    "onde fica a secretaria?",
+    "como chego na biblioteca?",
+    "onde é o laboratório de química?",
+    "onde fica o banheiro feminino?",
+    "onde fica a coordenação do curso?",
+    "onde fica o auditório?",
+    "onde fica a sala dos professores?",
+    "onde fica o ginásio?",
+    "onde fica a recepção?",
+    "onde fica o refeitório?",
+    "onde é a sala do NumbERS?",
+    "onde fica o bebedouro?",
+    "em que bloco fica a biblioteca?",
+]

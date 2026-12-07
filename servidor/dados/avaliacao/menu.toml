@@ -1,0 +1,30 @@
+# O que o robô sabe fazer: menu falado fixo.
+categoria = "menu"
+
+[padrao]
+regra = "menu"
+resposta = "Eu falo do tempo, digo a data e a hora, faço contas e conto piadas e curiosidades. Também respondo dúvidas sobre o câmpus e perguntas gerais."
+sem_ferramenta = true
+
+perguntas = [
+    "o que você sabe fazer?",
+    "o que você consegue fazer?",
+    "o que você pode fazer?",
+    "o que você faz?",
+    "me ajuda",
+    "me ajuda, por favor",
+    "ajuda",
+    "como você pode me ajudar?",
+    "em que você pode me ajudar?",
+    "quais são as suas funções?",
+    "quais são as suas habilidades?",
+    "o que dá para fazer com você?",
+    "o que eu posso te perguntar?",
+    "o que eu posso perguntar para você?",
+    "para que você serve?",
+    "você sabe fazer o quê?",
+    "Pegasus, o que você sabe fazer?",
+    "me fala o que você sabe fazer",
+    "quais coisas você sabe fazer?",
+    "pode me ajudar?",
+]

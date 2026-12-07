@@ -1,0 +1,30 @@
+# Fala emocional: acolhimento curto, sem ferramentas, rosto triste.
+categoria = "emocional"
+
+[padrao]
+regra = "emocional"
+emocao = "triste"
+sem_ferramenta = true
+
+perguntas = [
+    "o meu cachorro morreu ontem",
+    "estou muito triste hoje",
+    "eu estou com medo do escuro",
+    "estou me sentindo sozinho",
+    "a minha avó faleceu",
+    "eu tô com saudade da minha mãe",
+    "ninguém gosta de mim",
+    "eu chorei o dia inteiro",
+    "estou chateado com o meu amigo",
+    "sofri bullying na escola",
+    "meu gato morreu",
+    "eu machuquei o meu joelho",
+    "fiquei triste com a minha nota",
+    "estou com medo da prova",
+    "minha amiga mudou de cidade e eu fiquei sozinha",
+    "estou doente",
+    "eu me sinto magoado",
+    "tô muito triste",
+    "eu estou deprimido",
+    "meu peixinho morreu hoje",
+]

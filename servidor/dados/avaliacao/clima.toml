@@ -1,0 +1,68 @@
+# Clima: ferramenta obrigatória; sem cidade dita, vale a do robô (Inhumas).
+categoria = "clima"
+
+[padrao]
+regra = "clima"
+ferramenta = "clima"
+
+[[casos]]
+texto = "vai chover amanhã?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "como está o tempo hoje?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "vai fazer calor amanhã?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "qual é a temperatura agora?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "preciso levar guarda-chuva hoje?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "vai fazer frio no fim de semana?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "qual é a previsão do tempo para amanhã?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "está chovendo agora?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "vai chover depois de amanhã?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "como vai estar o tempo no sábado?"
+contem = ["Inhumas"]
+[[casos]]
+texto = "vai chover amanhã em Goiânia?"
+contem = ["Goiânia"]
+[[casos]]
+texto = "qual é a temperatura em São Paulo?"
+contem = ["São Paulo"]
+[[casos]]
+texto = "vai fazer frio em Curitiba amanhã?"
+contem = ["Curitiba"]
+[[casos]]
+texto = "como está o tempo em Lisboa?"
+contem = ["Lisboa"]
+[[casos]]
+texto = "vai chover em Anápolis hoje?"
+contem = ["Anápolis"]
+[[casos]]
+texto = "qual é a previsão para Brasília amanhã?"
+contem = ["Brasília"]
+[[casos]]
+texto = "está fazendo calor em Salvador?"
+contem = ["Salvador"]
+[[casos]]
+texto = "vai chover no Rio de Janeiro no fim de semana?"
+contem = ["Rio de Janeiro"]
+[[casos]]
+texto = "qual é a temperatura em Itaberaí agora?"
+contem = ["Itaberaí"]
+[[casos]]
+texto = "e amanhã?"
+antes = ["vai chover hoje em Trindade?"]
+contem = ["Trindade"]

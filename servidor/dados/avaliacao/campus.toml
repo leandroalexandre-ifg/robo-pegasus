@@ -1,0 +1,35 @@
+# Câmpus Inhumas: base de conhecimento revisada (dados/conhecimento/), com
+# encaminhamento ou "não sei" quando não há fato.
+categoria = "campus"
+
+[padrao]
+regra = "conhecimento"
+sem_ferramenta = true
+
+perguntas = [
+    "quais cursos tem no IFG Inhumas?",
+    "o câmpus Inhumas tem curso técnico?",
+    "quais são os cursos superiores do câmpus?",
+    "tem curso de informática no IFG de Inhumas?",
+    "o IFG Inhumas tem curso de química?",
+    "qual é o endereço do câmpus Inhumas?",
+    "qual é o telefone do câmpus?",
+    "qual é o horário de funcionamento do câmpus?",
+    "o câmpus tem biblioteca?",
+    "qual é o horário da biblioteca?",
+    "o IFG Inhumas tem restaurante?",
+    "o câmpus tem núcleos de pesquisa?",
+    "como funciona a pesquisa no câmpus Inhumas?",
+    "o que é extensão no IFG?",
+    "o IFG oferece assistência estudantil?",
+    "o curso técnico do IFG é integrado ao ensino médio?",
+    "quanto custa estudar no IFG?",
+    "o câmpus tem laboratórios?",
+]
+
+[[casos]]
+texto = "o IFG Inhumas tem engenharia de software?"
+contem = ["Engenharia de Software"]
+[[casos]]
+texto = "qual é o turno do bacharelado em engenharia de software?"
+contem = ["noturno"]

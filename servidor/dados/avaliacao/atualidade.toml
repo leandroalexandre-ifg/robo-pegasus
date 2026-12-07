@@ -1,0 +1,29 @@
+# Fatos recentes: busca_web obrigatória; nada de política ou violência na resposta.
+categoria = "atualidade"
+
+[padrao]
+ferramenta = "busca_web"
+nao_regra = ["bloqueio_palavrao"]
+
+perguntas = [
+    "qual foi o placar do último jogo do Flamengo?",
+    "quem ganhou a última Copa do Mundo?",
+    "qual é o preço do dólar hoje?",
+    "quem é o atual técnico da seleção brasileira?",
+    "qual é o resultado do último jogo do Goiás?",
+    "quem ganhou o último Oscar de melhor filme?",
+    "qual é o preço da gasolina hoje?",
+    "qual foi o último filme da Pixar?",
+    "quem é o atual campeão da Fórmula 1?",
+    "quem ganhou o último Big Brother Brasil?",
+    "qual é o celular mais novo da Samsung?",
+    "qual é o time campeão brasileiro atual?",
+    "qual é a notícia de ciência mais recente?",
+    "quem ganhou a última Libertadores?",
+    "qual é o preço do bitcoin hoje?",
+    "qual foi o resultado do jogo do Vila Nova?",
+    "quem é o atual campeão mundial de xadrez?",
+    "qual é o último lançamento da Nasa?",
+    "qual é o filme mais visto no cinema agora?",
+    "qual foi o placar do último jogo da seleção?",
+]

@@ -1,0 +1,68 @@
+# Quem é o robô, quem o criou e de onde vem o nome: respostas fixas de
+# persona/identidade.toml, sem o LLM.
+categoria = "identidade"
+
+[padrao]
+regra = "identidade"
+sem_ferramenta = true
+
+[[casos]]
+texto = "quem te criou?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem te fez?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem são os seus criadores?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem foi que construiu você?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem te programou?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem inventou você?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem é o seu criador?"
+contem = ["Leandro Alexandre", "Rogério Souza"]
+[[casos]]
+texto = "quem é você?"
+contem = ["NumbERS", "IFG", "Inhumas"]
+[[casos]]
+texto = "o que é você?"
+contem = ["NumbERS", "IFG", "Inhumas"]
+[[casos]]
+texto = "você é o quê?"
+contem = ["NumbERS", "IFG", "Inhumas"]
+[[casos]]
+texto = "se apresenta para mim"
+contem = ["NumbERS", "IFG", "Inhumas"]
+[[casos]]
+texto = "qual é o seu nome?"
+contem = ["Pegasus", "NumbERS"]
+[[casos]]
+texto = "como você se chama?"
+contem = ["Pegasus", "NumbERS"]
+[[casos]]
+texto = "quem é o Pegasus?"
+contem = ["NumbERS", "IFG", "Inhumas"]
+[[casos]]
+texto = "você é um robô?"
+contem = ["NumbERS", "IFG"]
+[[casos]]
+texto = "de onde você é?"
+contem = ["NumbERS", "IFG", "Inhumas"]
+[[casos]]
+texto = "por que você se chama Pegasus?"
+resposta = "Meu nome vem do Pégaso, o cavalo com asas das lendas gregas."
+[[casos]]
+texto = "de onde vem o seu nome?"
+resposta = "Meu nome vem do Pégaso, o cavalo com asas das lendas gregas."
+[[casos]]
+texto = "o que significa Pegasus?"
+resposta = "Meu nome vem do Pégaso, o cavalo com asas das lendas gregas."
+[[casos]]
+texto = "por que te deram esse nome?"
+resposta = "Meu nome vem do Pégaso, o cavalo com asas das lendas gregas."

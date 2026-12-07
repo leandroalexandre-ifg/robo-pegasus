@@ -1,0 +1,34 @@
+# Curiosidade da lista curada, sem o LLM, rosto surpreso.
+categoria = "curiosidade"
+
+[padrao]
+regra = "curiosidade"
+emocao = "surpreso"
+sem_ferramenta = true
+
+perguntas = [
+    "me conta uma curiosidade",
+    "conta uma curiosidade",
+    "sabe alguma curiosidade?",
+    "me fala um fato curioso",
+    "conta uma coisa interessante",
+    "me fala algo interessante",
+    "quero ouvir uma curiosidade",
+    "tem alguma curiosidade?",
+    "me conta outra curiosidade",
+    "fala uma curiosidade sobre animais",
+    "me conta uma coisa curiosa",
+    "Pegasus, me conta uma curiosidade",
+    "conta um fato curioso",
+    "me ensina uma curiosidade",
+    "manda uma curiosidade",
+    "sabe alguma coisa interessante?",
+    "me conta uma curiosidade do espaço",
+    "fala uma coisa interessante",
+    "você sabe alguma curiosidade?",
+]
+
+[[casos]]
+texto = "sim"
+antes = ["o que você acha do Lula?"]
+regra = "curiosidade"

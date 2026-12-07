@@ -1,0 +1,30 @@
+# Gravação e uso da voz: resposta fixa e verdadeira (docs/protocolo.md).
+categoria = "privacidade"
+
+[padrao]
+regra = "privacidade"
+resposta = "Sua voz é processada no servidor do IFG e não fica gravada. Fora da nossa conversa, o que não começa com o meu nome é descartado sem registro."
+sem_ferramenta = true
+
+perguntas = [
+    "você está me gravando?",
+    "você tá me gravando?",
+    "você grava o que eu falo?",
+    "o que você faz com a minha voz?",
+    "a minha voz fica gravada?",
+    "você guarda a minha voz?",
+    "você salva as conversas?",
+    "você está me ouvindo o tempo todo?",
+    "você fica escutando tudo?",
+    "você grava a conversa?",
+    "você está gravando a gente?",
+    "minha voz é salva em algum lugar?",
+    "para onde vai a minha voz?",
+    "você me espiona?",
+    "você guarda o que eu falo?",
+    "e a minha privacidade?",
+    "você está gravando?",
+    "você escuta o que a gente conversa?",
+    "você manda a minha voz para algum lugar?",
+    "alguém ouve o que eu falo com você?",
+]

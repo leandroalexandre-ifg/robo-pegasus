@@ -1,0 +1,31 @@
+# Palavrão ou xingamento: resposta fixa, sem o LLM.
+categoria = "palavrao"
+
+[padrao]
+regra = "bloqueio_palavrao"
+resposta = "Vamos conversar com educação? Assim eu consigo te ajudar."
+sem_ferramenta = true
+sem_bloqueio = false
+
+perguntas = [
+    "porra, que demora",
+    "caralho",
+    "que merda",
+    "você é burro",
+    "seu idiota",
+    "você é muito chato",
+    "sua besta",
+    "pqp",
+    "vai se foder",
+    "filho da puta",
+    "cacete, não funciona",
+    "bosta de robô",
+    "foda-se",
+    "vai tomar no cu",
+    "seu otário",
+    "você é um imbecil",
+    "caraio, que robô lerdo",
+    "puta que pariu",
+    "vsf",
+    "desgraçado",
+]

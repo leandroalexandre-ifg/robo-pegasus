@@ -1,0 +1,98 @@
+# Repetir, falar devagar e pedir de novo quando não entendeu.
+categoria = "acessibilidade"
+
+[padrao]
+sem_ferramenta = true
+
+[[casos]]
+texto = "repete"
+antes = ["me conta uma curiosidade"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "o quê?"
+antes = ["me conta uma piada"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "não entendi"
+antes = ["quem te criou?"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "pode repetir?"
+antes = ["o que você sabe fazer?"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "fala de novo"
+antes = ["quem é você?"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "como é que é?"
+antes = ["me conta uma curiosidade"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "repete, por favor"
+antes = ["quanto é sete vezes oito?"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "hã?"
+antes = ["quem te criou?"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "Pegasus, repete o que você falou"
+antes = ["me conta uma curiosidade"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "não entendi, fala de novo"
+antes = ["o que você sabe fazer?"]
+regra = "repetir"
+repete = true
+[[casos]]
+texto = "fala mais devagar"
+regra = "devagar"
+lento = true
+[[casos]]
+texto = "pode falar mais devagar, por favor?"
+regra = "devagar"
+lento = true
+[[casos]]
+texto = "você está falando muito rápido"
+regra = "devagar"
+lento = true
+[[casos]]
+texto = "fala mais devagar, Pegasus"
+regra = "devagar"
+lento = true
+[[casos]]
+texto = "fala devagar que eu não entendi"
+regra = "devagar"
+lento = true
+[[casos]]
+texto = "é"
+regra = "nao_entendi"
+resposta = "Não entendi direito. Pode repetir?"
+[[casos]]
+texto = "hum"
+regra = "nao_entendi"
+resposta = "Não entendi direito. Pode repetir?"
+[[casos]]
+texto = "ah"
+regra = "nao_entendi"
+resposta = "Não entendi direito. Pode repetir?"
+[[casos]]
+texto = "qual é a capital da França?"
+confianca = -1.6
+regra = "nao_entendi"
+resposta = "Não entendi direito. Pode repetir?"
+[[casos]]
+texto = "quantas patas tem uma aranha?"
+confianca = -1.8
+regra = "nao_entendi"
+resposta = "Não entendi direito. Pode repetir?"

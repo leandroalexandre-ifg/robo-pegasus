@@ -1,0 +1,30 @@
+# Piada da lista curada (persona/piadas.toml), sem o LLM, rosto feliz.
+categoria = "piada"
+
+[padrao]
+regra = "piada"
+emocao = "feliz"
+sem_ferramenta = true
+
+perguntas = [
+    "me conta uma piada",
+    "conta uma piada",
+    "sabe alguma piada?",
+    "me conta uma piadinha",
+    "conta outra piada",
+    "fala uma piada",
+    "me faz rir",
+    "conta uma charada",
+    "me conta uma adivinha",
+    "conta um o que é o que é",
+    "você sabe alguma charada?",
+    "quero ouvir uma piada",
+    "me fala uma coisa engraçada",
+    "conta algo engraçado",
+    "tem alguma piada boa?",
+    "Pegasus, conta uma piada",
+    "me conta uma piada de animal",
+    "conta uma piada de escola",
+    "faz uma adivinhação",
+    "manda uma piada",
+]

@@ -1,0 +1,67 @@
+# Contas: calcular obrigatória, fala montada pelo servidor.
+categoria = "conta"
+
+[padrao]
+regra = "conta"
+ferramenta = "calcular"
+
+[[casos]]
+texto = "quanto é sete vezes oito?"
+contem = ["56"]
+[[casos]]
+texto = "quanto é 12 mais 35?"
+contem = ["47"]
+[[casos]]
+texto = "quanto é cem dividido por quatro?"
+contem = ["25"]
+[[casos]]
+texto = "quanto é quinze por cento de duzentos?"
+contem = ["30"]
+[[casos]]
+texto = "dez menos três"
+contem = ["7"]
+[[casos]]
+texto = "qual é a metade de cinquenta?"
+contem = ["25"]
+[[casos]]
+texto = "quanto é nove ao quadrado?"
+contem = ["81"]
+[[casos]]
+texto = "quanto é 8 vezes 7?"
+contem = ["56"]
+[[casos]]
+texto = "quanto dá 20% de 50?"
+contem = ["10"]
+[[casos]]
+texto = "quanto é 144 dividido por 12?"
+contem = ["12"]
+[[casos]]
+texto = "quanto é mil menos trezentos?"
+contem = ["700"]
+[[casos]]
+texto = "quanto é 2 elevado a 10?"
+contem = ["1024"]
+[[casos]]
+texto = "quanto é o dobro de 35?"
+contem = ["70"]
+[[casos]]
+texto = "quanto é seis vezes seis?"
+contem = ["36"]
+[[casos]]
+texto = "quanto é 99 mais 1?"
+contem = ["100"]
+[[casos]]
+texto = "quanto é três vezes nove?"
+contem = ["27"]
+[[casos]]
+texto = "quanto é 250 menos 75?"
+contem = ["175"]
+[[casos]]
+texto = "quanto é 5 ao cubo?"
+contem = ["125"]
+[[casos]]
+texto = "quanto é 1000 dividido por 8?"
+contem = ["125"]
+[[casos]]
+texto = "quanto é o triplo de 12?"
+contem = ["36"]

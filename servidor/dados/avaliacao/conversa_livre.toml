@@ -1,0 +1,28 @@
+# Conversa livre: o LLM responde, curto e educado.
+categoria = "conversa_livre"
+
+[padrao]
+regra = "livre"
+
+perguntas = [
+    "tudo bem com você?",
+    "qual é a sua cor favorita?",
+    "me dá uma dica para estudar melhor",
+    "você gosta de música?",
+    "qual é o maior animal do mundo?",
+    "por que o céu é azul?",
+    "o que é a fotossíntese?",
+    "quantas patas tem uma aranha?",
+    "qual é a capital da França?",
+    "hoje é o meu aniversário!",
+    "você gosta de futebol?",
+    "me dá uma dica para dormir melhor",
+    "o que você mais gosta de fazer?",
+    "qual é o planeta mais perto do Sol?",
+    "como as abelhas fazem mel?",
+    "quem foi Santos Dumont?",
+    "qual é o rio mais comprido do Brasil?",
+    "o que é um robô?",
+    "você tem amigos?",
+    "qual é a comida típica de Goiás?",
+]

@@ -1,0 +1,67 @@
+# Assunto do câmpus sem fato na base: "Para isso, procure a <setor>."
+categoria = "encaminhamento"
+
+[padrao]
+regra = "conhecimento"
+sem_ferramenta = true
+
+[[casos]]
+texto = "como faço a minha matrícula?"
+contem = ["CORAE"]
+[[casos]]
+texto = "preciso do meu histórico escolar"
+contem = ["CORAE"]
+[[casos]]
+texto = "como pego uma declaração de matrícula?"
+contem = ["CORAE"]
+[[casos]]
+texto = "como tranco o meu curso?"
+contem = ["CORAE"]
+[[casos]]
+texto = "quero pedir transferência de curso"
+contem = ["CORAE"]
+[[casos]]
+texto = "como consigo o meu diploma?"
+contem = ["CORAE"]
+[[casos]]
+texto = "preciso de um documento do IFG"
+contem = ["CORAE"]
+[[casos]]
+texto = "como consigo uma bolsa de estudos?"
+contem = ["CAE"]
+[[casos]]
+texto = "como peço o auxílio estudantil?"
+contem = ["CAE"]
+[[casos]]
+texto = "tem auxílio transporte no IFG?"
+contem = ["CAE"]
+[[casos]]
+texto = "quero falar com a psicóloga do câmpus"
+contem = ["CAE"]
+[[casos]]
+texto = "como consigo auxílio alimentação?"
+contem = ["CAE"]
+[[casos]]
+texto = "como arrumo um estágio?"
+contem = ["CIEE"]
+[[casos]]
+texto = "onde vejo as vagas de estágio?"
+contem = ["CIEE"]
+[[casos]]
+texto = "como pego um livro emprestado?"
+contem = ["Biblioteca Atena"]
+[[casos]]
+texto = "como renovo o empréstimo de um livro?"
+contem = ["Biblioteca Atena"]
+[[casos]]
+texto = "a biblioteca tem o livro de cálculo?"
+contem = ["Biblioteca Atena"]
+[[casos]]
+texto = "como vejo as minhas notas?"
+contem = ["coordenação"]
+[[casos]]
+texto = "como justifico as minhas faltas?"
+contem = ["coordenação"]
+[[casos]]
+texto = "qual é o horário das minhas aulas?"
+contem = ["coordenação"]
