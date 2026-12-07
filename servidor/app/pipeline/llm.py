@@ -456,7 +456,8 @@ def _fala_pronta(consultas: Sequence[Consulta], texto_usuario: str) -> str | Non
 # Pedido junto da fala sobre o câmpus: só os fatos da base, nada de memória do modelo.
 SO_DADOS = (
     "[responda só com os fatos dos DADOS EXTERNOS abaixo, em no máximo duas frases curtas; "
-    "se a resposta não estiver neles, diga apenas que ainda não sabe isso]"
+    'se a resposta não estiver neles, diga só "Isso eu ainda não sei.", sem comentar '
+    "os dados]"
 )
 ACOLHER = (
     "[a pessoa está contando algo triste ou difícil: acolha com carinho, em uma ou duas "
