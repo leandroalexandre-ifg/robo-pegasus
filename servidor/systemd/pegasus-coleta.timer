@@ -1,0 +1,12 @@
+# Robô Pegasus: dispara a coleta da base de conhecimento uma vez por semana.
+# NÃO ativado: ver pegasus-coleta.service.
+[Unit]
+Description=Robô Pegasus - coleta semanal da base de conhecimento
+
+[Timer]
+OnCalendar=Mon *-*-* 03:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

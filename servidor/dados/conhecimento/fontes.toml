@@ -1,0 +1,32 @@
+# Páginas que o coletor (scripts/coletar_conhecimento.py) lê, por fonte. Ele só segue
+# as URLs listadas (sem rastrear links), respeita o robots.txt, faz 1 requisição por
+# segundo e para a fonte se o site responder com proteção contra robôs (não contorna).
+# js = true: a página precisa de JavaScript (Playwright; sem ele, a fonte é pulada).
+# Nunca: PDFs de editais, listas com nomes de pessoas, CPFs, e-mails e telefones.
+
+[campus]
+urls = [
+    "https://www.ifg.edu.br/inhumas/apresentacao",
+    "https://www.ifg.edu.br/inhumas/biblioteca",
+    "https://www.ifg.edu.br/inhumas/contato",
+    "https://www.ifg.edu.br/inhumas/perguntas-frequentes",
+    "https://www.ifg.edu.br/inhumas/campus/ensino/apresentacao",
+    "https://www.ifg.edu.br/inhumas/campus/extensao/apresentacao",
+    "https://www.ifg.edu.br/inhumas/campus/extensao/assistencia-estudantil-inhumas",
+    "https://www.ifg.edu.br/inhumas/campus/extensao/estagio",
+    "https://www.ifg.edu.br/inhumas/campus/pesquisa/apresentacao",
+    "https://www.ifg.edu.br/inhumas/campus/pesquisa/nucleos-de-pesquisa",
+]
+
+[calendario]
+urls = [
+    "https://www.ifg.edu.br/calendario-academico",
+    "https://www.ifg.edu.br/estudenoifg",
+]
+
+[numbers]
+urls = [
+    "https://numbers.ifg.edu.br/",
+    "https://numbers.ifg.edu.br/api/public/v1/start",
+]
+js = true

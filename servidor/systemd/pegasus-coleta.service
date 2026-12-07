@@ -1,0 +1,19 @@
+# Robô Pegasus: coleta semanal da base de conhecimento (scripts/coletar_conhecimento.py).
+# Unidade do systemd --user. NÃO instalada nem ativada: só depois da aprovação.
+# Instalação: cp servidor/systemd/pegasus-coleta.{service,timer} ~/.config/systemd/user/
+#             systemctl --user daemon-reload
+#             systemctl --user enable --now pegasus-coleta.timer
+# Os fatos novos entram com revisado = false; o resumo fica no journal:
+#   journalctl --user -u pegasus-coleta
+# Sem o vLLM ligado, só o texto bruto é baixado.
+[Unit]
+Description=Robô Pegasus - coleta da base de conhecimento
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/robo-pegasus/pegasus.env
+EnvironmentFile=%h/.config/robo-pegasus/llm.env
+WorkingDirectory=/data/projects/leandro/robo-pegasus/servidor
+ExecStart=/data/projects/leandro/robo-pegasus/.venv/bin/python -m scripts.coletar_conhecimento
+Nice=10
+TimeoutStartSec=30min
