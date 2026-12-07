@@ -36,6 +36,9 @@ from app.persona import bloqueio, feriados, identidade
 
 
 class Intencao(StrEnum):
+    NAO_ENTENDI = "nao_entendi"
+    REPETIR = "repetir"
+    DEVAGAR = "devagar"
     CRISE = "crise"
     ABUSO = "abuso"
     BLOQUEIO_PALAVRAO = "bloqueio_palavrao"
@@ -55,6 +58,9 @@ class Intencao(StrEnum):
 
 # Emoção do rosto decidida pela regra; as outras intenções usam a do LLM.
 EMOCAO_FIXA = {
+    Intencao.NAO_ENTENDI: "pensativo",
+    Intencao.REPETIR: "neutro",
+    Intencao.DEVAGAR: "neutro",
     Intencao.CRISE: "triste",
     Intencao.ABUSO: "triste",
     Intencao.BLOQUEIO_PALAVRAO: "neutro",
@@ -79,6 +85,9 @@ FRASE_FIXA = {
 # Respondidas só com textos do servidor (listas revisadas): o filtro de saída não vale.
 RESPOSTA_FIXA = frozenset(
     {
+        Intencao.NAO_ENTENDI,
+        Intencao.REPETIR,
+        Intencao.DEVAGAR,
         Intencao.CRISE,
         Intencao.ABUSO,
         Intencao.BLOQUEIO_PALAVRAO,
@@ -96,6 +105,9 @@ RESPOSTA_FIXA = frozenset(
 NAO_LEMBRAR = frozenset(
     {Intencao.CRISE, Intencao.ABUSO, Intencao.BLOQUEIO_PALAVRAO, Intencao.BLOQUEIO_TEMA}
 )
+# Acessibilidade: não mudam a última resposta (repetir depois de "fala devagar" repete
+# a resposta de antes) nem entram na memória.
+ACESSIBILIDADE = frozenset({Intencao.NAO_ENTENDI, Intencao.REPETIR, Intencao.DEVAGAR})
 
 _EMOCIONAL = re.compile(
     r"\b(morreu|morreram|faleceu|faleceram|morte|enterro|velorio|triste|tristeza|"
@@ -156,6 +168,47 @@ _EXPLICACAO = re.compile(
 # Perguntas sobre o próprio robô (persona/identidade.toml), sem o LLM.
 _IDENTIDADE = {"menu": Intencao.MENU, "privacidade": Intencao.PRIVACIDADE}
 
+# Acessibilidade: a fala inteira pede para repetir ("o quê?", "repete, por favor").
+_EM_VOLTA = (
+    r"pegasus|por favor|porfavor|ai|ei|oi|desculpa|desculpe|de novo|outra vez|pra mim|para mim"
+)
+_PEDE_REPETIR = (
+    r"repete|repita|repetir|pode repetir|podia repetir|poderia repetir|o que|que|como|"
+    r"como e|como e que e|como que e|o que voce (?:disse|falou)|nao entendi|nao ouvi|"
+    r"nao escutei|nao entendi direito|nao ouvi direito|fala de novo|fala outra vez|"
+    r"diz de novo|repete o que voce (?:disse|falou)|ha|han|hein|o que foi"
+)
+_REPETIR = re.compile(
+    rf"^(?:(?:{_EM_VOLTA})\s+)*(?:{_PEDE_REPETIR})(?:\s+(?:{_PEDE_REPETIR}|{_EM_VOLTA}))*$"
+)
+_DEVAGAR = re.compile(
+    r"\b(?:fala|falar|fale|falando)\b.*\bdevagar\b|\bmais devagar\b|^devagar\b"
+    r"|\b(?:falando|fala|falou)\s+(?:muito\s+|mt\s+|tao\s+|meio\s+)?rapido\b"
+)
+# Sobra só hesitação ("hum", "é…", "ah"): não dá para responder.
+_HESITACAO = frozenset(
+    {
+        "e",
+        "eh",
+        "a",
+        "ah",
+        "ahn",
+        "ha",
+        "han",
+        "hum",
+        "hm",
+        "hmm",
+        "uh",
+        "o",
+        "ai",
+        "ue",
+        "ei",
+        "ta",
+        "pegasus",
+        "hum hum",
+    }
+)
+
 # Aceite da curiosidade oferecida na frase de tema proibido.
 _SIM = re.compile(
     r"^(?:(?:pegasus|sim|quero|pode|claro|manda|conta|ok|beleza|bora|uhum|aham|ser|"
@@ -168,6 +221,13 @@ _CONTINUACAO = re.compile(r"^e\s+\w+")
 def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Intencao:
     """A intenção da fala. `anterior` é a última resposta do robô e `regra_anterior`, a
     intenção da fala anterior, na mesma conversa."""
+    simples = bloqueio.normalizar(texto)
+    if _DEVAGAR.search(simples):
+        return Intencao.DEVAGAR
+    if simples and _REPETIR.match(simples):
+        return Intencao.REPETIR
+    if not [p for p in simples.split() if p not in _HESITACAO]:
+        return Intencao.NAO_ENTENDI
     if bloqueio.crise(texto):
         return Intencao.CRISE
     if bloqueio.abuso(texto):
@@ -180,7 +240,6 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.BLOQUEIO_TEMA
     if bloqueio.saude(texto):
         return Intencao.SAUDE
-    simples = bloqueio.normalizar(texto)
     if anterior == bloqueio.frase("tema") and simples and _SIM.match(simples):
         return Intencao.CURIOSIDADE
     t = _normalizar(texto)

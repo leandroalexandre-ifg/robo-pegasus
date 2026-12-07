@@ -61,7 +61,19 @@ async def carregar(config: Config):
     return _modelo
 
 
-def _transcrever(modelo, audio: np.ndarray, config: Config) -> str:
+class Transcricao(str):
+    """O texto transcrito, com a confiança média do Whisper (avg_logprob ponderado pela
+    duração de cada segmento; None se não houver segmento)."""
+
+    confianca: float | None = None
+
+    def __new__(cls, texto: str, confianca: float | None = None):
+        obj = super().__new__(cls, texto)
+        obj.confianca = confianca
+        return obj
+
+
+def _transcrever(modelo, audio: np.ndarray, config: Config) -> Transcricao:
     segmentos, _ = modelo.transcribe(
         audio,
         language=config.whisper_idioma,
@@ -71,13 +83,19 @@ def _transcrever(modelo, audio: np.ndarray, config: Config) -> str:
         initial_prompt=config.whisper_prompt,
     )
     # transcribe() devolve um gerador: a decodificação acontece aqui, na thread.
-    return " ".join(s.text.strip() for s in segmentos).strip()
+    segmentos = list(segmentos)
+    texto = " ".join(s.text.strip() for s in segmentos).strip()
+    duracao = sum(max(s.end - s.start, 0.01) for s in segmentos)
+    confianca = None
+    if segmentos:
+        confianca = sum(s.avg_logprob * max(s.end - s.start, 0.01) for s in segmentos) / duracao
+    return Transcricao(texto, confianca)
 
 
-async def transcrever(audio: np.ndarray, config: Config) -> str:
-    """Transcreve áudio float32 mono a 16 kHz."""
+async def transcrever(audio: np.ndarray, config: Config) -> Transcricao:
+    """Transcreve áudio float32 mono a 16 kHz. O texto é um str com `.confianca`."""
     modelo = await carregar(config)
     texto = await asyncio.to_thread(_transcrever, modelo, audio, config)
     # O Whisper também erra a grafia ("prefeito de Guiânia"): o dicionário corrige aqui,
     # antes da palavra de ativação, das regras, do Wikidata e do LLM.
-    return corrigir_grafia(texto)
+    return Transcricao(corrigir_grafia(texto), getattr(texto, "confianca", None))

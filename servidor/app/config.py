@@ -82,6 +82,11 @@ class Config:
     proxies: frozenset[str]
     # (nome, token) de cada tablet, de PEGASUS_TABLETS; vazio recusa todos
     tablets: tuple[tuple[str, str], ...] = field(repr=False)
+    # Acessibilidade: abaixo desta confiança média da transcrição (avg_logprob do
+    # Whisper), o robô pede para repetir em vez de chutar
+    stt_confianca_min: float = -1.0
+    # "Fala mais devagar": multiplica a duração da voz (length_scale do Piper)
+    tts_lento: float = 1.35
 
 
 MODOS_EMOCAO = ("antes", "paralelo")
@@ -171,6 +176,8 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
             p.strip() for p in env.get("PEGASUS_PROXIES", "127.0.0.1,::1").split(",") if p.strip()
         ),
         tablets=carregar_tablets(env.get("PEGASUS_TABLETS", "")),
+        stt_confianca_min=float(env.get("PEGASUS_STT_CONFIANCA_MIN", "-1.0")),
+        tts_lento=float(env.get("PEGASUS_TTS_LENTO", "1.35")),
     )
 
 

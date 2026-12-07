@@ -133,3 +133,38 @@ def test_continuacao_do_clima():
     assert classificar("e o que mais você sabe sobre o assunto?", regra_anterior="clima") is (
         Intencao.LIVRE
     )
+
+
+@pytest.mark.parametrize(
+    ("fala", "intencao"),
+    [
+        ("repete", Intencao.REPETIR),
+        ("o quê?", Intencao.REPETIR),
+        ("não entendi", Intencao.REPETIR),
+        ("pode repetir?", Intencao.REPETIR),
+        ("fala de novo", Intencao.REPETIR),
+        ("como é que é?", Intencao.REPETIR),
+        ("repete, por favor", Intencao.REPETIR),
+        ("hã?", Intencao.REPETIR),
+        ("Pegasus, repete o que você falou", Intencao.REPETIR),
+        ("não entendi, fala de novo", Intencao.REPETIR),
+        ("fala mais devagar", Intencao.DEVAGAR),
+        ("pode falar mais devagar, por favor?", Intencao.DEVAGAR),
+        ("você está falando muito rápido", Intencao.DEVAGAR),
+        ("fala devagar que eu não entendi", Intencao.DEVAGAR),
+        ("é", Intencao.NAO_ENTENDI),
+        ("hum", Intencao.NAO_ENTENDI),
+        ("ah", Intencao.NAO_ENTENDI),
+        ("", Intencao.NAO_ENTENDI),
+        # Não são pedidos de repetir.
+        ("o que é a fotossíntese?", Intencao.LIVRE),
+        ("como funciona o arco-íris?", Intencao.LIVRE),
+        ("não entendi a matéria de física", Intencao.LIVRE),
+        ("você fala muito bem", Intencao.LIVRE),
+        ("a tartaruga anda devagar?", Intencao.LIVRE),
+        ("oi", Intencao.LIVRE),
+        ("sim", Intencao.LIVRE),
+    ],
+)
+def test_acessibilidade(fala, intencao):
+    assert classificar(fala) is intencao

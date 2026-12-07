@@ -27,7 +27,7 @@ def _falsos(monkeypatch, transcricao, pedacos, emocao=FELIZ, atraso_emocao=0.0):
             raise emocao
         return emocao
 
-    async def sintetizar(texto, config):
+    async def sintetizar(texto, config, lento=False):
         sintetizadas.append(texto)
         return texto.encode(), 22_050
 
@@ -295,3 +295,57 @@ def test_resposta_cortada_no_limite_de_frases(monkeypatch):
     # A 1ª frase corta na vírgula; o limite conta frases completas (persona: 2).
     assert _frases(_rodar(t)) == ["Olá,", "humano!", "Tudo ótimo por aqui."]
     assert "E com você?" not in sintetizadas
+
+
+# Acessibilidade (repetir, devagar, não entendi)
+
+
+def _falar_na_conversa(monkeypatch, conversa, fala, confianca=None):
+    config = carregar_config({"PEGASUS_EMOCAO_MODO": "paralelo"})
+    t = turno.Turno(texto_usuario=fala, confianca=confianca)
+
+    async def coletar():
+        return [b async for b in turno.falar(fala, config, t, conversa=conversa)]
+
+    itens = asyncio.run(coletar())
+    conversa.lembrar(t)
+    return t, _frases(itens)
+
+
+def test_repete_a_ultima_resposta_sem_o_llm(monkeypatch):
+    _, pedidos = _falsos(monkeypatch, "", ["Paris é a capital da França."])
+    c = turno.Conversa(6)
+    _falar_na_conversa(monkeypatch, c, "qual é a capital da França?")
+    t, frases = _falar_na_conversa(monkeypatch, c, "o quê?")
+    assert t.regra == "repetir"
+    assert frases == ["Paris é a capital da França."]
+    assert len(c.historico) == 1  # o pedido de repetir não entra na memória
+
+
+def test_devagar_vale_ate_a_despedida(monkeypatch):
+    lentas = []
+
+    async def sintetizar(texto, config, lento=False):
+        lentas.append(lento)
+        return texto.encode(), 22_050
+
+    _falsos(monkeypatch, "", ["Oi."])
+    monkeypatch.setattr(tts, "sintetizar", sintetizar)
+    c = turno.Conversa(6)
+    t, frases = _falar_na_conversa(monkeypatch, c, "fala mais devagar, por favor")
+    assert t.regra == "devagar" and c.lento
+    assert frases == [turno.FALA_DEVAGAR] and lentas == [True]
+    _falar_na_conversa(monkeypatch, c, "qual é a capital da França?")
+    assert lentas[-1] is True
+    c.esquecer()  # despedida
+    _falar_na_conversa(monkeypatch, c, "qual é a capital da França?")
+    assert lentas[-1] is False
+
+
+def test_confianca_baixa_pede_para_repetir(monkeypatch):
+    _falsos(monkeypatch, "", ["Paris."])
+    c = turno.Conversa(6)
+    t, frases = _falar_na_conversa(monkeypatch, c, "qual é a capital da França?", -1.8)
+    assert t.regra == "nao_entendi" and frases == [turno.FALA_NAO_ENTENDI]
+    t, frases = _falar_na_conversa(monkeypatch, c, "qual é a capital da França?", -0.3)
+    assert t.regra == "livre" and frases == ["Paris."]

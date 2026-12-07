@@ -42,7 +42,7 @@ def pipeline(monkeypatch, tmp_path):
                 await asyncio.sleep(30)  # LLM "travado", para testar o abort
             yield p
 
-    async def sintetizar(texto, config):
+    async def sintetizar(texto, config, lento=False):
         return b"\x01\x00" * int(TAXA * 0.25), TAXA  # 250 ms → 3 blocos de até 100 ms
 
     monkeypatch.setenv("PEGASUS_TABLETS", f"outro:{OUTRO},tablet-teste:{TOKEN}")

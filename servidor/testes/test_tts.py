@@ -46,3 +46,27 @@ def test_sintetizar_le_o_texto_normalizado(monkeypatch):
     monkeypatch.setattr(tts, "carregar", carregar)
     asyncio.run(tts.sintetizar("Custa R$ 5,32.", carregar_config({})))
     assert lidos == ["Custa cinco reais e trinta e dois centavos."]
+
+
+def test_sintetizar_devagar_aumenta_a_duracao(monkeypatch):
+    import asyncio
+
+    from app.config import carregar_config
+
+    escalas = []
+
+    class _Voz:
+        config = NS(sample_rate=22050, length_scale=1.0)
+
+        def synthesize(self, texto, ajuste=None):
+            escalas.append(ajuste.length_scale if ajuste else None)
+            yield NS(audio_int16_bytes=b"\x00\x00")
+
+    async def carregar(config):
+        return _Voz()
+
+    monkeypatch.setattr(tts, "carregar", carregar)
+    config = carregar_config({})
+    asyncio.run(tts.sintetizar("Oi.", config))
+    asyncio.run(tts.sintetizar("Oi.", config, lento=True))
+    assert escalas == [None, config.tts_lento]

@@ -360,6 +360,7 @@ class Sessao:
             )
             return
         pedido = ativacao.pergunta(texto)
+        turno.confianca = getattr(texto, "confianca", None)
         del texto
         if pedido is None:
             return

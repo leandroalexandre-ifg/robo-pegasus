@@ -54,6 +54,8 @@ class Turno:
     # "dados" (o resultado da busca ou da Wikipédia).
     bloqueio: str = ""
     filtro_s: float = 0.0  # soma do tempo do filtro de saída em todas as frases
+    confianca: float | None = None  # confiança média da transcrição (avg_logprob do Whisper)
+    lento: bool = False  # voz mais devagar ("fala mais devagar")
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -83,6 +85,7 @@ class Conversa:
     # Piadas e curiosidades já contadas nesta conexão: não se repetem enquanto houver
     # outras (a memória é zerada na despedida; esta lista, não).
     ditas: collections.deque = field(init=False)
+    lento: bool = False  # "fala mais devagar": vale até a despedida (ou a memória zerar)
 
     def __post_init__(self):
         self.historico = collections.deque(maxlen=self.memoria_turnos)
@@ -92,6 +95,8 @@ class Conversa:
         """Guarda o que o robô chegou a dizer, mesmo se o turno foi interrompido. Falas
         bloqueadas (palavrão, tema, relato de violência) não entram na memória."""
         if not turno.frases or turno.reserva or turno.despedida:
+            return
+        if turno.regra in regras.ACESSIBILIDADE:
             return
         self.ultima_resposta = turno.resposta
         self.ultima_regra = str(turno.regra)
@@ -103,6 +108,7 @@ class Conversa:
     def esquecer(self) -> None:
         self.historico.clear()
         self.ultima_resposta = self.ultima_regra = ""
+        self.lento = False
 
 
 # Fim de frase numa frase já cortada: "?" ou "." no fim (o corte da vírgula não conta).
@@ -111,15 +117,24 @@ _FIM_DE_FRASE = re.compile(r"[.!?…]+[\"')\]»]*$")
 NEUTRO = Emocao("neutro")
 REPETICOES_SEM_FALA = 1
 FALA_RESERVA = "Desculpe, me perdi. Pode perguntar de novo?"
+# Acessibilidade (regras.ACESSIBILIDADE), sem o LLM.
+FALA_NAO_ENTENDI = "Não entendi direito. Pode repetir?"
+FALA_NADA_DITO = "Eu ainda não disse nada. Pode perguntar!"
+FALA_DEVAGAR = "Tudo bem, vou falar mais devagar."
 # Ditas enquanto uma ferramenta de rede consulta a internet. Sintetizadas uma vez só.
 FRASES_ESPERA = ("Deixa eu ver…", "Só um instante…", "Vou dar uma olhada…")
 _esperas: dict[str, tuple[bytes, int]] = {}
 log = logging.getLogger("pegasus.turno")
 
 
-async def frase_de_espera(config: Config) -> BlocoAudio:
+async def frase_de_espera(config: Config, lento: bool = False) -> BlocoAudio:
     """Uma das FRASES_ESPERA, já sintetizada (na subida ou no primeiro uso)."""
     frase = random.choice(FRASES_ESPERA)
+    if lento:
+        pcm, taxa = await asyncio.wait_for(
+            tts.sintetizar(frase, config, lento=True), config.tts_limite_s
+        )
+        return BlocoAudio(frase, pcm, taxa, espera=True)
     if frase not in _esperas:
         _esperas[frase] = await asyncio.wait_for(tts.sintetizar(frase, config), config.tts_limite_s)
     pcm, taxa = _esperas[frase]
@@ -173,6 +188,7 @@ async def transcrever(audio: np.ndarray, config: Config, turno: Turno) -> str:
     turno.texto_usuario = await asyncio.wait_for(
         stt.transcrever(audio, config), config.stt_limite_s
     )
+    turno.confianca = getattr(turno.texto_usuario, "confianca", None)
     turno.marcar("stt")
     return turno.texto_usuario
 
@@ -199,13 +215,19 @@ async def _produzir(
     historico: Historico,
     fila: asyncio.Queue,
     evitar: tuple[str, ...] = (),
+    pronta: str | None = None,
 ) -> None:
     """Gera as frases (e, no modo "antes", a emoção do fluxo) e põe cada bloco de
     áudio na fila assim que o Piper termina. Roda à frente de quem envia."""
 
     async def sintetizar(frase: str) -> BlocoAudio:
         t = time.perf_counter()
-        pcm, taxa = await asyncio.wait_for(tts.sintetizar(frase, config), config.tts_limite_s)
+        sintese = (
+            tts.sintetizar(frase, config, lento=True)
+            if turno.lento
+            else (tts.sintetizar(frase, config))
+        )
+        pcm, taxa = await asyncio.wait_for(sintese, config.tts_limite_s)
         turno.tts_s += time.perf_counter() - t
         return BlocoAudio(frase, pcm, taxa)
 
@@ -245,7 +267,7 @@ async def _produzir(
                     # Só antes de qualquer fala e uma vez por turno.
                     if not (falou or esperou):
                         esperou = True
-                        await por(await frase_de_espera(config))
+                        await por(await frase_de_espera(config, turno.lento))
                     continue
                 if isinstance(item, Emocao):
                     emocao_vista = True
@@ -283,6 +305,11 @@ async def _produzir(
                         return
 
     try:
+        if pronta is not None:
+            # Resposta do servidor que depende da conversa (repetir, devagar…): sem o LLM.
+            await por(await sintetizar(pronta))
+            await fila.put(_Fim())
+            return
         for tentativa in range(1 + REPETICOES_SEM_FALA):
             contexto = historico
             if tentativa:
@@ -332,12 +359,26 @@ async def falar(
         historico = tuple(conversa.historico)
         anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
     turno.regra = regras.classificar(texto, anterior, regra_anterior)
+    if turno.confianca is not None and turno.confianca < config.stt_confianca_min:
+        # O Whisper não teve certeza: melhor pedir para repetir do que responder outra coisa.
+        log.info("transcrição com confiança baixa (%.2f); pedindo para repetir", turno.confianca)
+        turno.regra = regras.Intencao.NAO_ENTENDI
+    pronta = None
+    if turno.regra == regras.Intencao.NAO_ENTENDI:
+        pronta = FALA_NAO_ENTENDI
+    elif turno.regra == regras.Intencao.REPETIR:
+        pronta = (conversa.ultima_resposta if conversa else "") or FALA_NADA_DITO
+    elif turno.regra == regras.Intencao.DEVAGAR:
+        pronta = FALA_DEVAGAR
+        if conversa is not None:
+            conversa.lento = True
+    turno.lento = bool(conversa and conversa.lento)
     # Com a emoção fixada pela regra (triste, feliz, surpreso), ela vem do próprio gerar.
     if config.emocao_modo == "paralelo" and turno.regra not in regras.EMOCAO_FIXA:
         # Requisição própria, em paralelo com a fala; o resultado entra na fila.
         pedido = asyncio.create_task(_emocao_medida(texto, config, turno, historico))
         pedido.add_done_callback(lambda t: t.cancelled() or fila.put_nowait(t.result() or NEUTRO))
-    produtor = asyncio.create_task(_produzir(texto, config, turno, historico, fila, evitar))
+    produtor = asyncio.create_task(_produzir(texto, config, turno, historico, fila, evitar, pronta))
     prazo = None  # até quando o rosto espera a emoção, contado do primeiro áudio
     terminou = False
     try:
