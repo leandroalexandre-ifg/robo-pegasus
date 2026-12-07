@@ -80,9 +80,13 @@ class Conversa:
     historico: collections.deque = field(init=False)
     ultima_resposta: str = ""
     ultima_regra: str = ""
+    # Piadas e curiosidades já contadas nesta conexão: não se repetem enquanto houver
+    # outras (a memória é zerada na despedida; esta lista, não).
+    ditas: collections.deque = field(init=False)
 
     def __post_init__(self):
         self.historico = collections.deque(maxlen=self.memoria_turnos)
+        self.ditas = collections.deque(maxlen=200)
 
     def lembrar(self, turno: "Turno") -> None:
         """Guarda o que o robô chegou a dizer, mesmo se o turno foi interrompido. Falas
@@ -91,6 +95,8 @@ class Conversa:
             return
         self.ultima_resposta = turno.resposta
         self.ultima_regra = str(turno.regra)
+        if turno.regra in (regras.Intencao.PIADA, regras.Intencao.CURIOSIDADE):
+            self.ditas.append(turno.resposta)
         if turno.texto_usuario and turno.regra not in regras.NAO_LEMBRAR:
             self.historico.append((turno.texto_usuario, turno.resposta))
 
@@ -126,9 +132,10 @@ async def preparar_esperas(config: Config) -> None:
 
 
 async def _pedacos_medidos(
-    texto: str, config: Config, turno: Turno, historico: Historico
+    texto: str, config: Config, turno: Turno, historico: Historico, evitar: tuple[str, ...]
 ) -> AsyncIterator[str | Emocao]:
-    async for pedaco in llm.gerar(texto, config, historico, regras.Intencao(turno.regra)):
+    intencao = regras.Intencao(turno.regra)
+    async for pedaco in llm.gerar(texto, config, historico, intencao, evitar=evitar):
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde
             turno.regra = regras.Intencao.BLOQUEIO_TEMA
@@ -186,7 +193,12 @@ class _Falha:
 
 
 async def _produzir(
-    texto: str, config: Config, turno: Turno, historico: Historico, fila: asyncio.Queue
+    texto: str,
+    config: Config,
+    turno: Turno,
+    historico: Historico,
+    fila: asyncio.Queue,
+    evitar: tuple[str, ...] = (),
 ) -> None:
     """Gera as frases (e, no modo "antes", a emoção do fluxo) e põe cada bloco de
     áudio na fila assim que o Piper termina. Roda à frente de quem envia."""
@@ -226,7 +238,7 @@ async def _produzir(
 
     async def rodada(contexto: Historico) -> None:
         nonlocal emocao_vista, esperou, maiuscula, ditas
-        pedacos = _pedacos_medidos(texto, config, turno, contexto)
+        pedacos = _pedacos_medidos(texto, config, turno, contexto, evitar)
         async with aclosing(cortar_frases(pedacos, primeira_na_virgula=True)) as itens:
             async for item in itens:
                 if isinstance(item, Espera):
@@ -314,7 +326,9 @@ async def falar(
     fila: asyncio.Queue = asyncio.Queue()
     pedido = None
     anterior = regra_anterior = ""
+    evitar: tuple[str, ...] = ()
     if conversa is not None:
+        evitar = tuple(conversa.ditas)
         historico = tuple(conversa.historico)
         anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
     turno.regra = regras.classificar(texto, anterior, regra_anterior)
@@ -323,7 +337,7 @@ async def falar(
         # Requisição própria, em paralelo com a fala; o resultado entra na fila.
         pedido = asyncio.create_task(_emocao_medida(texto, config, turno, historico))
         pedido.add_done_callback(lambda t: t.cancelled() or fila.put_nowait(t.result() or NEUTRO))
-    produtor = asyncio.create_task(_produzir(texto, config, turno, historico, fila))
+    produtor = asyncio.create_task(_produzir(texto, config, turno, historico, fila, evitar))
     prazo = None  # até quando o rosto espera a emoção, contado do primeiro áudio
     terminou = False
     try:

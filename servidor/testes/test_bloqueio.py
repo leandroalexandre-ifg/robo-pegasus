@@ -108,6 +108,7 @@ def test_tema(fala, tema):
         "qual é a partida de hoje?",
         "o que é um robô?",
         "a crista do galo é vermelha?",
+        "a lula tem tentáculos?",
     ],
 )
 def test_nao_e_tema(fala):

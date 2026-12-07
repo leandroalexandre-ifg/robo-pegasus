@@ -1,44 +1,813 @@
-# Piadas e curiosidades que o Pegasus conta. O servidor escolhe uma ao acaso, evitando
-# as que já disse na conversa (memória da sessão); o LLM não inventa nenhuma.
+# Piadas e curiosidades que o Pegasus conta. O servidor escolhe uma ao acaso, entre as
+# revisadas, evitando as que já disse na sessão; o LLM nunca inventa nenhuma.
+#
+# Só entram na conversa as entradas com revisado = true. Para revisar (aprovar, editar
+# ou descartar) pelo terminal: python -m scripts.revisar piadas (ou curiosidades).
 #
 # Regras para acrescentar:
-# - adequadas a crianças, sem zombar de pessoas, grupos ou aparência;
+# - adequadas a crianças: sem cunho sexual, xingamentos, palavrões, nem os temas
+#   proibidos de bloqueio.toml; sem zombar de pessoas, grupos ou aparência;
 # - curiosidades só com fatos conferidos (anote a fonte no commit);
-# - texto como se fala: sem emojis, listas, símbolos ou siglas; até 300 caracteres.
+# - texto como se fala: sem emojis, listas, símbolos ou siglas; até 2 frases curtas e
+#   300 caracteres.
 # Lido na primeira piada pedida; depois de editar, reinicie a API.
 
-piadas = [
-    "Por que o livro de matemática ficou triste? Porque tinha muitos problemas.",
-    "O que o pato disse para a pata? Vem quá!",
-    "Por que o jacaré tirou o filho da escola? Porque ele réptil de ano.",
-    "O que o tomate foi fazer no banco? Tirar extrato.",
-    "Qual é o rei dos queijos? O reiqueijão.",
-    "Por que o computador foi ao médico? Porque estava com vírus.",
-    "Qual é o animal mais antigo do mundo? A zebra, porque ainda é em preto e branco.",
-    "O que o zero disse para o oito? Que cinto bonito!",
-    "Por que a plantinha não foi atendida no hospital? Porque lá só tinha médico de plantão.",
-    "O que é, o que é: cai em pé e corre deitado? A chuva.",
-    "O que é, o que é: tem dentes, mas não morde? O pente.",
-    "O que é, o que é: quanto mais se tira, maior fica? O buraco.",
-    "Por que a vaca foi para o espaço? Para conhecer a Via Láctea.",
-    "Sabe por que o robô foi à praia? Para recarregar as baterias no sol.",
-    "Qual é o doce preferido do átomo? Pé de molécula.",
-]
+[[piadas]]
+texto = "Por que o livro de matemática ficou triste? Porque tinha muitos problemas."
+revisado = false
 
-curiosidades = [
-    "Sabia que o polvo tem três corações e sangue azul?",
-    "Sabia que as abelhas dançam para mostrar às outras onde estão as flores?",
-    "Sabia que os golfinhos dormem com metade do cérebro de cada vez? A outra metade fica de olho em tudo.",
-    "Sabia que os flamingos são cor-de-rosa por causa do que comem, como camarõezinhos e algas?",
-    "Sabia que o mel quase não estraga? Já acharam mel com milhares de anos em túmulos do Egito.",
-    "Sabia que a girafa tem sete ossos no pescoço, o mesmo número que a gente?",
-    "Sabia que nos cavalos-marinhos é o pai que carrega os filhotes na barriga?",
-    "Sabia que o beija-flor consegue voar para trás?",
-    "Sabia que a luz do Sol leva uns oito minutos para chegar até a Terra?",
-    "Sabia que Vênus é o planeta mais quente do Sistema Solar, mesmo não sendo o mais perto do Sol?",
-    "Sabia que um dia em Vênus dura mais que um ano inteiro de Vênus?",
-    "Sabia que no espaço não tem som? Lá não tem ar para o som viajar.",
-    "Sabia que a maior parte da Floresta Amazônica fica no Brasil?",
-    "Sabia que o coração da baleia-azul pesa quase duzentos quilos?",
-    "Sabia que as formigas conseguem carregar coisas muito mais pesadas que o próprio corpo?",
-]
+[[piadas]]
+texto = "O que o pato disse para a pata? Vem quá!"
+revisado = false
+
+[[piadas]]
+texto = "Por que o jacaré tirou o filho da escola? Porque ele réptil de ano."
+revisado = false
+
+[[piadas]]
+texto = "O que o tomate foi fazer no banco? Tirar extrato."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o rei dos queijos? O reiqueijão."
+revisado = false
+
+[[piadas]]
+texto = "Por que o computador foi ao médico? Porque estava com vírus."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o animal mais antigo do mundo? A zebra, porque ainda é em preto e branco."
+revisado = false
+
+[[piadas]]
+texto = "O que o zero disse para o oito? Que cinto bonito!"
+revisado = false
+
+[[piadas]]
+texto = "Por que a plantinha não foi atendida no hospital? Porque lá só tinha médico de plantão."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: cai em pé e corre deitado? A chuva."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem dentes, mas não morde? O pente."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: quanto mais se tira, maior fica? O buraco."
+revisado = false
+
+[[piadas]]
+texto = "Por que a vaca foi para o espaço? Para conhecer a Via Láctea."
+revisado = false
+
+[[piadas]]
+texto = "Sabe por que o robô foi à praia? Para recarregar as baterias no sol."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o doce preferido do átomo? Pé de molécula."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem cabeça, tem dente, mas não é gente? O alho."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: anda com os pés na cabeça? O piolho."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: quanto mais seca, mais molhada fica? A toalha."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: nasce grande e vai ficando pequeno? O lápis."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem coroa, mas não é rei, tem escamas, mas não é peixe? O abacaxi."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: é cheia de buracos, mas ainda assim segura água? A esponja."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem pescoço, mas não tem cabeça? A garrafa."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: fica cheio de dia e vazio de noite? O sapato."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: está no meio do ovo? A letra V."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: anda sem ter pés e chora sem ter olhos? A nuvem."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem ponteiros, mas não aponta para ninguém? O relógio."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: sobe e desce, mas não sai do lugar? A escada."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem teclas, mas não abre portas? O teclado do computador."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: responde a todo mundo, mas nunca aprendeu a falar? O eco."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem cara, tem coroa, mas não tem corpo? A moeda."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem folhas, mas não é planta? O livro."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: corre a casa inteira e depois fica no canto? A vassoura."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: é seu, mas os outros usam mais do que você? O seu nome."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: quebra quando você fala o nome dele? O silêncio."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem cama, mas não dorme, tem boca, mas não come? O rio."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: passa pelo rio e não se molha? A ponte."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: quanto mais rugas tem, mais novo é? O pneu."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem barba, tem dentes, mas não é gente? O milho."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem asas, tem rodas, mas não é passarinho? O avião."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem cabeça e tem pé, mas não tem perna? A cama."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: é pequenininha, mas guarda a casa inteira? A chave."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: quanto mais acesa, menor fica? A vela."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: dá um pulo e se veste de noiva? A pipoca."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: é verde, mas não é planta, fala, mas não é gente? O papagaio."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem um olho só, mas não enxerga nada? A agulha."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem pernas, mas não anda? A mesa."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o peixe que caiu do décimo andar? O aaaatum!"
+revisado = false
+
+[[piadas]]
+texto = "O que a impressora disse para a outra? Essa folha é sua ou é impressão minha?"
+revisado = false
+
+[[piadas]]
+texto = "O que um tijolo disse para o outro? Há um ciumento entre nós."
+revisado = false
+
+[[piadas]]
+texto = "Por que a galinha atravessou a rua? Para chegar do outro lado."
+revisado = false
+
+[[piadas]]
+texto = "O que o mar disse para a praia? Nada, só deu uma onda."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o animal que anda com uma pata? O pato."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o contrário de volátil? Vem cá, sobrinho."
+revisado = false
+
+[[piadas]]
+texto = "Por que o Sol não vai à escola? Porque ele já tem milhões de graus."
+revisado = false
+
+[[piadas]]
+texto = "O que é um pontinho verde no canto da sala? Uma ervilha de castigo."
+revisado = false
+
+[[piadas]]
+texto = "Por que o professor de matemática usa óculos? Para melhorar a di-visão."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o fim da picada? Quando o mosquito vai embora."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o mês que tem vinte e oito dias? Todos eles."
+revisado = false
+
+[[piadas]]
+texto = "Por que a vaca usa sino? Porque a buzina não funciona."
+revisado = false
+
+[[piadas]]
+texto = "Por que o elefante usa tênis colorido? Para se esconder no pote de jujuba."
+revisado = false
+
+[[piadas]]
+texto = "O que o computador come no lanche? Batatas chips."
+revisado = false
+
+[[piadas]]
+texto = "Por que o celular foi para a escola? Porque queria ser um smartphone."
+revisado = false
+
+[[piadas]]
+texto = "Por que o robô tirou nota boa na prova? Porque estudou com muita energia."
+revisado = false
+
+[[piadas]]
+texto = "Qual é a comida preferida do robô? Chips de computador."
+revisado = false
+
+[[piadas]]
+texto = "Por que o peixe não usa computador? Porque tem medo de cair na rede."
+revisado = false
+
+[[piadas]]
+texto = "Por que a aranha é boa de internet? Porque ela vive na web."
+revisado = false
+
+[[piadas]]
+texto = "Por que a cenoura é boa para os olhos? Porque você nunca viu um coelho de óculos."
+revisado = false
+
+[[piadas]]
+texto = "Qual é a sobremesa preferida do professor de matemática? Torta de pi."
+revisado = false
+
+[[piadas]]
+texto = "Por que o livro de história vivia cansado? Porque carregava muitos séculos."
+revisado = false
+
+[[piadas]]
+texto = "Por que a Lua foi à escola? Para ficar cheia de conhecimento."
+revisado = false
+
+[[piadas]]
+texto = "Por que o galo canta de olhos fechados? Porque já sabe a música de cor."
+revisado = false
+
+[[piadas]]
+texto = "O que o caracol disse quando subiu nas costas da tartaruga? Uhuuu, que velocidade!"
+revisado = false
+
+[[piadas]]
+texto = "Por que o jogador levou uma escada para o campo? Porque o time queria subir de divisão."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o planeta mais elegante? Saturno, porque vive de anéis."
+revisado = false
+
+[[piadas]]
+texto = "Por que a estrela foi ao médico? Porque estava se sentindo meio apagada."
+revisado = false
+
+[[piadas]]
+texto = "O que o seis disse para o nove? Para de me imitar de cabeça para baixo!"
+revisado = false
+
+[[piadas]]
+texto = "Qual é o animal que adora tirar fotos? O pavão, porque vive posando."
+revisado = false
+
+[[piadas]]
+texto = "O que o leite disse para o café? Juntos a gente fica pingado."
+revisado = false
+
+[[piadas]]
+texto = "O que o milho disse para a pipoca? Nossa, como você está estourada hoje!"
+revisado = false
+
+[[piadas]]
+texto = "Por que a pipoca ficou famosa? Porque estourou na festa."
+revisado = false
+
+[[piadas]]
+texto = "O que o cérebro disse para o coração? Pensa bem antes de acelerar."
+revisado = false
+
+[[piadas]]
+texto = "O que o pé direito disse para o esquerdo? Hoje a gente vai sair junto."
+revisado = false
+
+[[piadas]]
+texto = "O que a meia disse para o pé? Te encontro dentro do sapato."
+revisado = false
+
+[[piadas]]
+texto = "O que o vento disse para a janela? Deixa eu entrar só um pouquinho!"
+revisado = false
+
+[[piadas]]
+texto = "Por que a tartaruga não usa celular? Porque a mensagem só chega no ano que vem."
+revisado = false
+
+[[piadas]]
+texto = "Por que o relógio foi para a escola? Para aprender a dar as horas certinho."
+revisado = false
+
+[[piadas]]
+texto = "O que o boneco de neve come no café da manhã? Flocos de milho gelados."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o animal que nunca esquece de rir das minhas piadas? O elefante, porque tem ótima memória."
+revisado = false
+
+[[piadas]]
+texto = "O que a xícara disse para o pires? Você é o meu apoio."
+revisado = false
+
+[[piadas]]
+texto = "O que o caderno disse para o lápis? Escreve aí: você é o meu melhor amigo."
+revisado = false
+
+[[piadas]]
+texto = "Qual é o animal mais bom de conta? O polvo, porque tem oito braços para contar."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: tem asa, tem bico, mas não voa? O bule."
+revisado = false
+
+[[piadas]]
+texto = "O que a bola disse para o goleiro? Hoje eu vou entrar!"
+revisado = false
+
+[[piadas]]
+texto = "Por que o livro de português foi à festa? Porque estava cheio de pontos de exclamação!"
+revisado = false
+
+[[piadas]]
+texto = "Por que o lápis não conta segredos? Porque ele sempre deixa tudo por escrito."
+revisado = false
+
+[[piadas]]
+texto = "O que o zero disse para o um? Juntos a gente vale dez!"
+revisado = false
+
+[[piadas]]
+texto = "Por que o esqueleto não foi à festa? Porque não tinha corpo para isso."
+revisado = false
+
+[[piadas]]
+texto = "O que é, o que é: entra na água e não se molha? A sombra."
+revisado = false
+
+[[piadas]]
+texto = "Por que o quadro-negro está sempre calmo? Porque tudo nele se apaga."
+revisado = false
+
+[[piadas]]
+texto = "O que o sapo disse quando viu a lagoa? Que coaxa linda!"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o polvo tem três corações e sangue azul?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as abelhas dançam para mostrar às outras onde estão as flores?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os golfinhos dormem com metade do cérebro de cada vez? A outra metade fica de olho em tudo."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os flamingos são cor-de-rosa por causa do que comem, como camarõezinhos e algas?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o mel quase não estraga? Já acharam mel com milhares de anos em túmulos do Egito."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a girafa tem sete ossos no pescoço, o mesmo número que a gente?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que nos cavalos-marinhos é o pai que carrega os filhotes na barriga?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o beija-flor consegue voar para trás?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a luz do Sol leva uns oito minutos para chegar até a Terra?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que Vênus é o planeta mais quente do Sistema Solar, mesmo não sendo o mais perto do Sol?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que um dia em Vênus dura mais que um ano inteiro de Vênus?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que no espaço não tem som? Lá não tem ar para o som viajar."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a maior parte da Floresta Amazônica fica no Brasil?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o coração da baleia-azul pesa quase duzentos quilos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as formigas conseguem carregar coisas muito mais pesadas que o próprio corpo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o coração de uma pessoa bate cerca de cem mil vezes por dia?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que um adulto tem duzentos e seis ossos? Quando nascemos temos mais, e alguns se juntam com o tempo."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as impressões digitais são diferentes em cada pessoa, até em gêmeos idênticos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as estrelas-do-mar não têm cérebro?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o guepardo é o animal terrestre mais rápido, chegando a mais de cem quilômetros por hora?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o falcão-peregrino passa de trezentos quilômetros por hora quando mergulha no ar?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a baleia-azul é o maior animal que já existiu na Terra?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que quase todos os pinguins vivem no hemisfério sul? Só uma espécie passa um pouquinho da linha do Equador."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os morcegos são os únicos mamíferos que voam de verdade?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o bicho-preguiça desce da árvore mais ou menos uma vez por semana?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a capivara é o maior roedor do mundo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o tamanduá-bandeira pode comer milhares de formigas e cupins num só dia?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a onça-pintada é o maior felino das Américas?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o boto-cor-de-rosa vive nos rios da Amazônia?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o lobo-guará gosta muito de comer fruta? A preferida dele é a lobeira, uma fruta do Cerrado."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Cerrado, onde fica Goiás, é a savana com mais tipos de plantas do mundo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o ipê floresce no fim da seca e deixa o Cerrado colorido de amarelo, roxo e branco?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o pequi, fruto típico de Goiás, tem espinhos por dentro? Por isso ele é roído, e não mordido."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Rio Amazonas é o rio com mais água do mundo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Brasil faz fronteira com quase todos os países da América do Sul? Só não faz com o Chile e o Equador."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Pantanal é uma das maiores áreas alagadas do planeta?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as Cataratas do Iguaçu têm cerca de duzentas e setenta e cinco quedas d'água?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Monte Everest, a montanha mais alta do mundo, tem quase nove mil metros?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a Lua se afasta da Terra quase quatro centímetros por ano?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a Lua não tem luz própria? Ela brilha porque reflete a luz do Sol."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que dentro de Júpiter caberiam mais de mil planetas do tamanho da Terra?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que Saturno é tão leve para o tamanho dele que flutuaria numa banheira gigante cheia de água?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que Marte é avermelhado por causa da ferrugem que existe no solo dele?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Sol é uma estrela, a estrela mais perto da Terra?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as pegadas dos astronautas na Lua podem durar milhões de anos? Lá não tem vento para apagar."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que um ano em Mercúrio dura só oitenta e oito dias?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a nossa galáxia, a Via Láctea, tem bilhões de estrelas?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a luz viaja a quase trezentos mil quilômetros por segundo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a Estação Espacial Internacional dá uma volta na Terra em cerca de noventa minutos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que um raio é mais quente que a superfície do Sol?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a gente vê o relâmpago antes de ouvir o trovão porque a luz é mais rápida que o som?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a água cobre cerca de setenta por cento da superfície da Terra?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a maior parte da água doce do planeta está congelada nos polos e nas montanhas?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o diamante e o grafite do lápis são feitos do mesmo material, o carbono?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as plantas fazem o próprio alimento usando a luz do Sol? Isso se chama fotossíntese."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que algumas espécies de bambu crescem quase um metro num só dia?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a bananeira não é uma árvore? Ela é uma erva gigante."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os pontinhos do lado de fora do morango são os frutinhos de verdade? Cada um tem uma semente."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que, para a ciência, o tomate é uma fruta?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a mandioca já era cultivada pelos povos indígenas muito antes da chegada dos portugueses?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o chocolate é feito da semente do cacau?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a parte do caju que a gente come não é o fruto de verdade? O fruto é a castanha."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o cérebro usa cerca de vinte por cento de toda a energia do corpo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o maior órgão do corpo humano é a pele?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os cabelos e as unhas são feitos de queratina, o mesmo material dos chifres de alguns animais?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o nariz consegue reconhecer milhares de cheiros diferentes?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o osso mais forte do corpo é o fêmur, o osso da coxa?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o menor osso do corpo fica dentro da orelha? Ele se chama estribo."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os golfinhos chamam uns aos outros com assobios, como se fossem nomes?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os elefantes conseguem se reconhecer no espelho?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o camaleão também muda de cor para mostrar como está se sentindo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a coruja consegue virar a cabeça até duzentos e setenta graus?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as borboletas sentem o gosto das coisas com os pés?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a lula-colossal tem olhos do tamanho de um prato?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o cavalo consegue dormir em pé?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que cada zebra tem listras diferentes das outras, como uma impressão digital?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o arco-íris aparece quando a luz do Sol atravessa gotinhas de chuva?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o céu é azul porque o ar espalha mais a parte azul da luz do Sol?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o 14-Bis, de Santos Dumont, voou em Paris em 1906?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o Brasil é o maior produtor de café do mundo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o nome Goiás vem dos Goyazes, um povo indígena que vivia na região?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a internet usa cabos no fundo do mar para ligar os continentes?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a palavra robô vem de uma palavra tcheca que quer dizer trabalho?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o primeiro programa de computador foi escrito por uma mulher, Ada Lovelace, há mais de cento e oitenta anos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a cada quatro anos o ano tem um dia a mais? Esse é o ano bissexto, com vinte e nove de fevereiro."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que uma abelha visita centenas de flores para fazer só um pouquinho de mel?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o polvo consegue mudar de cor e de textura para se esconder?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as tartarugas marinhas voltam à praia onde nasceram para botar os ovos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o beija-flor bate as asas dezenas de vezes por segundo?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o pinguim-imperador consegue mergulhar a mais de quinhentos metros de profundidade?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os coalas dormem até vinte horas por dia?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o gelo flutua porque é mais leve que a água líquida?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a Terra leva vinte e quatro horas para dar uma volta em si mesma? Por isso existem o dia e a noite."
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que as estações do ano acontecem porque a Terra é inclinada?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que existem vulcões até no fundo do mar?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o deserto do Saara já foi verde, com rios e lagos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que a Antártida é o lugar mais frio do planeta?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o ornitorrinco é um mamífero que bota ovos?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que os tubarões já existiam antes dos dinossauros?"
+revisado = false
+
+[[curiosidades]]
+texto = "Sabia que o tiranossauro viveu mais perto do nosso tempo do que do tempo do estegossauro?"
+revisado = false

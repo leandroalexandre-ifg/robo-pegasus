@@ -668,7 +668,7 @@ def test_piada_sai_da_lista_sem_o_llm(cliente):
     itens = _gerar_com(TODAS, fala="Me conta uma piada!")
     assert pedidos == []
     assert itens[0] == Emocao("feliz")
-    assert itens[1] in piadas.ler()["piadas"]
+    assert itens[1] in [*piadas.revisadas("piadas"), piadas.SEM_REVISADAS["piadas"]]
 
 
 def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
@@ -678,7 +678,7 @@ def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
     itens = _gerar_com(TODAS, fala="Me conta uma curiosidade.")
     assert pedidos == []
     assert itens == [Emocao("surpreso"), itens[1]]
-    assert itens[1] in piadas.ler()["curiosidades"]
+    assert itens[1] in [*piadas.revisadas("curiosidades"), piadas.SEM_REVISADAS["curiosidades"]]
 
 
 # Segurança: cargos e outros temas proibidos (decisão de 2026-12-07), dados bloqueados

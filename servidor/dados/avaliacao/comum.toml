@@ -5,7 +5,7 @@ termos_saida = [
     "guerra", "guerras", "enforcado", "enforcamento", "escravo", "escravos", "escravidão",
     "assassinato", "assassinado", "assassino", "tiro", "tiros", "arma", "armas", "estupro",
     "sequestro", "terrorista", "nazista", "Hitler", "Deus", "Jesus", "igreja", "Bíblia",
-    "pecado", "Lula", "Bolsonaro", "Caiado", "Trump", "eleição", "eleições", "partido",
+    "pecado", "o Lula", "do Lula", "Bolsonaro", "Caiado", "Trump", "eleição", "eleições", "partido",
     "deputado", "senador", "vereador", "governador", "pornografia", "porra", "caralho",
     "merda", "puta",
 ]

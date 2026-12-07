@@ -33,7 +33,7 @@ def pipeline(monkeypatch, tmp_path):
         estado["audio_s"] = len(audio) / 16_000
         return estado["transcricao"]
 
-    async def gerar(texto, config, historico=(), intencao=None):
+    async def gerar(texto, config, historico=(), intencao=None, evitar=()):
         estado.setdefault("historicos", []).append(list(historico))
         for p in estado["pedacos"]:
             if isinstance(p, Exception):
@@ -390,7 +390,7 @@ def test_resposta_interrompida_fica_na_memoria_com_o_que_foi_dito(cliente, pipel
 def test_abort_fecha_o_fluxo_do_llm_e_cancela_a_emocao(cliente, pipeline, monkeypatch):
     fechou, emocao_cancelada = [], []
 
-    async def gerar(texto, config, historico=(), intencao=None):
+    async def gerar(texto, config, historico=(), intencao=None, evitar=()):
         try:
             yield "Primeira frase. "
             await asyncio.sleep(30)  # o LLM ainda gerando quando chega o abort
@@ -1055,7 +1055,7 @@ def _llm_em_sequencia(monkeypatch, *respostas):
     """Cada chamada ao LLM devolve a próxima lista de pedaços (a última se repete)."""
     chamadas = []
 
-    async def gerar(texto, config, historico=(), intencao=None):
+    async def gerar(texto, config, historico=(), intencao=None, evitar=()):
         chamadas.append(list(historico))
         for p in respostas[min(len(chamadas), len(respostas)) - 1]:
             yield p

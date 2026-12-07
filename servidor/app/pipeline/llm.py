@@ -487,6 +487,7 @@ async def gerar(
     config: Config,
     historico: Historico = (),
     intencao: Intencao | None = None,
+    evitar: Sequence[str] = (),
 ) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia | bloqueio.Bloqueio]:
     """Devolve a fala em pedaços de texto, à medida que o LLM gera.
 
@@ -509,7 +510,8 @@ async def gerar(
     fala emocional vai sem ferramentas, com o rosto triste e o pedido de acolher; conta
     e clima obrigam a ferramenta calcular ou clima. Um resultado da busca ou da
     Wikipédia com tema proibido, crime ou acidente vira Bloqueio e a frase de tema.
-    `historico` são os turnos anteriores da sessão."""
+    `historico` são os turnos anteriores da sessão; `evitar`, as piadas e curiosidades
+    já contadas nela."""
     if intencao is None:
         intencao = regras.classificar(texto_usuario)
     if emocao := regras.EMOCAO_FIXA.get(intencao):
@@ -519,7 +521,7 @@ async def gerar(
         return
     if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):
         tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
-        yield piadas.escolher(tipo, (robo for _, robo in historico))
+        yield piadas.escolher(tipo, [*evitar, *(robo for _, robo in historico)])
         return
 
     cliente, modelo = await _preparar(config)

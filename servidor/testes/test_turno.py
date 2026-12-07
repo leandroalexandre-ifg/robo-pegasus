@@ -16,7 +16,7 @@ def _falsos(monkeypatch, transcricao, pedacos, emocao=FELIZ, atraso_emocao=0.0):
     async def transcrever(audio, config):
         return transcricao
 
-    async def gerar(texto, config, historico=(), intencao=None):
+    async def gerar(texto, config, historico=(), intencao=None, evitar=()):
         for p in pedacos:
             yield p
 
