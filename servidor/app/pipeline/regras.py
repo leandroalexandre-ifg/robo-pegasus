@@ -31,6 +31,7 @@ proibido, a saúde e a fala emocional ("estou triste porque choveu")."""
 import re
 from enum import StrEnum
 
+from app.conhecimento import assunto
 from app.ferramentas.atualidade import _normalizar
 from app.persona import bloqueio, feriados, identidade
 
@@ -51,6 +52,7 @@ class Intencao(StrEnum):
     PRIVACIDADE = "privacidade"
     PIADA = "piada"
     CURIOSIDADE = "curiosidade"
+    CONHECIMENTO = "conhecimento"
     CONTA = "conta"
     CLIMA = "clima"
     LIVRE = "livre"
@@ -58,6 +60,7 @@ class Intencao(StrEnum):
 
 # Emoção do rosto decidida pela regra; as outras intenções usam a do LLM.
 EMOCAO_FIXA = {
+    Intencao.CONHECIMENTO: "neutro",
     Intencao.NAO_ENTENDI: "pensativo",
     Intencao.REPETIR: "neutro",
     Intencao.DEVAGAR: "neutro",
@@ -256,6 +259,8 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.PIADA
     if _CURIOSIDADE.search(t):
         return Intencao.CURIOSIDADE
+    if assunto.e_do_campus(texto):
+        return Intencao.CONHECIMENTO
     if _CONTA.search(t):
         return Intencao.CONTA
     if not _EXPLICACAO.search(t) and (_CLIMA.search(t) or (_TEMPO.search(t) and _QUANDO.search(t))):

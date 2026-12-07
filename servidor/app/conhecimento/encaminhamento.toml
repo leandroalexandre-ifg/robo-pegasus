@@ -1,0 +1,41 @@
+# Pedidos que o robô não resolve: ele diz a quem procurar, sem o LLM.
+# A frase é "Para isso, procure <setor>." Comparação sem acento; "*" casa o começo.
+# Vale antes da base de conhecimento ("como faço a minha matrícula?" vai para a
+# CORAE, mesmo que haja um fato sobre o período de matrícula).
+
+[frases]
+encaminhar = "Para isso, procure {setor}."
+sem_fato = "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
+
+[[setores]]
+setor = "a CORAE"
+termos = [
+    "minha matricula", "fazer matricula", "faco a matricula", "historico escolar",
+    "declaracao de matricula", "declaracao escolar", "tranc*", "transferencia",
+    "diploma", "documento do ifg", "documento da escola", "segunda via", "certificado",
+]
+
+[[setores]]
+setor = "a CAE"
+termos = [
+    "bolsa de estudo*", "auxilio*", "assistencia estudantil", "psicolog*",
+    "assistente social", "pedir uma bolsa", "consigo uma bolsa",
+]
+
+[[setores]]
+setor = "o CIEE"
+termos = ["estagio*", "vaga de estagio", "vagas de estagio"]
+
+[[setores]]
+setor = "a Biblioteca Atena"
+termos = [
+    "livro emprestado", "emprestimo", "renov*", "tem o livro", "pegar um livro",
+    "devolver o livro", "devolver um livro",
+]
+
+[[setores]]
+setor = "a coordenação do seu curso"
+termos = [
+    "minhas notas", "minha nota", "minhas faltas", "justific*", "horario das minhas aulas",
+    "minhas aulas", "meu horario", "trocar de turma", "revisao de prova", "segunda chamada",
+]

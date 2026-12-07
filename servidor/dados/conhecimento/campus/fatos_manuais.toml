@@ -1,0 +1,10 @@
+# Fatos escritos à mão sobre o câmpus. Valem sobre os coletados (mesmo id substitui).
+# Só entram os com revisado = true. Revisar: python -m scripts.revisar fatos --fonte campus
+
+[[fatos]]
+id = "campus-engenharia-de-software"
+tema = "cursos"
+texto = "O IFG Câmpus Inhumas oferece o bacharelado em Engenharia de Software, no turno noturno."
+url = ""
+data_coleta = 2026-12-07
+revisado = true

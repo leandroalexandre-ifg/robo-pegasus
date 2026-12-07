@@ -87,6 +87,9 @@ class Config:
     stt_confianca_min: float = -1.0
     # "Fala mais devagar": multiplica a duração da voz (length_scale do Piper)
     tts_lento: float = 1.35
+    # Base de conhecimento: fração mínima das palavras distintivas da pergunta que um
+    # fato precisa ter para ir ao LLM
+    conhecimento_minimo: float = 0.5
 
 
 MODOS_EMOCAO = ("antes", "paralelo")
@@ -178,6 +181,7 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         tablets=carregar_tablets(env.get("PEGASUS_TABLETS", "")),
         stt_confianca_min=float(env.get("PEGASUS_STT_CONFIANCA_MIN", "-1.0")),
         tts_lento=float(env.get("PEGASUS_TTS_LENTO", "1.35")),
+        conhecimento_minimo=float(env.get("PEGASUS_CONHECIMENTO_MIN", "0.5")),
     )
 
 

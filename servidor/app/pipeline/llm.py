@@ -11,9 +11,10 @@ from dataclasses import dataclass
 import httpx
 from openai import AsyncOpenAI
 
+from app import conhecimento, persona
 from app import ferramentas as ferramentas_rede
-from app import persona
 from app.config import Config
+from app.conhecimento import encaminhamento
 from app.ferramentas import (
     FALA_DIVERGENTE,
     Consulta,
@@ -24,6 +25,7 @@ from app.ferramentas import (
 )
 from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
+from app.ferramentas.limpeza import envolver
 from app.persona import bloqueio, feriados, identidade, piadas
 from app.pipeline import regras
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
@@ -451,6 +453,11 @@ def _fala_pronta(consultas: Sequence[Consulta], texto_usuario: str) -> str | Non
 
 # Vai na frente da fala emocional, como o "[agora: …]": o prompt de sistema não muda
 # e o cache de prefixo continua valendo.
+# Pedido junto da fala sobre o câmpus: só os fatos da base, nada de memória do modelo.
+SO_DADOS = (
+    "[responda só com os fatos dos DADOS EXTERNOS abaixo, em no máximo duas frases curtas; "
+    "se a resposta não estiver neles, diga apenas que ainda não sabe isso]"
+)
 ACOLHER = (
     "[a pessoa está contando algo triste ou difícil: acolha com carinho, em uma ou duas "
     "frases curtas, sem dar explicações nem informações]"
@@ -480,6 +487,29 @@ _DE_PAGINAS = ("busca_web", "wikipedia")
 
 def _bloqueado(consultas: Sequence[Consulta]) -> bool:
     return any(c.ok and c.nome in _DE_PAGINAS and bloqueio.dados(c.texto) for c in consultas)
+
+
+async def _do_campus(
+    texto_usuario: str, config: Config, historico: Historico
+) -> AsyncIterator[str]:
+    """Pergunta sobre o câmpus: encaminhamento (frase fixa), senão os fatos revisados
+    da base (BM25, até 3) para o LLM, sem ferramentas; sem fato, "ainda não sei"."""
+    if (frase := encaminhamento.resposta(texto_usuario)) is not None:
+        yield frase
+        return
+    fatos = conhecimento.buscar(texto_usuario, k=3, minimo=config.conhecimento_minimo)
+    if not fatos:
+        log.info("base de conhecimento: nenhum fato para a fala")
+        yield encaminhamento.frase("sem_fato")
+        return
+    log.info("base de conhecimento: %s", ", ".join(f.id for f in fatos))
+    cliente, modelo = await _preparar(config)
+    sistema, _ = _prompt_da_fala(config)
+    dados = envolver("\n".join(f"- {f.texto}" for f in fatos))
+    fala = _fala_atual(f"{SO_DADOS}\n{texto_usuario}\n\n{dados}", config)
+    mensagens = _mensagens(fala, sistema, historico)
+    async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config)):
+        yield pedaco
 
 
 async def gerar(
@@ -522,6 +552,11 @@ async def gerar(
     if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):
         tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
         yield piadas.escolher(tipo, [*evitar, *(robo for _, robo in historico)])
+        return
+
+    if intencao is Intencao.CONHECIMENTO:
+        async for pedaco in _do_campus(texto_usuario, config, historico):
+            yield pedaco
         return
 
     cliente, modelo = await _preparar(config)

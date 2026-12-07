@@ -1,0 +1,33 @@
+# Termos que tornam a fala uma pergunta sobre o câmpus (intenção "conhecimento"):
+# a resposta vem só da base revisada ou do encaminhamento, nunca da memória do LLM.
+# Comparação sem acento e sem maiúsculas; "*" no fim casa o começo da palavra.
+
+# Valem sozinhos.
+termos = [
+    "ifg", "instituto federal", "campus", "numbers", "nucleo numbers",
+    "engenharia de software", "bacharelado", "licenciatura", "curso tecnico",
+    "cursos tecnicos", "curso superior", "cursos superiores", "ensino medio integrado",
+    "processo seletivo", "vestibular", "calendario academico", "ano letivo",
+    "dias letivos", "semestre letivo", "matricula*", "calouro*", "rematricula",
+    "corae", "cae", "ciee", "biblioteca atena", "coordenacao do curso",
+    "assistencia estudantil", "auxilio estudantil", "auxilio transporte",
+    "auxilio alimentacao", "bolsa de estudo*", "estagio*", "historico escolar",
+    "declaracao de matricula", "diploma", "trancar", "tranco", "trancamento",
+    "transferencia de curso", "minhas notas", "minhas faltas", "minhas aulas",
+    "livro emprestado", "emprestimo de um livro", "emprestimo de livro",
+    "psicologa do campus", "psicologo do campus", "sala dos professores",
+]
+
+# Valem numa pergunta de lugar ("onde fica", "onde é", "como chego", "em que bloco").
+lugares = [
+    "biblioteca", "banheiro*", "cantina", "laboratorio*", "bloco*", "secretaria",
+    "coordenacao", "auditorio", "ginasio", "recepcao", "refeitorio", "bebedouro*",
+    "sala do numbers", "sala de aula", "quadra", "estacionamento", "portaria",
+]
+
+# Valem numa pergunta sobre aulas, férias e horários da escola.
+escola = [
+    "aulas", "semestre", "ferias", "recesso", "inscricoes", "horario da biblioteca",
+    "horario de funcionamento", "aula no sabado", "segundo semestre", "biblioteca",
+    "restaurante", "nucleos de pesquisa", "laboratorios",
+]

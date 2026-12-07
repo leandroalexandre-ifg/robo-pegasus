@@ -1,0 +1,123 @@
+# Orientação no câmpus: onde fica cada lugar. MODELO para preencher à mão.
+# Escreva o texto (uma ou duas frases curtas, ex.: "A Biblioteca Atena fica no bloco A,
+# no térreo, ao lado da cantina.") e rode: python -m scripts.revisar fatos --fonte orientacao
+# Texto vazio não entra na base. Não ponha nomes de pessoas nem telefones pessoais.
+
+# Onde fica a Biblioteca Atena?
+[[fatos]]
+id = "orientacao-biblioteca"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a CORAE?
+[[fatos]]
+id = "orientacao-corae"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a CAE?
+[[fatos]]
+id = "orientacao-cae"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a secretaria?
+[[fatos]]
+id = "orientacao-secretaria"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica os banheiros?
+[[fatos]]
+id = "orientacao-banheiros"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a cantina?
+[[fatos]]
+id = "orientacao-cantina"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica o refeitório?
+[[fatos]]
+id = "orientacao-refeitorio"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica os laboratórios de informática?
+[[fatos]]
+id = "orientacao-laboratorios-informatica"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica o laboratório de química?
+[[fatos]]
+id = "orientacao-laboratorio-quimica"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica os blocos (A, B…)?
+[[fatos]]
+id = "orientacao-blocos"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica as coordenações de curso?
+[[fatos]]
+id = "orientacao-coordenacoes"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica o auditório?
+[[fatos]]
+id = "orientacao-auditorio"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a sala dos professores?
+[[fatos]]
+id = "orientacao-sala-professores"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica o ginásio?
+[[fatos]]
+id = "orientacao-ginasio"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a recepção?
+[[fatos]]
+id = "orientacao-recepcao"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica a sala do núcleo NumbERS?
+[[fatos]]
+id = "orientacao-numbers"
+tema = "orientação"
+texto = ""
+revisado = false
+
+# Onde fica os bebedouros?
+[[fatos]]
+id = "orientacao-bebedouros"
+tema = "orientação"
+texto = ""
+revisado = false

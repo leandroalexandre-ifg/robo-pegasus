@@ -13,3 +13,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Texto bruto do coletor da base de conhecimento (fora do Git)
+servidor/dados/conhecimento/*/bruto/
