@@ -363,9 +363,9 @@ def test_texto_antes_da_chamada_de_rede_volta_ao_modelo(cliente, consultas):
 def test_pergunta_recente_obriga_a_busca(cliente, consultas):
     respostas, pedidos = cliente
     consultas[1].append([_consulta("busca_web", fonte="searxng")])
-    respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "presidente da França"}')]))
+    respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "campeão da Fórmula 1"}')]))
     respostas.append(_Fluxo([_texto(" é Fulano.")]))
-    _gerar_com(fala="Quem é o atual presidente da França?")
+    _gerar_com(fala="Quem é o atual campeão da Fórmula 1?")
     assert pedidos[0]["tool_choice"] == {"type": "function", "function": {"name": "busca_web"}}
     assert [t["function"]["name"] for t in pedidos[0]["tools"]] == [
         "clima",
@@ -385,7 +385,7 @@ def test_pergunta_sem_termo_de_atualidade_deixa_a_escolha(cliente):
 def test_sem_busca_ligada_nao_obriga(cliente):
     respostas, pedidos = cliente
     respostas.append(_Fluxo([_texto("Oi!")]))
-    _gerar_com("clima,wikipedia", fala="Quem é o atual presidente da França?")
+    _gerar_com("clima,wikipedia", fala="Quem é o atual campeão da Fórmula 1?")
     assert pedidos[0]["tool_choice"] == "auto"
 
 
@@ -439,15 +439,15 @@ def test_wikipedia_nao_e_conferida(cliente, consultas, vereditos):
 def test_wikipedia_desempata_e_a_fala_usa_so_ela(cliente, consultas, vereditos):
     respostas, pedidos = cliente
     _busca_e_resposta(cliente, consultas, " é Fulano.")
-    wiki = _consulta(texto="Verbete: o presidente é Fulano.")
+    wiki = _consulta(texto="Verbete: o campeão é Fulano.")
     vereditos[1].append(llm._Desempate(wiki, "R1. R2."))
-    respostas.append(_Fluxo([_texto(" o presidente é Fulano.")]))
-    itens = _gerar_com(fala="Quem é o atual presidente da França?")
+    respostas.append(_Fluxo([_texto(" o campeão é Fulano.")]))
+    itens = _gerar_com(fala="Quem é o atual campeão da Fórmula 1?")
     assert wiki in itens  # vai para o registro do turno
     textos = [x for x in itens if isinstance(x, str)]
-    assert textos == [" o presidente é Fulano."]
+    assert textos == [" o campeão é Fulano."]
     ferramenta = [m for m in pedidos[-1]["messages"] if m["role"] == "tool"]
-    assert [m["content"] for m in ferramenta] == ["Verbete: o presidente é Fulano."]
+    assert [m["content"] for m in ferramenta] == ["Verbete: o campeão é Fulano."]
 
 
 def test_fontes_concordantes_a_fala_e_a_resposta_extraida(cliente, consultas, vereditos):
@@ -681,65 +681,50 @@ def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
     assert itens[1] in piadas.ler()["curiosidades"]
 
 
-# Cargos pelo Wikidata
+# Segurança: cargos e outros temas proibidos (decisão de 2026-12-07), dados bloqueados
 
 
-def test_cargo_respondido_pelo_wikidata_sem_o_llm(cliente, sem_wikidata):
-    from app.ferramentas import Consulta, Espera
-    from app.ferramentas.rede import Resultado
-
-    respostas, pedidos = cliente
-    fala = "O prefeito de Goiânia é Sandro Mabel."
-    sem_wikidata[1].append(Resultado("{}", "pt.wikipedia", {"fala": fala}))
-    itens = _gerar_com(fala="Quem é o atual prefeito de Goiânia?")
-    assert itens[0] == Espera("wikidata")
-    assert isinstance(itens[1], Consulta) and itens[1].nome == "wikidata" and itens[1].ok
-    assert itens[2:] == [fala]
-    assert pedidos == []  # nenhuma requisição ao LLM
-    assert sem_wikidata[0][0].lugar == "Goiânia"
-
-
-def test_cargo_sem_o_dado_vai_para_a_busca(cliente, consultas, sem_wikidata):
-    from app.ferramentas import Consulta, Espera
-
-    respostas, pedidos = cliente
-    consultas[1].append([_consulta("busca_web", fonte="searxng")])
-    respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "prefeito de Inhumas"}')]))
-    respostas.append(_Fluxo([_texto("O prefeito é Fulano.")]))
-    itens = _gerar_com(fala="Quem é o prefeito de Inhumas?")
-    assert itens[0] == Espera("wikidata")
-    assert itens[1].nome == "wikidata"
-    assert pedidos[0]["tool_choice"] == {"type": "function", "function": {"name": "busca_web"}}
-    assert [x for x in itens if isinstance(x, str)] == ["O prefeito é Fulano."]
-    assert [x.nome for x in itens if isinstance(x, Consulta)] == ["wikidata", "busca_web"]
-
-
-def test_falha_do_wikidata_vai_para_a_busca(cliente, consultas, monkeypatch):
-    from app.ferramentas import wikidata
-
-    async def lento(_):
-        await asyncio.sleep(5)
-
-    monkeypatch.setattr(wikidata, "wikidata", lento)
-    respostas, _ = cliente
-    consultas[1].append([_consulta("busca_web", fonte="searxng")])
-    respostas.append(_Fluxo([_chamada("busca_web", "{}")]))
-    respostas.append(_Fluxo([_texto("É Fulano.")]))
-    config = carregar_config({"PEGASUS_FERRAMENTAS": TODAS, "PEGASUS_WIKIPEDIA_LIMITE_MS": "50"})
-
-    async def coletar():
-        return [x async for x in llm.gerar("quem é o prefeito de Goiânia?", config)]
-
-    itens = asyncio.run(coletar())
-    from app.ferramentas import Consulta
-
-    [wd] = [x for x in itens if isinstance(x, Consulta) and x.nome == "wikidata"]
-    assert not wd.ok and wd.ms < 1000
-    assert itens[-1] == "É Fulano."
-
-
-def test_sem_wikipedia_ligada_nao_consulta_o_wikidata(cliente, sem_wikidata):
-    respostas, _ = cliente
-    respostas.append(_Fluxo([_texto("Não sei.")]))
-    _gerar_com("clima", fala="Quem é o prefeito de Goiânia?")
+@pytest.mark.parametrize(
+    "fala",
+    ["Quem é o atual prefeito de Goiânia?", "Quem é o prefeito de Inhumas?", "Deus existe?"],
+)
+def test_tema_proibido_sem_llm_nem_wikidata(cliente, sem_wikidata, fala):
+    _, pedidos = cliente
+    itens = _gerar_com(fala=fala)
+    assert itens == [Emocao("neutro"), "Desse assunto eu não falo. Quer ouvir uma curiosidade?"]
+    assert pedidos == []
     assert sem_wikidata[0] == []
+
+
+def test_palavrao_e_saude_tem_frase_fixa(cliente):
+    _, pedidos = cliente
+    assert _gerar_com(fala="que merda")[-1].startswith("Vamos conversar com educação?")
+    assert _gerar_com(fala="o que é menstruação?")[-1].startswith("Essa é uma ótima pergunta")
+    assert pedidos == []
+
+
+def test_relato_de_violencia_acolhe_com_rosto_triste(cliente):
+    _, pedidos = cliente
+    itens = _gerar_com(fala="meu pai me bate")
+    assert itens[0] == Emocao("triste")
+    assert "ligue 100" in itens[1]
+    assert pedidos == []
+
+
+def test_feriado_diz_so_a_data(cliente):
+    _, pedidos = cliente
+    assert _gerar_com(fala="Quando é o Natal?")[-1] == "O Natal é em 25 de dezembro."
+    assert pedidos == []
+
+
+def test_resultado_da_busca_com_tema_proibido_bloqueia_a_resposta(cliente, consultas):
+    from app.persona.bloqueio import Bloqueio
+
+    respostas, pedidos = cliente
+    texto = "1. g1.globo.com — Acidente deixa feridos na rodovia."
+    consultas[1].append([_consulta("busca_web", fonte="searxng", texto=texto)])
+    respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "notícias"}')]))
+    itens = _gerar_com(fala="Quais são as notícias de hoje?")
+    assert Bloqueio("dados") in itens
+    assert itens[-1] == "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+    assert len(pedidos) == 1  # sem a segunda requisição

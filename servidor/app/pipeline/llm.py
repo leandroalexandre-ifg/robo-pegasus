@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 import re
-import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -22,11 +21,10 @@ from app.ferramentas import (
     Espera,
     atualidade,
     divergencia,
-    wikidata,
 )
-from app.ferramentas.agora import agora
+from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
-from app.persona import piadas
+from app.persona import bloqueio, feriados, piadas
 from app.pipeline import regras
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
 from app.pipeline.regras import Intencao
@@ -461,23 +459,29 @@ ACOLHER = (
 _OBRIGATORIAS = {Intencao.CONTA: "calcular", Intencao.CLIMA: "clima"}
 
 
-async def _cargo(pedido: wikidata.Pedido, config: Config) -> Consulta:
-    """Consulta o Wikidata com o limite da Wikipédia; a Consulta vai para o registro."""
-    t = time.perf_counter()
-    try:
-        async with asyncio.timeout(config.wikipedia_limite_s):
-            r = await wikidata.wikidata(pedido)
-    except Exception as e:  # rede, HTTP, JSON ou limite: a busca na web fica de reserva
-        ms = round((time.perf_counter() - t) * 1000)
-        log.warning("wikidata falhou em %d ms: %s", ms, type(e).__name__)
-        return Consulta("wikidata", False, '{"erro": "consulta indisponível agora"}', None, ms)
-    ms = round((time.perf_counter() - t) * 1000)
-    return Consulta("wikidata", True, r.texto, r.fonte, ms, r.dados)
+def _fixa(intencao: Intencao, texto_usuario: str, config: Config) -> str | None:
+    """A resposta fixa do servidor para a intenção, sem o LLM; None se não houver."""
+    if nome := regras.FRASE_FIXA.get(intencao):
+        return bloqueio.frase(nome)
+    if intencao is Intencao.FERIADO:
+        return feriados.resposta(texto_usuario, hoje(config.fuso))
+    return None
+
+
+# Ferramentas cujo texto vem de páginas da internet: o resultado passa pelo bloqueio.
+_DE_PAGINAS = ("busca_web", "wikipedia")
+
+
+def _bloqueado(consultas: Sequence[Consulta]) -> bool:
+    return any(c.ok and c.nome in _DE_PAGINAS and bloqueio.dados(c.texto) for c in consultas)
 
 
 async def gerar(
-    texto_usuario: str, config: Config, historico: Historico = ()
-) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia]:
+    texto_usuario: str,
+    config: Config,
+    historico: Historico = (),
+    intencao: Intencao | None = None,
+) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia | bloqueio.Bloqueio]:
     """Devolve a fala em pedaços de texto, à medida que o LLM gera.
 
     No modo de emoção "antes", a requisição oferece a ferramenta definir_emocao e o
@@ -493,33 +497,24 @@ async def gerar(
     Se a fala pergunta por algo recente (atualidade.pede_busca), a busca_web é
     obrigatória: o modelo não tem como responder de memória.
 
-    Antes de tudo valem as regras do servidor (regras.classificar): piada e
-    curiosidade saem da lista curada, sem o LLM; a fala emocional vai sem
-    ferramentas, com o rosto triste e o pedido de acolher; conta e clima obrigam a
-    ferramenta calcular ou clima.
+    Antes de tudo valem as regras do servidor (regras.classificar, ou `intencao` já
+    decidida por quem chama): palavrão, tema proibido, saúde, relato de violência e
+    feriado têm resposta fixa; piada e curiosidade saem da lista curada, sem o LLM; a
+    fala emocional vai sem ferramentas, com o rosto triste e o pedido de acolher; conta
+    e clima obrigam a ferramenta calcular ou clima. Um resultado da busca ou da
+    Wikipédia com tema proibido, crime ou acidente vira Bloqueio e a frase de tema.
     `historico` são os turnos anteriores da sessão."""
-    intencao = regras.classificar(texto_usuario)
+    if intencao is None:
+        intencao = regras.classificar(texto_usuario)
     if emocao := regras.EMOCAO_FIXA.get(intencao):
         yield Emocao(emocao)
+    if (fixa := _fixa(intencao, texto_usuario, config)) is not None:
+        yield fixa
+        return
     if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):
         tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
         yield piadas.escolher(tipo, (robo for _, robo in historico))
         return
-
-    if (
-        intencao is Intencao.LIVRE
-        and "wikipedia" in config.ferramentas
-        and (cargo := wikidata.pedido(texto_usuario))
-    ):
-        # Quem ocupa um cargo agora: o Wikidata responde e o servidor monta a frase.
-        yield Espera("wikidata")
-        consulta = await _cargo(cargo, config)
-        yield consulta
-        if isinstance(consulta.dados, dict) and (pronta := consulta.dados.get("fala")):
-            log.info("cargo respondido pelo Wikidata em %d ms", consulta.ms)
-            yield pronta
-            return
-        log.info("cargo sem o dado no Wikidata; a busca na web fica de reserva")
 
     cliente, modelo = await _preparar(config)
     rede = ferramentas_rede.ativas_de_rede(config)
@@ -565,6 +560,11 @@ async def gerar(
         )
         for consulta in consultas:
             yield consulta
+        if _bloqueado(consultas):
+            log.info("resultado da consulta com tema proibido; a resposta é a frase de tema")
+            yield bloqueio.Bloqueio("dados")
+            yield bloqueio.frase("tema")
+            return
         if not falou and (pronta := _fala_pronta(consultas, texto_usuario)):
             yield pronta
             return

@@ -1,7 +1,6 @@
 """Estado de um tablet conectado e execução dos seus turnos de conversa."""
 
 import asyncio
-import collections
 import contextlib
 import json
 import logging
@@ -18,7 +17,7 @@ from app import registro
 from app.config import Config
 from app.pipeline import ativacao, stt, tts
 from app.pipeline.emocao import Emocao
-from app.pipeline.turno import BlocoAudio, Turno, falar, transcrever
+from app.pipeline.turno import BlocoAudio, Conversa, Turno, falar, transcrever
 from app.pipeline.vad import DetectorFala
 from app.saude import MonitorLLM
 from app.wav import TAXA_ENTRADA
@@ -119,10 +118,9 @@ class Sessao:
         self._sem_fala_s = config.vad_sem_fala_s
         # Zera a memória depois de PEGASUS_MEMORIA_S sem conversa (do fim do último turno).
         self._esquecimento: asyncio.TimerHandle | None = None
-        # Memória curta: (fala do usuário, resposta) dos últimos turnos desta conexão.
-        self.historico: collections.deque[tuple[str, str]] = collections.deque(
-            maxlen=config.memoria_turnos
-        )
+        # Memória curta: (fala do usuário, resposta) dos últimos turnos desta conexão,
+        # e a última resposta e intenção, para as regras.
+        self.conversa = Conversa(config.memoria_turnos)
         # O receptor de mensagens e a tarefa do turno enviam pela mesma conexão.
         self._envio = asyncio.Lock()
 
@@ -437,13 +435,13 @@ class Sessao:
             await self.cancelar_turno()
         finally:
             self._cancelar_esquecimento()
-            self.historico.clear()
+            self.conversa.esquecer()
 
     def esquecer(self, motivo: str) -> None:
         """Zera a memória da conversa (outra pessoa pode chegar depois)."""
         self._cancelar_esquecimento()
-        if self.historico:
-            self.historico.clear()
+        if self.conversa.historico or self.conversa.ultima_resposta:
+            self.conversa.esquecer()
             log.info("sessão %s: memória zerada (%s)", self.id, motivo)
 
     def _cancelar_esquecimento(self) -> None:
@@ -453,15 +451,13 @@ class Sessao:
 
     def _agendar_esquecimento(self) -> None:
         self._cancelar_esquecimento()
-        if self.config.memoria_s > 0 and self.historico:
+        if self.config.memoria_s > 0 and (self.conversa.historico or self.conversa.ultima_resposta):
             self._esquecimento = asyncio.get_running_loop().call_later(
                 self.config.memoria_s, self.esquecer, "tempo sem conversa"
             )
 
     def _lembrar(self, turno: Turno) -> None:
-        # Guarda o que o robô chegou a dizer, mesmo se o turno foi interrompido.
-        if turno.texto_usuario and turno.frases and not (turno.reserva or turno.despedida):
-            self.historico.append((turno.texto_usuario, turno.resposta))
+        self.conversa.lembrar(turno)
 
     async def _responder(
         self,
@@ -474,7 +470,7 @@ class Sessao:
         Com `portao`, o turno começou antes do fim da fala: transcreve e gera, mas só
         envia algo (inclusive erros) depois de passar por ele."""
         self._cancelar_esquecimento()  # o prazo recomeça no fim deste turno
-        memoria = tuple(self.historico)
+        memoria = tuple(self.conversa.historico)
         turno.memoria = len(memoria)
         duracao_s = len(pcm) / 2 / TAXA_ENTRADA
         try:
@@ -562,7 +558,7 @@ class Sessao:
             log.info("sessão %s: despedida; volta a esperar o nome", self.id)
             resposta = self._despedir(turno)
         elif texto:
-            resposta = falar(texto, self.config, turno, memoria)
+            resposta = falar(texto, self.config, turno, memoria, self.conversa)
         primeiro = asyncio.ensure_future(anext(resposta, None)) if resposta else None
         try:
             if not await _passou(portao):
@@ -623,23 +619,28 @@ class Sessao:
         ms = {k: round(v * 1000) for k, v in turno.tempos.items()}
         ms["tts_soma"] = round(turno.tts_s * 1000)
         ms["vad"] = round(turno.vad_s * 1000)
+        ms["filtro_saida"] = round(turno.filtro_s * 1000, 2)
         if "primeiro_envio" in ms:
             # Meta do projeto: do fim da fala ao primeiro som, incluindo a espera do VAD.
             ms["fala_ate_primeiro_audio"] = ms["vad"] + ms["primeiro_envio"]
         if "resposta_primeiro_envio" in ms:
             # Com ferramenta, o primeiro áudio é o "Deixa eu ver…"; este é o da resposta.
             ms["fala_ate_resposta"] = ms["vad"] + ms["resposta_primeiro_envio"]
-        return {
-            "sessao": self.id,
-            "tablet": self.device_id,
-            "audio_s": round(duracao_s, 2),
-            "fim_escuta": turno.fim_escuta,
-            "frases": len(turno.frases),
-            "memoria": turno.memoria,
-            "emocoes": turno.emocoes,
-            "regra": str(turno.regra),
-            "ms": ms,
-        } | self._ferramentas(turno)
+        return (
+            {
+                "sessao": self.id,
+                "tablet": self.device_id,
+                "audio_s": round(duracao_s, 2),
+                "fim_escuta": turno.fim_escuta,
+                "frases": len(turno.frases),
+                "memoria": turno.memoria,
+                "emocoes": turno.emocoes,
+                "regra": str(turno.regra),
+                "ms": ms,
+            }
+            | ({"bloqueio": turno.bloqueio} if turno.bloqueio else {})
+            | self._ferramentas(turno)
+        )
 
     @staticmethod
     def _ferramentas(turno: Turno) -> dict:

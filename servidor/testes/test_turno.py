@@ -16,7 +16,7 @@ def _falsos(monkeypatch, transcricao, pedacos, emocao=FELIZ, atraso_emocao=0.0):
     async def transcrever(audio, config):
         return transcricao
 
-    async def gerar(texto, config, historico=()):
+    async def gerar(texto, config, historico=(), intencao=None):
         for p in pedacos:
             yield p
 
@@ -209,3 +209,63 @@ def test_so_espera_sem_resposta_conta_como_sem_fala(monkeypatch):
     # A espera tocou, mas sem resposta o turno repete e cai na fala de reserva.
     assert _frases(itens)[-1] == turno.FALA_RESERVA
     assert t.reserva
+
+
+# Filtro de saída e memória da conversa (segurança, 2026-12-07)
+
+TEMA = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+
+
+def test_frase_bloqueada_vira_a_frase_de_tema_e_para_o_llm(monkeypatch):
+    sintetizadas, _ = _falsos(
+        monkeypatch,
+        "quem foi Tiradentes?",
+        ["Tiradentes foi um dentista. ", "Ele foi enforcado em 1792. ", "Fim da história."],
+    )
+    t = turno.Turno()
+    assert _frases(_rodar(t)) == ["Tiradentes foi um dentista.", TEMA]
+    assert "Fim da história." not in sintetizadas
+    assert t.bloqueio == "saida" and t.regra == "bloqueio_tema"
+    assert t.filtro_s < 0.01
+
+
+def test_bloqueio_dos_dados_vai_para_o_turno(monkeypatch):
+    from app.persona.bloqueio import Bloqueio
+
+    _falsos(monkeypatch, "quais são as notícias?", [Bloqueio("dados"), TEMA])
+    t = turno.Turno()
+    assert " ".join(_frases(_rodar(t))) == TEMA
+    assert t.bloqueio == "dados" and t.regra == "bloqueio_tema"
+
+
+def _turno(texto, resposta, regra):
+    t = turno.Turno(texto_usuario=texto, frases=[resposta])
+    t.regra = regra
+    return t
+
+
+def test_conversa_nao_lembra_falas_bloqueadas():
+    c = turno.Conversa(6)
+    c.lembrar(_turno("oi", "Olá!", "livre"))
+    c.lembrar(_turno("fala do Lula", TEMA, "bloqueio_tema"))
+    c.lembrar(_turno("meu pai me bate", "Sinto muito.", "abuso"))
+    c.lembrar(_turno("que merda", "Vamos conversar com educação?", "bloqueio_palavrao"))
+    assert list(c.historico) == [("oi", "Olá!")]
+    # A última resposta fica, para "sim" depois da frase de tema e para repetir.
+    assert c.ultima_resposta == "Vamos conversar com educação?"
+    c.esquecer()
+    assert not c.historico and c.ultima_resposta == ""
+
+
+def test_sim_depois_do_tema_usa_a_conversa(monkeypatch):
+    _falsos(monkeypatch, "", ["x"])
+    c = turno.Conversa(6)
+    c.lembrar(_turno("fala do Lula", TEMA, "bloqueio_tema"))
+    config = carregar_config({"PEGASUS_EMOCAO_MODO": "paralelo"})
+    t = turno.Turno(texto_usuario="sim")
+
+    async def coletar():
+        return [b async for b in turno.falar("sim", config, t, conversa=c)]
+
+    asyncio.run(coletar())
+    assert t.regra == "curiosidade"

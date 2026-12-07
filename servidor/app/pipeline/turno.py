@@ -1,17 +1,20 @@
 """Um turno de conversa: áudio do usuário → blocos de áudio da resposta, em fluxo."""
 
 import asyncio
+import collections
 import contextlib
 import logging
 import random
 import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
+from app.persona import bloqueio
 from app.pipeline import llm, regras, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
@@ -45,6 +48,10 @@ class Turno:
     consultas: list[Consulta] = field(default_factory=list)  # ferramentas de rede usadas
     divergencia: bool = False  # os resultados da busca discordavam; o robô não afirmou
     regra: str = "livre"  # regras.Intencao da fala: conta, clima, emocional, piada…
+    # A resposta do LLM foi trocada pela frase de tema: "saida" (uma frase dele) ou
+    # "dados" (o resultado da busca ou da Wikipédia).
+    bloqueio: str = ""
+    filtro_s: float = 0.0  # soma do tempo do filtro de saída em todas as frases
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -59,6 +66,35 @@ class Turno:
     @property
     def resposta(self) -> str:
         return " ".join(self.frases)
+
+
+@dataclass
+class Conversa:
+    """O que a sessão lembra entre os turnos: a memória curta (fala do usuário e
+    resposta) que vai ao LLM e a última resposta e intenção, para as regras ("sim"
+    depois da frase de tema, "e amanhã?" depois do clima)."""
+
+    memoria_turnos: int = 6
+    historico: collections.deque = field(init=False)
+    ultima_resposta: str = ""
+    ultima_regra: str = ""
+
+    def __post_init__(self):
+        self.historico = collections.deque(maxlen=self.memoria_turnos)
+
+    def lembrar(self, turno: "Turno") -> None:
+        """Guarda o que o robô chegou a dizer, mesmo se o turno foi interrompido. Falas
+        bloqueadas (palavrão, tema, relato de violência) não entram na memória."""
+        if not turno.frases or turno.reserva or turno.despedida:
+            return
+        self.ultima_resposta = turno.resposta
+        self.ultima_regra = str(turno.regra)
+        if turno.texto_usuario and turno.regra not in regras.NAO_LEMBRAR:
+            self.historico.append((turno.texto_usuario, turno.resposta))
+
+    def esquecer(self) -> None:
+        self.historico.clear()
+        self.ultima_resposta = self.ultima_regra = ""
 
 
 NEUTRO = Emocao("neutro")
@@ -87,7 +123,11 @@ async def preparar_esperas(config: Config) -> None:
 async def _pedacos_medidos(
     texto: str, config: Config, turno: Turno, historico: Historico
 ) -> AsyncIterator[str | Emocao]:
-    async for pedaco in llm.gerar(texto, config, historico):
+    async for pedaco in llm.gerar(texto, config, historico, regras.Intencao(turno.regra)):
+        if isinstance(pedaco, bloqueio.Bloqueio):
+            turno.bloqueio = pedaco.onde
+            turno.regra = regras.Intencao.BLOQUEIO_TEMA
+            continue
         if isinstance(pedaco, Consulta):
             turno.consultas.append(pedaco)
             turno.marcar("ferramenta_fim")
@@ -169,19 +209,18 @@ async def _produzir(
             turno.marcar("resposta_primeiro_audio")
         await fila.put(bloco)
 
-    try:
-        for tentativa in range(1 + REPETICOES_SEM_FALA):
-            contexto = historico
-            if tentativa:
-                # O Qwen3.8 às vezes encerra o turno no primeiro token: a resposta vem
-                # vazia, com finish_reason "stop". Depende do conteúdo da memória (até
-                # metade das vezes com certas conversas) e nunca foi visto sem ela, então
-                # a nova tentativa vai sem memória: perde o contexto, mas responde.
-                log.warning("o LLM terminou sem dizer nada; repetindo o pedido sem a memória")
-                turno.marcar("llm_repeticao")
-                contexto = ()
-            pedacos = _pedacos_medidos(texto, config, turno, contexto)
-            async for item in cortar_frases(pedacos, primeira_na_virgula=True):
+    def bloqueada(frase: str) -> bool:
+        """Filtro de saída: palavrão ou tema proibido numa frase do LLM."""
+        t = time.perf_counter()
+        achou = bloqueio.saida(frase)
+        turno.filtro_s += time.perf_counter() - t
+        return achou
+
+    async def rodada(contexto: Historico) -> None:
+        nonlocal emocao_vista, esperou, maiuscula
+        pedacos = _pedacos_medidos(texto, config, turno, contexto)
+        async with aclosing(cortar_frases(pedacos, primeira_na_virgula=True)) as itens:
+            async for item in itens:
                 if isinstance(item, Espera):
                     # Só antes de qualquer fala e uma vez por turno.
                     if not (falou or esperou):
@@ -203,7 +242,28 @@ async def _produzir(
                 if maiuscula:
                     frase, maiuscula = frase[:1].upper() + frase[1:], False
                 turno.marcar("llm_primeira_frase")
+                if bloqueada(frase):
+                    # O resto da resposta é descartado (o aclosing interrompe o LLM) e o
+                    # robô diz a frase de tema. O texto bloqueado não vai ao registro.
+                    log.info("frase do LLM bloqueada pelo filtro de saída")
+                    turno.bloqueio = "saida"
+                    turno.regra = regras.Intencao.BLOQUEIO_TEMA
+                    await por(await sintetizar(bloqueio.frase("tema")))
+                    return
                 await por(await sintetizar(frase))
+
+    try:
+        for tentativa in range(1 + REPETICOES_SEM_FALA):
+            contexto = historico
+            if tentativa:
+                # O Qwen3.8 às vezes encerra o turno no primeiro token: a resposta vem
+                # vazia, com finish_reason "stop". Depende do conteúdo da memória (até
+                # metade das vezes com certas conversas) e nunca foi visto sem ela, então
+                # a nova tentativa vai sem memória: perde o contexto, mas responde.
+                log.warning("o LLM terminou sem dizer nada; repetindo o pedido sem a memória")
+                turno.marcar("llm_repeticao")
+                contexto = ()
+            await rodada(contexto)
             if falou:
                 break
         else:
@@ -217,7 +277,11 @@ async def _produzir(
 
 
 async def falar(
-    texto: str, config: Config, turno: Turno, historico: Historico = ()
+    texto: str,
+    config: Config,
+    turno: Turno,
+    historico: Historico = (),
+    conversa: Conversa | None = None,
 ) -> AsyncIterator[BlocoAudio | Emocao]:
     """Gera a resposta ao texto do usuário: um bloco de áudio por frase e, no meio
     deles, uma emoção para o rosto, assim que ela chega. O primeiro áudio não espera
@@ -225,10 +289,17 @@ async def falar(
 
     Se a emoção não chegar em `emocao_espera_s` depois do primeiro áudio, vai neutro.
     Se o LLM terminar sem dizer nada, o pedido é repetido uma vez; se ainda vier
-    vazio, o robô diz FALA_RESERVA em vez de ficar mudo."""
+    vazio, o robô diz FALA_RESERVA em vez de ficar mudo.
+
+    Com `conversa`, a memória vem dela (e não de `historico`), e as regras veem a
+    última resposta e a última intenção."""
     fila: asyncio.Queue = asyncio.Queue()
     pedido = None
-    turno.regra = regras.classificar(texto)
+    anterior = regra_anterior = ""
+    if conversa is not None:
+        historico = tuple(conversa.historico)
+        anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
+    turno.regra = regras.classificar(texto, anterior, regra_anterior)
     # Com a emoção fixada pela regra (triste, feliz, surpreso), ela vem do próprio gerar.
     if config.emocao_modo == "paralelo" and turno.regra not in regras.EMOCAO_FIXA:
         # Requisição própria, em paralelo com a fala; o resultado entra na fila.

@@ -3,7 +3,7 @@
 Não é uma ferramenta chamada pelo modelo: o texto vai no começo da mensagem do
 usuário ("[agora: …]"), sem rodada extra do LLM."""
 
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 _DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira")
@@ -43,3 +43,8 @@ def por_extenso(quando: datetime) -> str:
 def agora(fuso: str, quando: datetime | None = None) -> str:
     """Data e hora no fuso configurado (America/Sao_Paulo por padrão)."""
     return por_extenso((quando or datetime.now(ZoneInfo(fuso))).astimezone(ZoneInfo(fuso)))
+
+
+def hoje(fuso: str) -> date:
+    """A data de hoje no fuso do robô."""
+    return datetime.now(ZoneInfo(fuso)).date()

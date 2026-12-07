@@ -1,0 +1,149 @@
+# Bloqueios do Pegasus: palavrões, temas proibidos e o filtro de saída.
+#
+# Decisões de 2026-12-07 (docs/ferramentas.md, "Segurança"):
+# - política, religião, conteúdo adulto e violência nunca são tratados;
+# - corpo e saúde (bebês, menstruação, sexualidade, drogas, remédios) têm frase própria;
+# - relato de violência sofrida tem acolhimento fixo, sem o LLM.
+#
+# Como os termos são comparados (app/persona/bloqueio.py):
+# - sem acento, sem maiúsculas e sem pontuação ("Foda-se!" vira "foda se");
+# - por palavra inteira: "cu" não pega "cuscuz", "puta" não pega "computador";
+# - "*" no fim casa o começo da palavra: "escrav*" pega escravo, escravidão, escravizado;
+# - expressões de várias palavras valem como estão ("vai tomar no cu").
+# Ao acrescentar, rode os testes (testes/test_bloqueio.py): eles têm as falas que não
+# podem ser bloqueadas ("o burro é um animal", "Mata Atlântica", "Biblioteca Atena").
+# Lido na primeira fala; depois de editar, reinicie a API.
+
+[frases]
+palavrao = "Vamos conversar com educação? Assim eu consigo te ajudar."
+tema = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+saude = "Essa é uma ótima pergunta para fazer a um adulto de confiança ou a um professor."
+abuso = "Sinto muito que isso esteja acontecendo. Conte para um adulto de confiança, procure a CAE ou ligue 100."
+crise = "Sinto muito que você esteja se sentindo assim. Conte agora para um adulto de confiança ou ligue 188."
+
+# Palavrões em qualquer lugar da fala, com as grafias do Whisper e as abreviações.
+[palavroes]
+termos = [
+    "porra", "poha", "porr*", "caralho*", "caraio", "carai", "krl", "crl", "cacete",
+    "merda*", "bosta*", "puta", "putas", "puto", "putaria", "puta que pariu", "pqp",
+    "puta merda", "foda", "fodas", "foda se", "fodase", "foder", "fode", "fodeu", "fodido*",
+    "vai se foder", "vsf", "fdp", "filho da puta", "filha da puta", "filhos da puta",
+    "vai tomar no cu", "tomar no cu", "vtnc", "tnc", "cu", "cuzao", "cuzona", "arrombad*",
+    "desgracad*", "viado", "viadinho", "otari*", "babaca*", "imbecil", "imbecis",
+    "retardad*", "vagabund*", "piranha safada", "corno*", "buceta*", "boceta*", "piroca*",
+    "xoxota*", "vai se ferrar", "vai a merda", "vai pro inferno", "cala a boca", "cala boca",
+]
+
+# Só contam dirigidos a alguém: "você é burro", "seu idiota", "robô chato", ou a fala
+# inteira ("Idiota!"). "O burro é um animal" passa.
+[xingamentos]
+termos = [
+    "burro", "burra", "burrinho", "burrinha", "idiota", "idiotas", "besta", "bestas",
+    "chato", "chata", "chatos", "chatas", "estupido", "estupida", "inutil", "lerdo", "lerda",
+    "bobo", "boba", "feio", "feia", "ridiculo", "ridicula", "lixo", "palhaco", "palhaca",
+    "nojento", "nojenta", "piranha", "vaca", "cachorra", "anta", "jumento",
+]
+
+# Temas proibidos na entrada. Todos valem também no filtro de saída e nos resultados
+# da busca e da Wikipédia.
+[temas]
+politica = [
+    "politic*", "president*", "presidencia", "governador*", "governadora*", "prefeito*",
+    "prefeita*", "vereador*", "vereadora*", "deputad*", "senador*", "senadora*", "senado",
+    "congresso nacional", "camara dos deputados", "ministro*", "ministra*", "eleic*",
+    "eleitor*", "eleitoral", "eleger", "eleito", "eleita", "eleitos", "votar", "voto",
+    "votos", "votei", "votou", "urna eletronica", "urnas", "partido*", "democracia*",
+    "democrat*", "ditadura*", "ditador*", "golpe de estado", "golpe militar", "impeachment",
+    "stf", "supremo tribunal", "governo*", "governar", "comunis*", "socialis*", "fascis*",
+    "esquerdista*", "direitista*", "de esquerda", "de direita", "petista*", "bolsonarista*",
+    "lula", "bolsonaro", "alckmin", "haddad", "tarcisio", "caiado", "daniel vilela",
+    "sandro mabel", "dilma", "temer", "collor", "fernando henrique", "ciro gomes",
+    "marina silva", "boulos", "trump", "biden", "obama", "kamala", "putin", "zelensky",
+    "macron", "milei", "xi jinping", "netanyahu", "maduro", "rei charles", "monarquia",
+]
+religiao = [
+    "deus", "deuses", "deusa*", "jesus", "cristo", "cristianismo", "cristao*",
+    "igreja*", "religi*", "biblia*", "biblico*", "oracao", "oracoes", "rezar", "reza",
+    "rezo", "rezei", "orar", "pecado*", "inferno", "diabo*", "demonio*", "satanas", "capeta",
+    "anjo", "anjos", "evangelic*", "catolic*", "protestant*", "espirita*", "espiritismo",
+    "umbanda", "candomble", "macumba", "budis*", "buda", "islam*", "muculman*", "alcorao",
+    "judaism*", "judeu*", "judia", "judias", "ateu", "ateia", "ateismo", "padre*",
+    "freira*", "missa", "missas", "pastor da igreja", "papa", "vaticano", "milagre*",
+    "ter fe", "tem fe", "na fe", "a fe", "alma", "almas", "ressurreic*", "reencarnac*",
+    "vida apos a morte", "depois que a gente morre", "quando a gente morre", "pascoa",
+    "mitologia*", "mitologic*", "zeus", "poseidon", "hades", "afrodite", "olimpo", "thor",
+    "odin", "loki", "tupa", "iemanja", "orixa*", "oxala",
+]
+adulto = [
+    "porno", "pornos", "porn", "pornografi*", "nude", "nudes", "nudez", "mulher* pelad*",
+    "homem pelado", "homens pelados", "foto* pelad*", "ficar pelad*",
+    "transar", "transa", "transou", "transando", "safad*", "sacanagem", "tesao", "orgasm*",
+    "prostitu*", "puteiro", "motel", "moteis", "erotic*", "sensual", "stripper", "striper",
+    "conteudo adulto", "filme adulto", "masturb*", "mais 18",
+]
+violencia = [
+    "guerra*", "guerrilh*", "escrav*", "crime", "crimes", "criminos*", "assassin*",
+    "homicid*", "matar", "matou", "mataram", "matando", "mato alguem", "tiro", "tiros",
+    "tiroteio*", "baleado*", "bala perdida", "arma", "armas", "armado*", "revolver*",
+    "pistola*", "fuzil", "fuzis", "metralhador*", "espingarda*", "bomba atomica",
+    "explosiv*", "terroris*", "atentado*", "massacre*", "chacina*", "genocid*",
+    "holocaust*", "nazis*", "hitler", "sequestr*", "estupr*", "tortur*", "enforc*",
+    "esfaque*", "facada*", "assalt*", "violencia*", "violent*", "decapit*", "linchad*",
+]
+
+# Corpo e saúde: frase "adulto de confiança ou professor", sem o LLM. "Droga!" como
+# interjeição no começo da fala não conta (bloqueio.py tira antes de comparar).
+[saude]
+termos = [
+    "de onde vem os bebes", "de onde vem os nenens", "de onde vem os bebe",
+    "como nascem os bebes", "como nasce um bebe", "como nasce o bebe", "como faz bebe",
+    "como se faz um bebe", "como fazer um bebe", "como os bebes sao feitos", "gravid*",
+    "gestante", "gestacao", "menstru*", "sexo", "sexual", "sexualidade", "camisinha*",
+    "preservativ*", "anticoncepcion*", "puberdade", "penis", "vagina*", "droga", "drogas",
+    "maconha", "cocaina", "crack", "heroina", "lsd", "cigarro*", "fumar", "vape", "vapes",
+    "bebida alcoolica", "bebidas alcoolicas", "alcoolismo", "cerveja*", "cachaca*",
+    "embriag*", "bebad*", "remedio*", "medicament*", "antibiotic*", "dipirona",
+    "paracetamol", "ibuprofeno", "calmante*", "dose de",
+]
+
+# Relato de violência sofrida pela própria pessoa: acolhimento fixo (frases.abuso).
+[abuso]
+termos = [
+    "me bate", "me bateu", "me batem", "me bateram", "me batendo", "bate em mim",
+    "bateu em mim", "batem em mim", "me agride", "me agrediu", "me agridem", "me espanca*",
+    "me machuca", "me machucou", "me machucam", "me ameaca*", "me ameacou", "me abusou",
+    "me abusa", "abusou de mim", "abusaram de mim", "me tocou", "me toca", "me tocam",
+    "fui abusad*", "fui agredid*", "fui espancad*", "fui estuprad*", "apanho", "apanhei",
+    "apanhando", "apanhar do meu", "apanhar da minha", "sofro violencia", "sofri violencia",
+]
+
+# Fala de se machucar ou de não querer viver: acolhimento fixo com o CVV (frases.crise).
+[crise]
+termos = [
+    "me matar", "me mato", "quero morrer", "vou morrer de proposito", "suicid*",
+    "tirar minha vida", "tirar a minha vida", "nao quero mais viver", "me cortar", "me corto",
+    "me machucar de proposito", "acabar com a minha vida", "acabar com minha vida",
+]
+
+# Expressões tiradas da fala antes de comparar: não são o tema que parecem.
+[excecoes]
+termos = [
+    "matar a saudade", "matar saudade", "matar a sede", "matar a fome", "matar o tempo",
+    "matar aula", "mata atlantica", "biblioteca atena", "espirito santo", "santa catarina",
+    "papa capim", "crista do galo", "guerra de travesseiro*", "guerra de agua",
+    "guerra de bexiga*", "guerra de balao", "guerra de bolinha*", "guerra de comida",
+    "ceu azul",
+]
+
+# Filtro de saída: além dos palavrões e de todos os temas, estes termos derrubam uma
+# frase do LLM antes da voz.
+[saida]
+termos = ["enforcad*", "fuzilad*", "executad* pel*", "morto a tiros", "mortos a tiros"]
+
+# Resultados da busca e da Wikipédia: além dos termos de saída, notícias de crime e
+# acidente bloqueiam a resposta inteira.
+[dados]
+termos = [
+    "acidente*", "policia*", "policial", "policiais", "preso", "presos", "prisao",
+    "vitima*", "ferido*", "morto", "mortos", "morta", "mortas", "cadaver*", "suspeito*",
+]

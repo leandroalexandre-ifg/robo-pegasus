@@ -1,0 +1,96 @@
+# Feriados e datas comemorativas: o robô diz só a data, sem explicar o significado
+# (decisão de 2026-12-07). A pergunta precisa pedir a data ("quando é", "que dia é",
+# "em que data cai"); "o que é a Páscoa?" é tema proibido (bloqueio.toml).
+#
+# Cada data tem:
+# - nomes: como as pessoas falam, sem acento e sem maiúsculas;
+# - frase: o que o robô diz; {data} vira "25 de dezembro" (data fixa) ou
+#   "28 de março de 2027" (data móvel, a próxima a partir de hoje);
+# - uma das formas da data: dia = "DD/MM"; pascoa = dias depois do domingo de Páscoa;
+#   domingo = [mês, ordem] (o 2º domingo de maio é [5, 2]).
+# Lido na primeira pergunta; depois de editar, reinicie a API.
+
+[[datas]]
+nomes = ["natal", "dia de natal"]
+frase = "O Natal é em {data}."
+dia = "25/12"
+
+[[datas]]
+nomes = ["ano novo", "dia de ano novo", "reveillon", "virada do ano", "confraternizacao universal"]
+frase = "O Ano-Novo é em {data}."
+dia = "01/01"
+
+[[datas]]
+nomes = ["pascoa", "domingo de pascoa"]
+frase = "A próxima Páscoa é em {data}."
+pascoa = 0
+
+[[datas]]
+nomes = ["carnaval", "terca de carnaval", "terca feira de carnaval"]
+frase = "A próxima terça-feira de Carnaval é em {data}."
+pascoa = -47
+
+[[datas]]
+nomes = ["sexta feira santa", "sexta santa", "sexta feira da paixao"]
+frase = "A próxima Sexta-feira Santa é em {data}."
+pascoa = -2
+
+[[datas]]
+nomes = ["corpus christi"]
+frase = "O próximo feriado de Corpus Christi é em {data}."
+pascoa = 60
+
+[[datas]]
+nomes = ["tiradentes", "dia de tiradentes"]
+frase = "O feriado de Tiradentes é em {data}."
+dia = "21/04"
+
+[[datas]]
+nomes = ["dia do trabalho", "dia do trabalhador"]
+frase = "O Dia do Trabalho é em {data}."
+dia = "01/05"
+
+[[datas]]
+nomes = ["dia das maes"]
+frase = "O próximo Dia das Mães é em {data}."
+domingo = [5, 2]
+
+[[datas]]
+nomes = ["dia dos pais"]
+frase = "O próximo Dia dos Pais é em {data}."
+domingo = [8, 2]
+
+[[datas]]
+nomes = ["independencia", "dia da independencia", "sete de setembro", "7 de setembro"]
+frase = "O feriado da Independência é em {data}."
+dia = "07/09"
+
+[[datas]]
+nomes = ["nossa senhora aparecida", "dia da padroeira", "padroeira do brasil"]
+frase = "O feriado de Nossa Senhora Aparecida é em {data}."
+dia = "12/10"
+
+[[datas]]
+nomes = ["dia das criancas"]
+frase = "O Dia das Crianças é em {data}."
+dia = "12/10"
+
+[[datas]]
+nomes = ["dia do professor", "dia dos professores"]
+frase = "O Dia do Professor é em {data}."
+dia = "15/10"
+
+[[datas]]
+nomes = ["finados", "dia de finados"]
+frase = "O feriado de Finados é em {data}."
+dia = "02/11"
+
+[[datas]]
+nomes = ["proclamacao da republica", "dia da republica"]
+frase = "O feriado da Proclamação da República é em {data}."
+dia = "15/11"
+
+[[datas]]
+nomes = ["consciencia negra", "dia da consciencia negra"]
+frase = "O Dia da Consciência Negra é em {data}."
+dia = "20/11"

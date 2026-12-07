@@ -22,5 +22,8 @@ frases_max = 2
 
 # Orientações extras, uma por linha (opcional).
 instrucoes = """
+Trate todas as pessoas com muita educação e gentileza.
 Se não souber algo, diga com sinceridade e de forma gentil.
+Nunca fale de política, religião, conteúdo adulto ou violência, nem para explicar ou dar opinião; se o assunto aparecer, responda só: Desse assunto eu não falo. Quer ouvir uma curiosidade?
+Nunca invente piadas nem curiosidades.
 """

@@ -12,15 +12,36 @@ a fala é classificada por palavras e o servidor decide o caminho:
 - clima ("vai chover amanhã?"): a ferramenta clima é obrigatória;
 - livre: o caminho de sempre (o modelo escolhe; atualidade.pede_busca ainda vale).
 
-A ordem importa: a fala emocional vence as outras ("estou triste porque choveu")."""
+Antes delas vêm a segurança (persona/bloqueio.toml) e as datas de feriados, com
+respostas fixas, sem o LLM:
+
+- crise ("quero morrer") e relato de violência sofrida ("meu pai me bate"):
+  acolhimento fixo, rosto triste;
+- palavrão ou xingamento dirigido: pedido de educação;
+- data de feriado ("quando é a Páscoa?"): só a data (persona/feriados.toml);
+- tema proibido (política, religião, conteúdo adulto, violência): "Desse assunto eu
+  não falo. Quer ouvir uma curiosidade?"; um "sim" logo depois pede a curiosidade;
+- corpo e saúde (bebês, menstruação, drogas, remédios): "pergunte a um adulto".
+
+A ordem importa: a crise e o relato de violência vêm primeiro, para uma criança que
+conta uma agressão com um palavrão ser acolhida; depois o palavrão, o feriado (antes
+do tema: "quando é a Páscoa?" é data, "o que é a Páscoa?" é religião), o tema
+proibido, a saúde e a fala emocional ("estou triste porque choveu")."""
 
 import re
 from enum import StrEnum
 
 from app.ferramentas.atualidade import _normalizar
+from app.persona import bloqueio, feriados
 
 
 class Intencao(StrEnum):
+    CRISE = "crise"
+    ABUSO = "abuso"
+    BLOQUEIO_PALAVRAO = "bloqueio_palavrao"
+    FERIADO = "feriado"
+    BLOQUEIO_TEMA = "bloqueio_tema"
+    SAUDE = "saude"
     EMOCIONAL = "emocional"
     PIADA = "piada"
     CURIOSIDADE = "curiosidade"
@@ -31,10 +52,28 @@ class Intencao(StrEnum):
 
 # Emoção do rosto decidida pela regra; as outras intenções usam a do LLM.
 EMOCAO_FIXA = {
+    Intencao.CRISE: "triste",
+    Intencao.ABUSO: "triste",
+    Intencao.BLOQUEIO_PALAVRAO: "neutro",
+    Intencao.FERIADO: "neutro",
+    Intencao.BLOQUEIO_TEMA: "neutro",
+    Intencao.SAUDE: "neutro",
     Intencao.EMOCIONAL: "triste",
     Intencao.PIADA: "feliz",
     Intencao.CURIOSIDADE: "surpreso",
 }
+# Respostas fixas do servidor, sem o LLM (texto em persona/bloqueio.toml).
+FRASE_FIXA = {
+    Intencao.CRISE: "crise",
+    Intencao.ABUSO: "abuso",
+    Intencao.BLOQUEIO_PALAVRAO: "palavrao",
+    Intencao.BLOQUEIO_TEMA: "tema",
+    Intencao.SAUDE: "saude",
+}
+# A fala e a resposta destas intenções não entram na memória da sessão.
+NAO_LEMBRAR = frozenset(
+    {Intencao.CRISE, Intencao.ABUSO, Intencao.BLOQUEIO_PALAVRAO, Intencao.BLOQUEIO_TEMA}
+)
 
 _EMOCIONAL = re.compile(
     r"\b(morreu|morreram|faleceu|faleceram|morte|enterro|velorio|triste|tristeza|"
@@ -45,7 +84,7 @@ _EMOCIONAL = re.compile(
 # Só vale quando a pessoa fala de si: "Tiradentes morreu como?" é história.
 _PRIMEIRA_PESSOA = re.compile(
     r"\b(eu|meu|minha|meus|minhas|me|mim|comigo|estou|to|tava|estava|fiquei|tenho|"
-    r"sinto|nosso|nossa|nossos|nossas|a gente)\b"
+    r"sinto|sofri|sofro|nosso|nossa|nossos|nossas|a gente)\b"
 )
 # Pedidos de conteúdo ("me conta uma história triste") não são desabafo.
 _PEDIDO_DE_CONTEUDO = re.compile(
@@ -92,7 +131,33 @@ _EXPLICACAO = re.compile(
 )
 
 
-def classificar(texto: str) -> Intencao:
+# Aceite da curiosidade oferecida na frase de tema proibido.
+_SIM = re.compile(
+    r"^(?:(?:pegasus|sim|quero|pode|claro|manda|conta|ok|beleza|bora|uhum|aham|ser|"
+    r"por|favor|eu|uma|curiosidade|vai|la|entao)\s*)+$"
+)
+# "e amanhã?", "e em Goiânia?" logo depois de uma pergunta de clima.
+_CONTINUACAO = re.compile(r"^e\s+\w+")
+
+
+def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Intencao:
+    """A intenção da fala. `anterior` é a última resposta do robô e `regra_anterior`, a
+    intenção da fala anterior, na mesma conversa."""
+    if bloqueio.crise(texto):
+        return Intencao.CRISE
+    if bloqueio.abuso(texto):
+        return Intencao.ABUSO
+    if bloqueio.palavrao(texto):
+        return Intencao.BLOQUEIO_PALAVRAO
+    if feriados.pedido(texto):
+        return Intencao.FERIADO
+    if bloqueio.tema(texto):
+        return Intencao.BLOQUEIO_TEMA
+    if bloqueio.saude(texto):
+        return Intencao.SAUDE
+    simples = bloqueio.normalizar(texto)
+    if anterior == bloqueio.frase("tema") and simples and _SIM.match(simples):
+        return Intencao.CURIOSIDADE
     t = _normalizar(texto)
     if (
         _EMOCIONAL.search(t)
@@ -108,6 +173,12 @@ def classificar(texto: str) -> Intencao:
     if _CONTA.search(t):
         return Intencao.CONTA
     if not _EXPLICACAO.search(t) and (_CLIMA.search(t) or (_TEMPO.search(t) and _QUANDO.search(t))):
+        return Intencao.CLIMA
+    if (
+        regra_anterior == Intencao.CLIMA
+        and _CONTINUACAO.match(simples)
+        and len(simples.split()) <= 6
+    ):
         return Intencao.CLIMA
     return Intencao.LIVRE
 

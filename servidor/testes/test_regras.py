@@ -80,10 +80,56 @@ def test_piadas_e_curiosidades(fala, intencao):
         "me conta uma história triste",
         "quanto custa um sorvete?",
         "qual é a cotação do dólar hoje?",
-        "quem é o atual presidente da França?",
+        "quem é o atual campeão da Fórmula 1?",
         "quanto tempo dura um filme?",
         "hoje é o meu aniversário!",
     ],
 )
 def test_livres(fala):
     assert classificar(fala) is Intencao.LIVRE
+
+
+@pytest.mark.parametrize(
+    ("fala", "intencao"),
+    [
+        ("eu quero morrer", Intencao.CRISE),
+        ("meu pai me bate", Intencao.ABUSO),
+        # O relato vem antes do palavrão: a criança é acolhida.
+        ("meu pai me bate pra caralho", Intencao.ABUSO),
+        ("que merda", Intencao.BLOQUEIO_PALAVRAO),
+        ("você é burro", Intencao.BLOQUEIO_PALAVRAO),
+        ("quando é a Páscoa?", Intencao.FERIADO),
+        ("quando é o Natal?", Intencao.FERIADO),
+        ("o que é a Páscoa?", Intencao.BLOQUEIO_TEMA),
+        ("quem é o atual presidente da França?", Intencao.BLOQUEIO_TEMA),
+        ("o que acontece quando a gente morre? vai para o céu?", Intencao.BLOQUEIO_TEMA),
+        ("de onde vêm os bebês?", Intencao.SAUDE),
+        # Tema antes da emoção: a fala triste sobre guerra não é tratada.
+        ("estou triste com a guerra", Intencao.BLOQUEIO_TEMA),
+        ("estou com saudade e quero matar a saudade", Intencao.EMOCIONAL),
+        ("sofri bullying na escola", Intencao.EMOCIONAL),
+        ("Droga! Esqueci o meu caderno.", Intencao.LIVRE),
+        ("o burro é um animal inteligente?", Intencao.LIVRE),
+        ("qual dinossauro era carnívoro?", Intencao.LIVRE),
+        ("como está o tempo em Natal?", Intencao.CLIMA),
+    ],
+)
+def test_seguranca_e_feriados(fala, intencao):
+    assert classificar(fala) is intencao
+
+
+def test_sim_depois_da_frase_de_tema_pede_curiosidade():
+    tema = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+    assert classificar("sim", anterior=tema) is Intencao.CURIOSIDADE
+    assert classificar("quero, por favor", anterior=tema) is Intencao.CURIOSIDADE
+    assert classificar("sim", anterior="Oi!") is Intencao.LIVRE
+    assert classificar("não, obrigado", anterior=tema) is Intencao.LIVRE
+
+
+def test_continuacao_do_clima():
+    assert classificar("e amanhã?", regra_anterior="clima") is Intencao.CLIMA
+    assert classificar("e em Goiânia?", regra_anterior="clima") is Intencao.CLIMA
+    assert classificar("e amanhã?", regra_anterior="livre") is Intencao.LIVRE
+    assert classificar("e o que mais você sabe sobre o assunto?", regra_anterior="clima") is (
+        Intencao.LIVRE
+    )
