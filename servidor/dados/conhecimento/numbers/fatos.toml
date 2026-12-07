@@ -1,0 +1,83 @@
+# Fatos coletados por scripts/coletar_conhecimento.py. Todos entram com
+# revisado = false; só os aprovados (python -m scripts.revisar fatos) vão à conversa.
+# Para corrigir um fato, escreva-o em fatos_manuais.toml com o mesmo id.
+
+[[fatos]]
+id = "numbers-81d23bca7e"
+tema = "programa"
+texto = "O programa S.T.A.R.T. é um programa de laboratórios de robótica para jovens de 8 a 20 anos."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-a089c2fdb1"
+tema = "setor"
+texto = "O programa S.T.A.R.T. é operado pelo NumbERS — Núcleo de Estudos em Redes de computadores e Sistemas distribuídos do IFG Câmpus Inhumas."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-1294b1b85b"
+tema = "acesso"
+texto = "O acesso à API do programa S.T.A.R.T. é público, sem necessidade de login, cookie, chave ou sessão."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-68fbd1827c"
+tema = "calendario"
+texto = "A atualização dos indicadores do programa S.T.A.R.T. ocorre semanalmente."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-49b4ffbe37"
+tema = "privacidade"
+texto = "Nenhum dado pessoal, como nome, CPF, e-mail ou telefone, é publicado no programa S.T.A.R.T."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-7df4df368e"
+tema = "privacidade"
+texto = "Células com população de pessoas distintas abaixo de 10 são suprimidas nas publicações do programa S.T.A.R.T."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-c86f19b94f"
+tema = "metricas"
+texto = "O programa S.T.A.R.T. publica métricas como inscrições válidas, pessoas inscritas, matrículas ativas e vagas ocupadas."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-89a52b063a"
+tema = "metricas"
+texto = "O programa S.T.A.R.T. calcula a taxa de frequência baseada em oportunidades de presença efetivamente lançadas."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-c46eee490a"
+tema = "metricas"
+texto = "O programa S.T.A.R.T. conta o número de laboratórios distintos atendidos e municípios atendidos no escopo."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "numbers-8638c77878"
+tema = "metricas"
+texto = "O programa S.T.A.R.T. registra certificados efetivamente emitidos e registrados, distintos de concluintes."
+url = "https://numbers.ifg.edu.br/api/public/v1/start"
+data_coleta = "2026-12-07"
+revisado = false

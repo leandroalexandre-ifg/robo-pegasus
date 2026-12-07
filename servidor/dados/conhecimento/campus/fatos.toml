@@ -1,0 +1,91 @@
+# Fatos coletados por scripts/coletar_conhecimento.py. Todos entram com
+# revisado = false; só os aprovados (python -m scripts.revisar fatos) vão à conversa.
+# Para corrigir um fato, escreva-o em fatos_manuais.toml com o mesmo id.
+
+[[fatos]]
+id = "campus-81eec170af"
+tema = "história"
+texto = "O Câmpus Inhumas foi inaugurado em 20 de março de 2007 como uma Unidade Descentralizada de Ensino."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-cc807c69fb"
+tema = "história"
+texto = "Em dezembro de 2008, a antiga Uned transformou-se em Câmpus Inhumas com a conversão do Cefet-GO em IFG."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-72e53ab357"
+tema = "cursos"
+texto = "O Câmpus Inhumas oferece os cursos técnicos integrados em Agroindústria, Informática e Química."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-7975cbff73"
+tema = "cursos"
+texto = "A oferta de cursos superiores inclui Bacharelado em Sistemas de Informação, Licenciatura em Química e Bacharelado em Ciência e Tecnologia de Alimentos."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-10d21481eb"
+tema = "cursos"
+texto = "Na modalidade Educação de Jovens e Adultos, o câmpus oferta o curso Técnico em Panificação."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-4518950155"
+tema = "cursos"
+texto = "O Câmpus Inhumas promove cursos de Formação Inicial e Continuada (FIC) de trabalhadores."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-9809f00133"
+tema = "infraestrutura"
+texto = "A estrutura do câmpus inclui laboratórios de Informática, Química, Bromatologia, Tecnologia de Carnes e de Derivados de Leite."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-c66a95bd2b"
+tema = "infraestrutura"
+texto = "O câmpus conta com laboratórios de práticas nas áreas de Panificação, Análise Sensorial, Biologia, Microbiologia, Microscopia, Física e Matemática."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-5910c552d9"
+tema = "infraestrutura"
+texto = "A biblioteca possui sala de estudos, acervo atualizado e computadores com acesso à Internet."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-7974cd83c8"
+tema = "infraestrutura"
+texto = "O campus dispõe de instrumentos musicais, equipamentos esportivos, quadra coberta, pista de atletismo e campo de futebol."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
+
+[[fatos]]
+id = "campus-d41e9038ff"
+tema = "regional"
+texto = "O Instituto Federal de Goiás atende mais de 13 mil alunos nos seus 14 câmpus em funcionamento."
+url = "https://www.ifg.edu.br/inhumas/apresentacao"
+data_coleta = "2026-12-07"
+revisado = false
