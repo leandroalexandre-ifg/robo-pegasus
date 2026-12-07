@@ -14,3 +14,5 @@
 "Pegasus" = "Pégasus"   # o espeak lê como oxítona (pegaZUS)
 "IFG" = "I-F-G"         # junto, sai "iéfejê" com a tônica no fim; separado, letra a letra
 "UFG" = "U-F-G"
+"NumbERS" = "Nâmbers"   # junto, o espeak lê "núm-bers" (2026-12-07)
+"CAE" = "C-A-E"         # junto, sai "cái"; a Coordenação de Assistência Estudantil

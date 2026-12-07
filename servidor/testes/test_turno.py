@@ -57,7 +57,7 @@ def _emocoes(itens):
 
 def test_uma_emocao_e_um_bloco_por_frase(monkeypatch):
     sintetizadas, pedidos = _falsos(
-        monkeypatch, "qual é o seu nome?", ["Olá! Meu ", "nome é Pegasus."]
+        monkeypatch, "qual é a capital da França?", ["Olá! Meu ", "nome é Pegasus."]
     )
     t = turno.Turno()
     itens = _rodar(t)
@@ -65,8 +65,8 @@ def test_uma_emocao_e_um_bloco_por_frase(monkeypatch):
     assert _frases(itens) == ["Olá!", "Meu nome é Pegasus."]
     assert sintetizadas == ["Olá!", "Meu nome é Pegasus."]
     assert {b.taxa for b in itens if isinstance(b, turno.BlocoAudio)} == {22_050}
-    assert pedidos == ["qual é o seu nome?"]
-    assert t.texto_usuario == "qual é o seu nome?"
+    assert pedidos == ["qual é a capital da França?"]
+    assert t.texto_usuario == "qual é a capital da França?"
     assert t.resposta == "Olá! Meu nome é Pegasus."
     assert t.emocoes == ["feliz"]
 

@@ -24,7 +24,7 @@ from app.ferramentas import (
 )
 from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
-from app.persona import bloqueio, feriados, piadas
+from app.persona import bloqueio, feriados, identidade, piadas
 from app.pipeline import regras
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
 from app.pipeline.regras import Intencao
@@ -465,6 +465,12 @@ def _fixa(intencao: Intencao, texto_usuario: str, config: Config) -> str | None:
         return bloqueio.frase(nome)
     if intencao is Intencao.FERIADO:
         return feriados.resposta(texto_usuario, hoje(config.fuso))
+    if intencao is Intencao.MENU:
+        return identidade.textos()["menu"]
+    if intencao is Intencao.PRIVACIDADE:
+        return identidade.textos()["privacidade"]
+    if intencao is Intencao.IDENTIDADE:
+        return identidade.resposta(texto_usuario)
     return None
 
 

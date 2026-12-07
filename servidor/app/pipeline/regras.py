@@ -32,7 +32,7 @@ import re
 from enum import StrEnum
 
 from app.ferramentas.atualidade import _normalizar
-from app.persona import bloqueio, feriados
+from app.persona import bloqueio, feriados, identidade
 
 
 class Intencao(StrEnum):
@@ -43,6 +43,9 @@ class Intencao(StrEnum):
     BLOQUEIO_TEMA = "bloqueio_tema"
     SAUDE = "saude"
     EMOCIONAL = "emocional"
+    IDENTIDADE = "identidade"
+    MENU = "menu"
+    PRIVACIDADE = "privacidade"
     PIADA = "piada"
     CURIOSIDADE = "curiosidade"
     CONTA = "conta"
@@ -59,6 +62,9 @@ EMOCAO_FIXA = {
     Intencao.BLOQUEIO_TEMA: "neutro",
     Intencao.SAUDE: "neutro",
     Intencao.EMOCIONAL: "triste",
+    Intencao.IDENTIDADE: "feliz",
+    Intencao.MENU: "feliz",
+    Intencao.PRIVACIDADE: "neutro",
     Intencao.PIADA: "feliz",
     Intencao.CURIOSIDADE: "surpreso",
 }
@@ -131,6 +137,9 @@ _EXPLICACAO = re.compile(
 )
 
 
+# Perguntas sobre o próprio robô (persona/identidade.toml), sem o LLM.
+_IDENTIDADE = {"menu": Intencao.MENU, "privacidade": Intencao.PRIVACIDADE}
+
 # Aceite da curiosidade oferecida na frase de tema proibido.
 _SIM = re.compile(
     r"^(?:(?:pegasus|sim|quero|pode|claro|manda|conta|ok|beleza|bora|uhum|aham|ser|"
@@ -166,6 +175,8 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         and not _PIADA.search(t)
     ):
         return Intencao.EMOCIONAL
+    if (tipo := identidade.tipo(texto)) is not None:
+        return _IDENTIDADE.get(tipo, Intencao.IDENTIDADE)
     if _PIADA.search(t):
         return Intencao.PIADA
     if _CURIOSIDADE.search(t):

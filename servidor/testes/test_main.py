@@ -22,7 +22,7 @@ TAXA = 22_050
 def pipeline(monkeypatch, tmp_path):
     """Substitui Whisper, LLM e Piper por falsos; devolve o que eles recebem."""
     estado = {
-        "transcricao": "qual é o seu nome?",
+        "transcricao": "qual é a capital da França?",
         "pedacos": [Emocao("feliz"), "Olá! ", "Sou o Pegasus."],
     }
 
@@ -154,7 +154,7 @@ def test_turno_completo(cliente, pipeline):
     frase = ["tts_start", "audio", "audio", "audio", "tts_end"]
     esperado = ["pensando", "stt", "emotion", "falando", *frase, *frase, "ocioso"]
     assert _tipos(recebidas) == esperado
-    assert recebidas[1] == {"type": "stt", "text": "qual é o seu nome?"}
+    assert recebidas[1] == {"type": "stt", "text": "qual é a capital da França?"}
     assert recebidas[2] == {"type": "emotion", "emotion": "feliz"}
     assert recebidas[4] == {"type": "tts_start", "text": "Olá!", "sample_rate": TAXA}
     assert recebidas[9]["text"] == "Sou o Pegasus."
@@ -384,7 +384,7 @@ def test_resposta_interrompida_fica_na_memoria_com_o_que_foi_dito(cliente, pipel
         assert ws.receive_json() == {"type": "state", "state": "ocioso"}
         pipeline["pedacos"] = ["Ok."]
         _turno(ws, "e agora?", pipeline)
-    assert pipeline["historicos"][-1] == [("qual é o seu nome?", "Primeira frase.")]
+    assert pipeline["historicos"][-1] == [("qual é a capital da França?", "Primeira frase.")]
 
 
 def test_abort_fecha_o_fluxo_do_llm_e_cancela_a_emocao(cliente, pipeline, monkeypatch):
@@ -474,13 +474,13 @@ def _nada_mais_foi_enviado(ws):
 
 
 def test_palavra_com_pergunta_responde_sem_listen_start(escuta_continua, pipeline):
-    pipeline["falas"].append("Pegasus, qual é o seu nome?")
+    pipeline["falas"].append("Pegasus, qual é a capital da França?")
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)  # uma fala de 0,5 s a 1,5 s; o resto é silêncio
         recebidas = _receber_ate_estado(ws, "ouvindo")
     assert _tipos(recebidas)[:4] == ["pensando", "stt", "emotion", "falando"]
-    assert recebidas[1] == {"type": "stt", "text": "qual é o seu nome?"}
+    assert recebidas[1] == {"type": "stt", "text": "qual é a capital da França?"}
     assert recebidas[-2:] == [CONVERSANDO, {"type": "state", "state": "ouvindo"}]
     assert pipeline["transcritos"] == [pytest.approx(1.5)]  # recortada com as margens
     assert pipeline["historicos"] == [[]]
@@ -639,7 +639,7 @@ def test_previa_desligada(monkeypatch, pipeline):
 
 def test_previa_e_cancelada_quando_a_pessoa_volta_a_falar(cliente, pipeline, monkeypatch):
     monkeypatch.setattr(sessao_mod, "DetectorFala", _DetectorRetoma)
-    duracoes = _transcricoes(monkeypatch, "qual é o seu nome?")
+    duracoes = _transcricoes(monkeypatch, "qual é a capital da França?")
     with cliente.websocket_connect("/ws") as ws:
         _conectar(ws)
         _escutar(ws, 3.5)
@@ -666,7 +666,7 @@ def test_abort_durante_a_previa_nao_envia_nada(cliente, pipeline, monkeypatch):
 
 def test_previa_no_modo_palavra_cancelada_ao_voltar_a_falar(escuta_continua, pipeline, monkeypatch):
     monkeypatch.setattr(sessao_mod, "DetectorFala", _DetectorRetoma)
-    duracoes = _transcricoes(monkeypatch, "Pegasus, qual é o seu nome?")
+    duracoes = _transcricoes(monkeypatch, "Pegasus, qual é a capital da França?")
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.5)
@@ -679,7 +679,7 @@ def test_previa_no_modo_palavra_cancelada_ao_voltar_a_falar(escuta_continua, pip
 
 
 def test_conversa_aceita_a_pergunta_seguinte_sem_o_nome(escuta_continua, pipeline):
-    pipeline["falas"] += ["Pegasus, qual é o seu nome?", "e quantos anos você tem?"]
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "e quantos anos você tem?"]
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)
@@ -692,7 +692,7 @@ def test_conversa_aceita_a_pergunta_seguinte_sem_o_nome(escuta_continua, pipelin
 
 
 def test_nome_no_comeco_da_fala_da_conversa_sai_da_pergunta(escuta_continua, pipeline):
-    pipeline["falas"] += ["Pegasus, qual é o seu nome?", "Pegasus, e a sua idade?"]
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "Pegasus, e a sua idade?"]
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)
@@ -704,7 +704,7 @@ def test_nome_no_comeco_da_fala_da_conversa_sai_da_pergunta(escuta_continua, pip
 
 def test_conversa_sem_fala_volta_a_esperar_o_nome(escuta_continua, pipeline, monkeypatch):
     monkeypatch.setenv("PEGASUS_CONVERSA_S", "0.3")  # vence antes da fala falsa (0,5 s)
-    pipeline["falas"] += ["Pegasus, qual é o seu nome?", "conversa da sala"]
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "conversa da sala"]
     with TestClient(main.app) as c, c.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)
@@ -720,7 +720,7 @@ def test_conversa_sem_fala_volta_a_esperar_o_nome(escuta_continua, pipeline, mon
 
 
 def test_despedida_encerra_a_conversa_na_hora(escuta_continua, pipeline):
-    pipeline["falas"] += ["Pegasus, qual é o seu nome?", "Obrigado, é só isso."]
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "Obrigado, é só isso."]
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)
@@ -758,7 +758,7 @@ def test_modo_toque_nao_abre_conversa(cliente, pipeline):
 
 
 def test_despedida_zera_a_memoria(escuta_continua, pipeline):
-    pipeline["falas"] += ["Pegasus, qual é o seu nome?", "Tchau, Pegasus.", "Pegasus, oi"]
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "Tchau, Pegasus.", "Pegasus, oi"]
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)
