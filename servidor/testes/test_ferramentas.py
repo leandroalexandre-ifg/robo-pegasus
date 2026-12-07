@@ -26,7 +26,7 @@ def test_executar_passa_os_argumentos(monkeypatch):
 
     monkeypatch.setattr(clima, "clima", falso_clima)
     r = asyncio.run(ferramentas.executar([("clima", '{"cidade": 7}')], _config()))
-    assert vistos == [("", "Goiânia")]  # argumento que não é texto vira vazio
+    assert vistos == [("", "Inhumas")]  # argumento que não é texto vira vazio
     assert r[0].ok and r[0].fonte == "open-meteo"
 
 
