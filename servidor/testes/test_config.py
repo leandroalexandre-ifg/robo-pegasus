@@ -85,7 +85,7 @@ def test_resumo_publico_sem_segredos():
         "persona": str(SERVIDOR / "persona.toml"),
         "ferramentas": "nenhuma",
         "fuso": "America/Sao_Paulo",
-        "cidade": "Goiânia",
+        "cidade": "Inhumas",
         "vad_silencio_ms": 750,
         "vad_previa_ms": 300,
         "memoria_turnos": 6,
