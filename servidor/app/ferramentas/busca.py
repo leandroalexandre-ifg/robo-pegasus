@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from app.ferramentas.rede import Cache, Resultado, obter_json
 from app.ferramentas.wikipedia import cortar
 
-FONTE = "uma busca na internet"
+FONTE = "searxng"  # nome interno, só para o registro: o robô não cita fontes
 RESULTADOS = 3
 LIMITE_TRECHO = 200
 LIMITE_TOTAL = 1000

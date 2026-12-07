@@ -7,7 +7,7 @@ import re
 from app.ferramentas.rede import Cache, Resultado, obter_json
 
 API = "https://pt.wikipedia.org/w/api.php"
-FONTE = "a Wikipédia"
+FONTE = "pt.wikipedia"  # nome interno, só para o registro: o robô não cita fontes
 LIMITE_CARACTERES = 600
 
 DEFINICAO = {

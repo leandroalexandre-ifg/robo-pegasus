@@ -265,7 +265,7 @@ def consultas(monkeypatch, vereditos):
     return feitas, respostas
 
 
-def _consulta(nome="wikipedia", ok=True, fonte="a Wikipédia", texto="Verbete X: dados."):
+def _consulta(nome="wikipedia", ok=True, fonte="pt.wikipedia", texto="Verbete X: dados."):
     from app.ferramentas import Consulta
 
     return Consulta(nome, ok, texto, fonte if ok else None, 300)
@@ -332,7 +332,7 @@ def test_modo_antes_emocao_e_consulta_na_mesma_rodada(cliente, consultas):
     from app.ferramentas import Espera
 
     respostas, pedidos = cliente
-    consultas[1].append([_consulta("clima", fonte="a previsão do tempo")])
+    consultas[1].append([_consulta("clima", fonte="open-meteo")])
     chamadas = [
         NS(index=0, id="e", function=NS(name="definir_emocao", arguments='{"emocao": "feliz"}')),
         NS(index=1, id="c", function=NS(name="clima", arguments="{}")),
@@ -348,7 +348,7 @@ def test_modo_antes_emocao_e_consulta_na_mesma_rodada(cliente, consultas):
 
 def test_texto_antes_da_chamada_de_rede_volta_ao_modelo(cliente, consultas):
     respostas, pedidos = cliente
-    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet")])
+    consultas[1].append([_consulta("busca_web", fonte="searxng")])
     respostas.append(_Fluxo([_texto("Vou verificar."), _chamada("busca_web", "{}")]))
     respostas.append(_Fluxo([_texto(" foi 2 a 1.")]))
     itens = _gerar_com()
@@ -362,7 +362,7 @@ def test_texto_antes_da_chamada_de_rede_volta_ao_modelo(cliente, consultas):
 
 def test_pergunta_recente_obriga_a_busca(cliente, consultas):
     respostas, pedidos = cliente
-    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet")])
+    consultas[1].append([_consulta("busca_web", fonte="searxng")])
     respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "presidente da França"}')]))
     respostas.append(_Fluxo([_texto(" é Fulano.")]))
     _gerar_com(fala="Quem é o atual presidente da França?")
@@ -391,7 +391,7 @@ def test_sem_busca_ligada_nao_obriga(cliente):
 
 def _busca_e_resposta(cliente, consultas, *textos):
     respostas, _ = cliente
-    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet", texto="R1. R2.")])
+    consultas[1].append([_consulta("busca_web", fonte="searxng", texto="R1. R2.")])
     respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "dólar hoje"}')]))
     respostas.append(_Fluxo([_texto(t) for t in textos]))
 
@@ -609,7 +609,7 @@ def test_clima_com_dados_tem_a_fala_montada_pelo_servidor(cliente, consultas):
     from app.ferramentas import Consulta
 
     respostas, pedidos = cliente
-    consulta = Consulta("clima", True, "DADOS", "a previsão do tempo", 300, DADOS)
+    consulta = Consulta("clima", True, "DADOS", "open-meteo", 300, DADOS)
     consultas[1].append([consulta])
     respostas.append(_Fluxo([_chamada("clima", "{}")]))
     itens = _gerar_com(TODAS, fala="Vai chover amanhã?")
@@ -622,7 +622,7 @@ def test_clima_com_dados_tem_a_fala_montada_pelo_servidor(cliente, consultas):
 def test_clima_obrigatorio_descarta_cidade_inventada(cliente, consultas):
     respostas, pedidos = cliente
     feitas, resultado = consultas
-    resultado.append([_consulta("clima", fonte="a previsão do tempo")])
+    resultado.append([_consulta("clima", fonte="open-meteo")])
     respostas.append(_Fluxo([_chamada("clima", '{"cidade": "São Paulo"}')]))
     respostas.append(_Fluxo([_texto(" não vai chover.")]))
     _gerar_com(TODAS, fala="Vai chover amanhã?")
@@ -631,7 +631,7 @@ def test_clima_obrigatorio_descarta_cidade_inventada(cliente, consultas):
 
 def test_clima_obrigatorio(cliente, consultas):
     respostas, pedidos = cliente
-    consultas[1].append([_consulta("clima", fonte="a previsão do tempo")])
+    consultas[1].append([_consulta("clima", fonte="open-meteo")])
     respostas.append(_Fluxo([_chamada("clima", "{}")]))
     respostas.append(_Fluxo([_texto(" não vai chover.")]))
     _gerar_com(TODAS, fala="Vai chover amanhã?")
@@ -690,7 +690,7 @@ def test_cargo_respondido_pelo_wikidata_sem_o_llm(cliente, sem_wikidata):
 
     respostas, pedidos = cliente
     fala = "O prefeito de Goiânia é Sandro Mabel."
-    sem_wikidata[1].append(Resultado("{}", "a Wikipédia", {"fala": fala}))
+    sem_wikidata[1].append(Resultado("{}", "pt.wikipedia", {"fala": fala}))
     itens = _gerar_com(fala="Quem é o atual prefeito de Goiânia?")
     assert itens[0] == Espera("wikidata")
     assert isinstance(itens[1], Consulta) and itens[1].nome == "wikidata" and itens[1].ok
@@ -703,7 +703,7 @@ def test_cargo_sem_o_dado_vai_para_a_busca(cliente, consultas, sem_wikidata):
     from app.ferramentas import Consulta, Espera
 
     respostas, pedidos = cliente
-    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet")])
+    consultas[1].append([_consulta("busca_web", fonte="searxng")])
     respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "prefeito de Inhumas"}')]))
     respostas.append(_Fluxo([_texto("O prefeito é Fulano.")]))
     itens = _gerar_com(fala="Quem é o prefeito de Inhumas?")
@@ -722,7 +722,7 @@ def test_falha_do_wikidata_vai_para_a_busca(cliente, consultas, monkeypatch):
 
     monkeypatch.setattr(wikidata, "wikidata", lento)
     respostas, _ = cliente
-    consultas[1].append([_consulta("busca_web", fonte="uma busca na internet")])
+    consultas[1].append([_consulta("busca_web", fonte="searxng")])
     respostas.append(_Fluxo([_chamada("busca_web", "{}")]))
     respostas.append(_Fluxo([_texto("É Fulano.")]))
     config = carregar_config({"PEGASUS_FERRAMENTAS": TODAS, "PEGASUS_WIKIPEDIA_LIMITE_MS": "50"})

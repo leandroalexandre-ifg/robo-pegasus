@@ -38,7 +38,7 @@ from app.ferramentas.rede import Cache, Resultado, obter_json
 API = "https://www.wikidata.org/w/api.php"
 WIKIPEDIA = "https://pt.wikipedia.org/w/api.php"
 CAMPOS = {"municipio": "prefeito", "estado": "governador"}  # campo da caixa de informações
-FONTE = "a Wikipédia"  # nome interno (registro); o robô não cita fontes em voz
+FONTE = "wikidata"  # nome interno, só para o registro: o robô não cita fontes
 
 CHEFE_DE_GOVERNO, CHEFE_DE_ESTADO = "P6", "P35"
 INSTANCIA, INICIO, FIM = "P31", "P580", "P582"

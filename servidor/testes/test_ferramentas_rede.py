@@ -74,7 +74,7 @@ def test_clima_cidade_padrao_mais_populosa_e_em_palavras(servidor):
     respostas["geocoding-api.open-meteo.com"] = GOIANIA
     respostas["api.open-meteo.com"] = PREVISAO
     r = _rodar(clima.clima(None, "Goiânia"))
-    assert r.fonte == "a previsão do tempo"
+    assert r.fonte == "open-meteo"
     dados = json.loads(r.texto)
     assert dados["cidade"] == "Goiânia, Goiás, Brasil"
     assert dados["agora"]["temperatura"] == "26 graus"
@@ -121,7 +121,7 @@ def test_wikipedia_corta_na_frase_e_cita(servidor):
         "query": {"pages": [{"title": "Santos Dumont", "extract": frase * 40}]}
     }
     r = _rodar(wikipedia.wikipedia("Santos Dumont"))
-    assert r.fonte == "a Wikipédia"
+    assert r.fonte == "pt.wikipedia"
     assert r.texto.startswith("Verbete Santos Dumont: Santos Dumont foi")
     assert r.texto.endswith("brasileiro.")
     assert len(r.texto) <= len("Verbete Santos Dumont: ") + wikipedia.LIMITE_CARACTERES

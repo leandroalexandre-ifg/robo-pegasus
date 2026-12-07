@@ -14,7 +14,7 @@ GEOCODIFICACAO = "https://geocoding-api.open-meteo.com/v1/search"
 PREVISAO = "https://api.open-meteo.com/v1/forecast"
 # Nome interno da fonte (registro e Consulta.fonte); o robô não cita fontes em voz.
 # A atribuição do Open-Meteo (CC BY 4.0) fica em docs/licencas.md.
-FONTE = "a previsão do tempo"
+FONTE = "open-meteo"  # nome interno, só para o registro: o robô não cita fontes
 
 DEFINICAO = {
     "type": "function",

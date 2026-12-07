@@ -177,7 +177,7 @@ def test_antes_emocao_depois_do_primeiro_audio_e_descartada(monkeypatch):
 def test_espera_sai_antes_da_resposta_e_fica_fora_da_memoria(monkeypatch):
     from app.ferramentas import Consulta, Espera
 
-    consulta = Consulta("wikipedia", True, "x", "a Wikipédia", 250)
+    consulta = Consulta("wikipedia", True, "x", "pt.wikipedia", 250)
     pedacos = [Espera("wikipedia"), consulta, "Segundo a Wikipédia, ", "ele voou."]
     sintetizadas, _ = _falsos(monkeypatch, "Quem foi Santos Dumont?", pedacos)
     t = turno.Turno()
