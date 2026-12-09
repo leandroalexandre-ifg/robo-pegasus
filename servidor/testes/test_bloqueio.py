@@ -30,6 +30,12 @@ from app.persona import bloqueio
         "robô burro",
         "Idiota!",
         "vc é chata",
+        # Escritos com asterisco.
+        "p*ta merda",
+        "que p*rra",
+        "c*ralho, que susto",
+        "vai tomar no c*",
+        "p**a vida",
     ],
 )
 def test_palavrao(fala):
@@ -55,6 +61,9 @@ def test_palavrao(fala):
         "o que é uma piranha?",
         "quanto é sete vezes oito?",
         "a pescaria foi boa",
+        "a letra p tá no começo",
+        "a letra f da palavra",
+        "quanto é 5*3?",
     ],
 )
 def test_nao_e_palavrao(fala):

@@ -137,9 +137,13 @@ def listas() -> Listas:
     return ler()
 
 
+# "p*ta", "m#rda": a letra escondida vira "_", que sobrevive à normalização.
+_CENSURA = re.compile(r"(?<=\w)[*#@]+(?=\w)|(?<=\w)\*+(?!\w)")
+
+
 def _preparar(texto: str) -> str:
     """A fala normalizada, sem as expressões de [excecoes]."""
-    t = normalizar(texto)
+    t = normalizar(_CENSURA.sub(lambda m: "_" * len(m[0]), texto))
     if (excecoes := listas().excecoes) is not None:
         t = " ".join(excecoes.sub(" ", t).split())
     return t

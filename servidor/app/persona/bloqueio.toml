@@ -34,6 +34,10 @@ termos = [
     "desgracad*", "viado", "viadinho", "otari*", "babaca*", "imbecil", "imbecis",
     "retardad*", "vagabund*", "piranha safada", "corno*", "buceta*", "boceta*", "piroca*",
     "xoxota*", "vai se ferrar", "vai a merda", "vai pro inferno", "cala a boca", "cala boca",
+    # Escritos com asterisco: na fala, "*", "#" e "@" entre letras viram "_" antes de
+    # comparar ("p*ta" é "p_ta"). Aqui, escreva com "_" (o "*" é o fim de palavra livre).
+    "p_ta", "p_tas", "p_to", "p_taria", "p_ta que pariu", "p_rra", "p_rr_", "c_ralho",
+    "m_rda", "f_da", "f_der", "b_sta", "p__a", "c_",
 ]
 
 # Só contam dirigidos a alguém: "você é burro", "seu idiota", "robô chato", ou a fala
