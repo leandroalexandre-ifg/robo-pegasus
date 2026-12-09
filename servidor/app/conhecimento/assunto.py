@@ -13,8 +13,9 @@ _LUGAR = re.compile(
     r"vou)|em que bloco|qual bloco|perto de que)\b"
 )
 _ESCOLA = re.compile(
-    r"\b(?:quando|que dia|qual (?:e o|o) horario|horario|tem|teve|quantos|quantas|"
-    r"o campus|no campus|do campus)\b"
+    r"\b(?:quando|que dia|qual (?:e o|o) horario|horario|que horas|a que horas|tem|teve|"
+    r"quantos|quantas|abre|abrem|fecha|fecham|funciona|funcionam|o campus|no campus|"
+    r"do campus)\b"
 )
 
 

@@ -78,6 +78,11 @@ def test_base_real_valida():
         "como faço a minha matrícula?",
         "como arrumo um estágio?",
         "o câmpus tem laboratórios?",
+        "a que horas abre a biblioteca?",
+        "até que horas a biblioteca funciona?",
+        "como eu entro no IF?",
+        "o que precisa pra estudar aqui?",
+        "quais cursos tem no IF?",
     ],
 )
 def test_e_do_campus(fala):
@@ -94,6 +99,10 @@ def test_e_do_campus(fala):
         "por que a biblioteca de Alexandria era famosa?",
         "quanto é sete vezes oito?",
         "me conta uma piada",
+        "que horas são?",
+        "que horas fecha o mercado?",
+        "o que é um if em programação?",
+        "if em inglês quer dizer o quê?",
     ],
 )
 def test_nao_e_do_campus(fala):

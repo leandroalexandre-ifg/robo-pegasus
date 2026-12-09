@@ -16,6 +16,9 @@ termos = [
     "transferencia de curso", "minhas notas", "minhas faltas", "minhas aulas",
     "livro emprestado", "emprestimo de um livro", "emprestimo de livro",
     "psicologa do campus", "psicologo do campus", "sala dos professores",
+    # "IF" sozinho é o "if" da programação; só vale com preposição ("estudar no IF").
+    "no if", "do if", "ao if", "pro if", "para o if", "pelo if", "nesse if", "neste if",
+    "estudar aqui", "estudar nessa escola", "estudar nesta escola", "entrar aqui",
 ]
 
 # Valem numa pergunta de lugar ("onde fica", "onde é", "como chego", "em que bloco").
