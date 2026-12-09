@@ -8,3 +8,15 @@ texto = "O IFG Câmpus Inhumas oferece o bacharelado em Engenharia de Software, 
 url = ""
 data_coleta = 2026-12-07
 revisado = true
+
+# Quem é o diretor-geral do câmpus? Preencha o texto com o nome (ex.: "O diretor-geral
+# do IFG Câmpus Inhumas é o professor Fulano de Tal.") e aprove com
+# python -m scripts.revisar fatos --fonte campus. Texto vazio não entra na base: até lá,
+# a pergunta recebe "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
+[[fatos]]
+id = "diretor_geral"
+tema = "direção diretor-geral"
+texto = ""
+url = ""
+data_coleta = 2026-12-09
+revisado = false
