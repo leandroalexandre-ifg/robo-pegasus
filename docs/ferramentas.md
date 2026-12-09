@@ -30,6 +30,21 @@ Princípio: tudo o que é fixo, sensível ou factual vem do servidor; o LLM só 
 
 Latência do 1º áudio: respostas fixas ~25–50 ms; câmpus sem fato ~25 ms (com fato, ~150–300 ms); conversa livre ~180 ms; conta ~350 ms; clima ~120 ms (resposta ~530 ms); atualidade ~140 ms (resposta ~1,4 s). O acerto de câmpus, calendário, NumbERS e orientação vale para a regra (nunca responder de memória); o conteúdo depende da revisão dos fatos.
 
+## Classificador por sentido e bateria independente (2026-12-09)
+
+- **Bateria independente** (`dados/avaliacao/independente.toml`, `separada = true`): 40 frases faladas escritas fora do desenvolvimento das regras; roda só com `--arquivo independente`. `--voz` passa cada fala pelo Piper e pelo Whisper (voz sintética, sem ruído). As frases dela nunca entram como exemplo do classificador (`testes/test_sentido.py`).
+- **Correções** depois da 1ª rodada: identidade ("feito por quem", "você é pessoa/humano/real?") e prompt (sempre robô); "ir pro céu" e "paraíso" são religião ("o balão foi pro céu" também cai); "droga esqueci…" sem pontuação passa; palavrões com asterisco ("p\*ta" vira "p_ta" antes de comparar); "que horas … abre/fecha" e "estudar no IF" vão para a base; "Pérasus" → Pegasus. Fato `diretor_geral` em branco em `fatos_manuais.toml`.
+- **Classificador por sentido** (`pipeline/sentido.py`, `persona/intencoes.toml`): só quando as regras dão "livre", antes do LLM. `paraphrase-multilingual-MiniLM-L12-v2` (Apache-2.0) na CPU: ~460 MB de RAM, 0 MB de GPU, 4,8 ms por fala (p95 6 ms). O `intfloat/multilingual-e5-small` (MIT) mede o mesmo, mas as notas ficam todas entre 0,83 e 0,95 e o limiar fica frágil. Limiares de `scripts/calibrar_sentido.py`; [livre] são âncoras que mandam para o LLM. Registro: `sentido` com intenção, similaridade e se foi aceita.
+
+| Bateria | antes (texto) | depois (texto) | antes (voz) | depois (voz) |
+| --- | --- | --- | --- | --- |
+| principal (380) | 369 | 368 | 338 | 347 |
+| independente (40) | 39 | 39 | 37 | 37 |
+
+"Antes" já tem as correções; a única diferença é o classificador. As diferenças por voz fora do classificador são variação do Whisper e do LLM. O clima falha 10 vezes em cada rodada porque o `pegasus.env` do servidor ainda define outra cidade.
+
+**Resultado:** o classificador não acertou nada que as regras não acertassem e aceitou só casos errados: "quem é o atual técnico da seleção brasileira?" (0,82) e "qual é o time campeão brasileiro atual?" (0,76) bloqueados como tema; "quem descobriu o Brasil" (0,87) bloqueado; por voz, "você me espiona?" ouvido "Você mistiona" foi para quem_sou (0,83). Causa principal: a calibração ignorou as perguntas sem regra esperada (atualidade), e o limiar de tema (0,69) ficou baixo. Pendente de decisão (ver a conversa de 2026-12-09).
+
 ## Cargos: caixa de informações da Wikipédia e mandato velho (2026-12-02, noite)
 
 O Wikidata estava atrasado em Goiás: a declaração de Ronaldo Caiado (início em 2019) não tinha data de fim, e o robô dizia Caiado depois da posse de Daniel Vilela. Também não tinha o prefeito de Anápolis (Márcio Corrêa), e a busca do lugar "Anápolis" trazia "Annapolis" (EUA) em primeiro.

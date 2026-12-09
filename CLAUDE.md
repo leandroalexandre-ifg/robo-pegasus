@@ -142,6 +142,8 @@ Regras do servidor:
 - Senão, BM25 (`conhecimento/bm25.py`) nos fatos **revisados** de `servidor/dados/conhecimento/<fonte>/fatos.toml` e `fatos_manuais.toml` (o manual substitui pelo id; `descartados` nunca voltam); os 3 melhores com cobertura ≥ `PEGASUS_CONHECIMENTO_MIN` (0,5 das palavras distintivas) vão ao LLM como DADOS EXTERNOS, sem ferramentas. Sem fato: "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
 - Coletor `scripts/coletar_conhecimento.py` (URLs fixas em `dados/conhecimento/fontes.toml`, robots.txt, 1 req/s, User-Agent do projeto; para a fonte na proteção contra robôs do portal do IFG, sem contornar; bruto em `bruto/`, fora do Git). Fatos novos entram com `revisado = false`. Timer semanal `servidor/systemd/pegasus-coleta.timer`, **não ativado**. Interface do START em `conhecimento/start.py` (sem fonte ainda).
 - Bateria de avaliação: `python -m scripts.avaliar` (19 categorias × 20 perguntas em `dados/avaliacao/`; `--tabela a.json b.json` compara). Resultados em `~/avaliacao/` no servidor.
+- Bateria independente: `python -m scripts.avaliar --arquivo independente [--voz]` (40 frases faladas; conjunto de teste, nunca exemplo).
+- Classificador por sentido (`pipeline/sentido.py`, exemplos e limiares em `persona/intencoes.toml`, MiniLM multilíngue na CPU, ~5 ms): só quando as regras dão "livre"; `PEGASUS_SENTIDO_MODELO=` desliga. **Em avaliação:** na 1ª medição só deu falsos positivos (`docs/ferramentas.md`).
 
 ## App (`app/`)
 
