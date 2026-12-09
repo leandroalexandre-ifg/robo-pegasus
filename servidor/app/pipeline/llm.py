@@ -467,8 +467,11 @@ ACOLHER = (
 _OBRIGATORIAS = {Intencao.CONTA: "calcular", Intencao.CLIMA: "clima"}
 
 
-def _fixa(intencao: Intencao, texto_usuario: str, config: Config) -> str | None:
-    """A resposta fixa do servidor para a intenção, sem o LLM; None se não houver."""
+def _fixa(
+    intencao: Intencao, texto_usuario: str, config: Config, identidade_tipo: str | None = None
+) -> str | None:
+    """A resposta fixa do servidor para a intenção, sem o LLM; None se não houver.
+    `identidade_tipo` vem do classificador por sentido, quando a regra não achou o tipo."""
     if nome := regras.FRASE_FIXA.get(intencao):
         return bloqueio.frase(nome)
     if intencao is Intencao.FERIADO:
@@ -478,7 +481,10 @@ def _fixa(intencao: Intencao, texto_usuario: str, config: Config) -> str | None:
     if intencao is Intencao.PRIVACIDADE:
         return identidade.textos()["privacidade"]
     if intencao is Intencao.IDENTIDADE:
-        return identidade.resposta(texto_usuario)
+        resposta = identidade.resposta(texto_usuario)
+        if resposta is None and identidade_tipo:
+            resposta = identidade.textos()[identidade_tipo]
+        return resposta
     return None
 
 
@@ -519,6 +525,7 @@ async def gerar(
     historico: Historico = (),
     intencao: Intencao | None = None,
     evitar: Sequence[str] = (),
+    identidade_tipo: str | None = None,
 ) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia | bloqueio.Bloqueio]:
     """Devolve a fala em pedaços de texto, à medida que o LLM gera.
 
@@ -547,7 +554,7 @@ async def gerar(
         intencao = regras.classificar(texto_usuario)
     if emocao := regras.EMOCAO_FIXA.get(intencao):
         yield Emocao(emocao)
-    if (fixa := _fixa(intencao, texto_usuario, config)) is not None:
+    if (fixa := _fixa(intencao, texto_usuario, config, identidade_tipo)) is not None:
         yield fixa
         return
     if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):

@@ -235,6 +235,8 @@ async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
             "resposta_ms": ms.get("resposta_primeiro_audio"),
             "lento": bool(getattr(conversa, "lento", False)),
         }
+        if (s := getattr(turno, "sentido", None)) is not None:
+            resultado["sentido"] = {"intencao": s.nome, "similaridade": s.similaridade}
         if voz:
             resultado["ouvido"] = fala
             resultado["confianca"] = getattr(ouvido, "confianca", None)
@@ -252,6 +254,12 @@ async def principal(args) -> dict:
     termos = termos_comuns()
     await tts.carregar(config)
     await tts.sintetizar("Aquecendo.", config)  # a primeira síntese é mais lenta
+    try:
+        from app.pipeline import sentido
+
+        await sentido.carregar(config)
+    except ImportError:  # versão sem o classificador por sentido
+        pass
     if args.voz:
         from app.pipeline import stt
 

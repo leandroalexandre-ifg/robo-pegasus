@@ -90,8 +90,15 @@ class Config:
     # Base de conhecimento: fração mínima das palavras distintivas da pergunta que um
     # fato precisa ter para ir ao LLM
     conhecimento_minimo: float = 0.5
+    # Classificador por sentido (pipeline/sentido.py): modelo de embeddings, na CPU.
+    # Vazio desliga a camada; carregar_config liga com SENTIDO_MODELO.
+    sentido_modelo: str = ""
+    sentido_threads: int = 4
 
 
+# Classificador por sentido: modelo padrão (licença e medições em docs/licencas.md e
+# docs/ferramentas.md). PEGASUS_SENTIDO_MODELO= (vazio) desliga.
+SENTIDO_MODELO = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 MODOS_EMOCAO = ("antes", "paralelo")
 
 
@@ -182,6 +189,8 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         stt_confianca_min=float(env.get("PEGASUS_STT_CONFIANCA_MIN", "-1.0")),
         tts_lento=float(env.get("PEGASUS_TTS_LENTO", "1.35")),
         conhecimento_minimo=float(env.get("PEGASUS_CONHECIMENTO_MIN", "0.5")),
+        sentido_modelo=env.get("PEGASUS_SENTIDO_MODELO", SENTIDO_MODELO).strip(),
+        sentido_threads=int(env.get("PEGASUS_SENTIDO_THREADS", "4")),
     )
 
 
@@ -209,6 +218,7 @@ def resumo_publico(config: Config) -> dict[str, object]:
         "memoria_s": config.memoria_s,
         "log_turnos": f"{config.log_pasta} ({config.log_dias} dias)",
         "whisper": f"{config.whisper_modelo}, {whisper}, {config.whisper_precisao}",
+        "sentido": config.sentido_modelo or "desligado",
     }
     if config.emocao_modo == "paralelo":
         resumo["emocao_espera_ms"] = round(config.emocao_espera_s * 1000)

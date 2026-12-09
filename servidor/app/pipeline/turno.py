@@ -17,10 +17,11 @@ from app import persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
-from app.pipeline import llm, regras, stt, tts
+from app.pipeline import llm, regras, sentido, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
+from app.pipeline.sentido import Resultado as ResultadoSentido
 from app.pipeline.voz import corrigir_grafia
 
 
@@ -50,6 +51,9 @@ class Turno:
     consultas: list[Consulta] = field(default_factory=list)  # ferramentas de rede usadas
     divergencia: bool = False  # os resultados da busca discordavam; o robô não afirmou
     regra: str = "livre"  # regras.Intencao da fala: conta, clima, emocional, piada…
+    # Classificador por sentido (só quando as regras deram "livre"): a intenção mais
+    # parecida, a similaridade e se passou do limiar. Nunca o texto.
+    sentido: ResultadoSentido | None = None
     # A resposta do LLM foi trocada pela frase de tema: "saida" (uma frase dele) ou
     # "dados" (o resultado da busca ou da Wikipédia).
     bloqueio: str = ""
@@ -150,7 +154,10 @@ async def _pedacos_medidos(
     texto: str, config: Config, turno: Turno, historico: Historico, evitar: tuple[str, ...]
 ) -> AsyncIterator[str | Emocao]:
     intencao = regras.Intencao(turno.regra)
-    async for pedaco in llm.gerar(texto, config, historico, intencao, evitar=evitar):
+    tipo = turno.sentido.tipo if turno.sentido else None
+    async for pedaco in llm.gerar(
+        texto, config, historico, intencao, evitar=evitar, identidade_tipo=tipo
+    ):
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde
             turno.regra = regras.Intencao.BLOQUEIO_TEMA
@@ -359,7 +366,15 @@ async def falar(
         historico = tuple(conversa.historico)
         anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
     turno.regra = regras.classificar(texto, anterior, regra_anterior)
-    if turno.confianca is not None and turno.confianca < config.stt_confianca_min:
+    confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
+    if turno.regra == regras.Intencao.LIVRE and not confianca_baixa:
+        # As regras exatas não reconheceram: o classificador por sentido tenta as variações.
+        turno.sentido = await sentido.classificar(texto, config)
+        if turno.sentido is not None:
+            turno.marcar("sentido")
+            if turno.sentido.intencao is not None:
+                turno.regra = turno.sentido.intencao
+    if confianca_baixa:
         # O Whisper não teve certeza: melhor pedir para repetir do que responder outra coisa.
         log.info("transcrição com confiança baixa (%.2f); pedindo para repetir", turno.confianca)
         turno.regra = regras.Intencao.NAO_ENTENDI

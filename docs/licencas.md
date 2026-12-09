@@ -13,6 +13,7 @@ Modelos, vozes e bibliotecas usados pelo Robô Pegasus. Confira a licença antes
 | Qwen3.8 27B AWQ INT4 | [cyankiwi/Qwen3.8-27B-AWQ-INT4](https://huggingface.co/cyankiwi/Qwen3.8-27B-AWQ-INT4) | Apache-2.0 | Quantização servida pelo vLLM. |
 | Qwen3.5 9B | [Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | Apache-2.0 | Modelo base (candidato a substituir o 27B). |
 | Qwen3.5 9B FP8 | [RedHatAI/Qwen3.5-9B-FP8-dynamic](https://huggingface.co/RedHatAI/Qwen3.5-9B-FP8-dynamic) | Apache-2.0 | FP8 dinâmico (compressed-tensors), revisão `790f057`. O Qwen não publica FP8 oficial do 9B. |
+| paraphrase-multilingual-MiniLM-L12-v2 | [sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) | Apache-2.0 | Embeddings do classificador por sentido (`pipeline/sentido.py`), na CPU, em `modelos/hub`. 118 M parâmetros, ~460 MB de RAM, ~5 ms por fala. Alternativa medida: [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (MIT), mesmo tamanho e tempo. |
 
 ## Vozes
 
@@ -30,6 +31,7 @@ Modelos, vozes e bibliotecas usados pelo Robô Pegasus. Confira a licença antes
 | piper-tts | 1.8.0 | **GPL-3.0-or-later** | Importado como biblioteca. Sem efeito enquanto o servidor for de uso interno; se o código do servidor for distribuído, rever (ou chamar o Piper como subprocesso). |
 | onnxruntime | 1.31.1 | MIT | Usado pelo Piper. |
 | vLLM | 0.33.0 | Apache-2.0 | |
+| transformers | 5.20.2 | Apache-2.0 | Já vinha com o vLLM; carrega o modelo do classificador por sentido (sem `sentence-transformers`). |
 | openai (SDK Python) | 3.49.0 | Apache-2.0 | Cliente da API do vLLM. |
 | PyTorch | 2.14.0 | BSD-3-Clause | |
 | httpx | 0.28.1 | BSD-3-Clause | Cliente HTTP das ferramentas; já vinha como dependência do SDK openai. |

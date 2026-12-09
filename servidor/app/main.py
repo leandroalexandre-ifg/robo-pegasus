@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket
 from app import aquecimento, ferramentas, persona, registro, saude, seguranca
 from app.config import Config, carregar_config, resumo_publico
 from app.ferramentas import rede
-from app.pipeline import stt, tts, turno, vad
+from app.pipeline import sentido, stt, tts, turno, vad
 from app.sessao import Sessao
 from app.wav import TAXA_ENTRADA
 
@@ -42,6 +42,7 @@ FECHA_POLITICA = 1008  # IP bloqueado (antes do accept: o cliente recebe HTTP 40
 async def preparar_modelos(config: Config) -> int:
     """Carrega e aquece Whisper e Piper; devolve a taxa do áudio de saída."""
     await stt.carregar(config)
+    await sentido.carregar(config)
     voz = await tts.carregar(config)
     vad.preparar()
     # A primeira execução compila os kernels do CTranslate2; melhor aqui que no 1º turno.

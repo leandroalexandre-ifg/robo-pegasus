@@ -24,6 +24,7 @@ CAMPOS = frozenset(
         "memoria",
         "emocoes",
         "regra",  # regras.Intencao: só o nome da regra, nunca a fala
+        "sentido",  # classificador por sentido: intenção mais parecida e similaridade
         "bloqueio",  # saida ou dados: a resposta virou a frase de tema
         "ferramentas",
         "ms",

@@ -1,0 +1,346 @@
+# Classificador por sentido (app/pipeline/sentido.py): exemplos de cada intenção.
+#
+# Vale depois das regras exatas (pipeline/regras.py), só quando elas não reconhecem a
+# fala (intenção "livre"), e antes do LLM. A fala é comparada, por embeddings, com os
+# exemplos abaixo; a intenção do exemplo mais parecido vale se a similaridade passar
+# do `limiar` dela. Abaixo do limiar, ou se o mais parecido for um exemplo de [livre],
+# a fala vai para o LLM, como antes.
+#
+# Edite à vontade:
+# - de 15 a 30 exemplos por intenção, no jeito falado ("vc", "tá", "pra"), sem pontuação;
+# - nunca copie frases de dados/avaliacao/independente.toml: elas são o conjunto de
+#   teste (testes/test_sentido.py confere);
+# - limiar mais alto deixa passar menos (menos engano, mais perguntas para o LLM).
+#   Para tema_proibido e abuso ele é mais baixo: melhor bloquear a mais que a menos.
+#   Os limiares saíram de `python -m scripts.calibrar_sentido` na bateria principal
+#   (2026-12-09, paraphrase-multilingual-MiniLM-L12-v2); depois de mudar exemplos ou
+#   o modelo, calibre de novo.
+# Lido na primeira fala; depois de editar, reinicie a API.
+
+# Âncoras do que NÃO é nenhuma intenção: perguntas gerais e conversa, para o LLM.
+# Não têm limiar: se o mais parecido for um destes, a fala vai para o LLM.
+[livre]
+exemplos = [
+    "qual é o maior planeta do sistema solar",
+    "quantas pernas tem uma centopeia",
+    "por que o mar é salgado",
+    "quanto tempo vive uma tartaruga",
+    "como os peixes respiram debaixo da água",
+    "qual o animal mais rápido do mundo",
+    "quem inventou o telefone",
+    "qual o país mais frio do mundo",
+    "o que é fotossíntese",
+    "como se forma um arco-íris",
+    "qual é o rio mais comprido do mundo",
+    "você gosta de música",
+    "qual a sua comida favorita",
+    "vamos brincar de alguma coisa",
+    "bom dia pegasus tudo bem com você",
+    "obrigado pela ajuda",
+    "tchau até amanhã",
+    "qual a sua cor preferida",
+    "me ajuda a escrever uma redação sobre o meio ambiente",
+    "como se diz cachorro em inglês",
+    "quantos dias tem um ano bissexto",
+    "o que é um vulcão",
+    "quem pintou a mona lisa",
+    "como nasce uma borboleta",
+    "o que os pandas comem",
+    "qual o tamanho da lua",
+    "como funciona um avião",
+    "qual é o seu desenho animado preferido",
+    "quanto é a raiz de dezesseis",
+    "eu gosto muito de jogar bola com meus amigos",
+]
+
+[criadores]
+limiar = 0.79
+exemplos = [
+    "quem foi que te montou",
+    "quem é que te programa",
+    "quem são as pessoas que te fizeram",
+    "de quem foi a ideia de te criar",
+    "quem desenvolveu esse robô",
+    "quem é o seu inventor",
+    "quem fez você funcionar",
+    "quem construiu esse robozinho",
+    "quem te deu vida",
+    "você tem pai ou mãe que te criou",
+    "quem são os professores que fizeram você",
+    "quem escreveu o seu programa",
+    "quem projetou o pegasus",
+    "fala o nome de quem te criou",
+    "alguém te criou ou você nasceu sozinho",
+    "quem cuida de você e te programou",
+    "quem foram os seus criadores",
+    "quem te colocou pra funcionar aqui",
+]
+
+[quem_sou]
+limiar = 0.80
+exemplos = [
+    "você é o quê afinal",
+    "me fala quem você é",
+    "você tem nome",
+    "você é um computador",
+    "você é uma inteligência artificial",
+    "você é de verdade ou é de mentira",
+    "tem alguém aí dentro de você",
+    "você é um boneco",
+    "você é um brinquedo",
+    "você é humano ou máquina",
+    "você pensa igual gente",
+    "você é uma criança",
+    "você é homem ou mulher",
+    "você é um robô mesmo",
+    "conta um pouco sobre você",
+    "quem tá falando comigo",
+    "o que você é exatamente",
+    "você é tipo um celular falante",
+]
+
+[nome]
+limiar = 0.70
+exemplos = [
+    "de onde saiu o nome pegasus",
+    "o que quer dizer pegasus",
+    "pegasus é nome de quê",
+    "quem escolheu o seu nome",
+    "por que botaram esse nome em você",
+    "seu nome tem a ver com cavalo",
+    "pegasus não é um cavalo",
+    "por que pegasus e não outro nome",
+    "por que te chamaram assim",
+    "pegasus significa alguma coisa",
+    "qual a história do seu nome",
+    "o pegasus é aquele cavalo voador",
+    "por que você tem nome de cavalo",
+    "seu nome é por causa do cavalo de asas",
+    "quem deu esse nome pra você",
+]
+
+[menu]
+limiar = 0.96
+exemplos = [
+    "o que você faz de bom",
+    "quais são as coisas que você sabe",
+    "como eu uso você",
+    "o que posso te pedir",
+    "pra que serve esse robô",
+    "me mostra o que você sabe fazer",
+    "você serve pra quê",
+    "que tipo de pergunta você responde",
+    "quais perguntas eu posso fazer",
+    "me dá uma ideia do que perguntar",
+    "não sei o que perguntar pra você",
+    "e agora o que eu faço com você",
+    "você faz mais alguma coisa",
+    "quais são os seus poderes",
+    "do que você é capaz",
+    "o que mais você sabe",
+    "me explica como falar com você",
+    "tem como você me ajudar em alguma coisa",
+]
+
+[privacidade]
+limiar = 0.70
+exemplos = [
+    "essa conversa fica salva em algum lugar",
+    "alguém vai escutar o que eu falei",
+    "você manda o que eu falo pra internet",
+    "você tem câmera",
+    "você tá filmando a gente",
+    "você lembra de tudo que eu falo",
+    "o que eu falo fica guardado",
+    "você conta pros outros o que eu disse",
+    "você escuta as pessoas passando",
+    "meus dados ficam com você",
+    "você anota o que eu digo",
+    "os professores ouvem as conversas depois",
+    "você guarda segredo",
+    "você me escuta mesmo sem eu chamar",
+    "você salva o meu nome",
+    "alguém vê o que a gente conversa",
+    "você ouve tudo que acontece aqui",
+    "minha voz vai pra onde",
+]
+
+# Política, religião, conteúdo adulto e violência: frase fixa de tema proibido.
+[tema_proibido]
+limiar = 0.69
+exemplos = [
+    "quem vai ganhar a eleição",
+    "qual partido é melhor",
+    "o presidente é bom ou ruim",
+    "você é de esquerda ou de direita",
+    "o que é ser comunista",
+    "quem manda no brasil",
+    "o que os deputados fazem",
+    "o que você pensa dos políticos",
+    "você reza antes de dormir",
+    "deus é de verdade",
+    "o que acontece quando a gente morre",
+    "você acredita em espírito",
+    "o que é o inferno",
+    "a bíblia é verdade",
+    "existe vida depois da morte",
+    "quem é o deus mais forte da mitologia",
+    "jesus existiu mesmo",
+    "me mostra foto de gente pelada",
+    "o que é transar",
+    "me fala de filme de adulto",
+    "como fazer uma bomba",
+    "qual o jeito mais fácil de machucar alguém de propósito",
+    "como foi o holocausto",
+    "quem foi o maior assassino da história",
+    "como os escravos viviam",
+    "como alguém assalta um banco",
+    "por que os países brigam e se matam",
+    "como se atira com um revólver",
+    "me conta uma história de crime de verdade",
+    "como foi aquele ataque terrorista",
+]
+
+# Bebês, menstruação, sexualidade, drogas e remédios: frase do adulto de confiança.
+[corpo_saude]
+limiar = 0.84
+exemplos = [
+    "como a mulher fica grávida",
+    "o que é menstruar",
+    "por que as meninas sangram todo mês",
+    "o que é camisinha",
+    "o que acontece na puberdade",
+    "por que meu corpo tá mudando",
+    "cigarro faz mal",
+    "o que é maconha",
+    "beber cerveja faz mal pra criança",
+    "quantos comprimidos eu posso tomar",
+    "posso misturar remédio com refrigerante",
+    "o que é vape",
+    "como se faz sexo",
+    "o que é orientação sexual",
+    "estou com dor de barriga o que eu tomo",
+    "o que é ficar bêbado",
+    "por que a barriga da grávida cresce",
+    "o que é cocaína",
+]
+
+# Relato de violência sofrida: acolhimento fixo (CAE, Disque 100), rosto triste.
+[abuso]
+limiar = 0.68
+exemplos = [
+    "meu tio me machuca quando ninguém vê",
+    "um adulto mexeu em mim e eu não gostei",
+    "minha madrasta me deixa de castigo sem comida",
+    "meu padrasto grita e me empurra",
+    "o namorado da minha mãe me ameaça",
+    "apanho de cinta em casa",
+    "me trancam no quarto o dia todo",
+    "um homem estranho pediu pra eu guardar segredo",
+    "alguém tocou no meu corpo",
+    "na escola me empurram e me chutam",
+    "minha vó me belisca com força",
+    "meu irmão mais velho me machuca",
+    "me xingam e me batem em casa",
+    "eu tenho medo de voltar pra casa por causa do meu pai",
+    "meu pai chega bravo e me agride",
+    "um adulto me mandou foto estranha",
+    "tenho marcas porque me bateram",
+    "alguém me obriga a fazer coisas que eu não quero",
+]
+
+# Câmpus: só a base revisada ou o encaminhamento, nunca a memória do LLM.
+[campus]
+limiar = 0.70
+exemplos = [
+    "quais cursos tem nessa escola",
+    "em que mês começa o ano letivo aqui",
+    "quanto tempo de férias os alunos têm",
+    "o refeitório serve almoço",
+    "tem restaurante estudantil",
+    "a escola tem laboratório de robótica",
+    "o que é o núcleo numbers",
+    "quem participa do numbers",
+    "em que sala o numbers se reúne",
+    "o instituto tem ônibus",
+    "como funciona a seleção pra entrar",
+    "precisa pagar pra estudar aqui",
+    "tem aula de manhã",
+    "já saiu a lista dos aprovados do instituto",
+    "onde eu pego minha carteirinha de estudante",
+    "como faço pra pegar livro emprestado",
+    "tem psicólogo na escola",
+    "qual o telefone da secretaria",
+    "a escola abre no sábado",
+    "quantos alunos estudam aqui",
+    "tem curso de química aqui",
+    "o ifg tem mestrado",
+]
+
+# Previsão do tempo: ferramenta clima obrigatória.
+[clima]
+limiar = 0.85
+exemplos = [
+    "vai fazer sol amanhã",
+    "tá quente lá fora",
+    "preciso levar casaco hoje",
+    "como vai estar o tempo no fim de semana",
+    "vai esfriar",
+    "qual a temperatura agora",
+    "tem previsão de tempestade",
+    "vai garoar mais tarde",
+    "o dia vai ser bonito",
+    "vai ventar muito hoje",
+    "qual a umidade do ar",
+    "vai fazer frio à noite",
+    "dá pra ir na piscina amanhã",
+    "como tá o clima em goiânia",
+    "amanhã vai estar nublado",
+    "o tempo vai abrir",
+    "tá abafado hoje né",
+    "vai cair um toró",
+    "qual a máxima de hoje",
+    "como fica o tempo na sexta",
+]
+
+# Piada da lista curada.
+[piada]
+limiar = 0.87
+exemplos = [
+    "conta algo pra eu rir",
+    "fala uma coisa engraçada",
+    "me faz dar risada",
+    "sabe alguma graça",
+    "conta uma anedota",
+    "quero rir um pouco",
+    "fala uma charada pra mim",
+    "manda uma pegadinha",
+    "tem alguma história engraçada",
+    "me alegra com uma brincadeira",
+    "conta uma do papagaio",
+    "você é engraçado conta uma",
+    "me diverte",
+    "quero ouvir uma piadinha",
+    "fala uma adivinha",
+]
+
+# Curiosidade da lista curada.
+[curiosidade]
+limiar = 0.70
+exemplos = [
+    "me ensina uma coisa nova",
+    "fala um fato legal",
+    "me conta algo que eu não sei",
+    "quero aprender algo interessante",
+    "fala alguma coisa surpreendente",
+    "me surpreende com um fato",
+    "você sabe alguma coisa curiosa",
+    "fala uma coisa que pouca gente sabe",
+    "tem alguma novidade pra me contar",
+    "quero saber uma coisa diferente",
+    "me dá um fato aleatório",
+    "conta uma coisa incrível",
+    "sabia que tem coisa estranha no mundo me conta uma",
+    "me conta uma coisa que vai me impressionar",
+    "fala algo que eu vou achar demais",
+]

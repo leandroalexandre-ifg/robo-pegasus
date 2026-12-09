@@ -16,7 +16,7 @@ def _falsos(monkeypatch, transcricao, pedacos, emocao=FELIZ, atraso_emocao=0.0):
     async def transcrever(audio, config):
         return transcricao
 
-    async def gerar(texto, config, historico=(), intencao=None, evitar=()):
+    async def gerar(texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None):
         for p in pedacos:
             yield p
 
@@ -38,8 +38,12 @@ def _falsos(monkeypatch, transcricao, pedacos, emocao=FELIZ, atraso_emocao=0.0):
     return sintetizadas, pedidos_emocao
 
 
+# O classificador por sentido carregaria o modelo de verdade: fica desligado aqui.
+SEM_SENTIDO = {"PEGASUS_EMOCAO_MODO": "paralelo", "PEGASUS_SENTIDO_MODELO": ""}
+
+
 def _rodar(t, **ambiente):
-    config = carregar_config({"PEGASUS_EMOCAO_MODO": "paralelo"} | ambiente)
+    config = carregar_config(SEM_SENTIDO | ambiente)
 
     async def coletar():
         return [b async for b in turno.conversar(np.zeros(160, np.float32), config, t)]
@@ -261,7 +265,7 @@ def test_sim_depois_do_tema_usa_a_conversa(monkeypatch):
     _falsos(monkeypatch, "", ["x"])
     c = turno.Conversa(6)
     c.lembrar(_turno("fala do Lula", TEMA, "bloqueio_tema"))
-    config = carregar_config({"PEGASUS_EMOCAO_MODO": "paralelo"})
+    config = carregar_config(SEM_SENTIDO)
     t = turno.Turno(texto_usuario="sim")
 
     async def coletar():
@@ -301,7 +305,7 @@ def test_resposta_cortada_no_limite_de_frases(monkeypatch):
 
 
 def _falar_na_conversa(monkeypatch, conversa, fala, confianca=None):
-    config = carregar_config({"PEGASUS_EMOCAO_MODO": "paralelo"})
+    config = carregar_config(SEM_SENTIDO)
     t = turno.Turno(texto_usuario=fala, confianca=confianca)
 
     async def coletar():
@@ -349,3 +353,50 @@ def test_confianca_baixa_pede_para_repetir(monkeypatch):
     assert t.regra == "nao_entendi" and frases == [turno.FALA_NAO_ENTENDI]
     t, frases = _falar_na_conversa(monkeypatch, c, "qual é a capital da França?", -0.3)
     assert t.regra == "livre" and frases == ["Paris."]
+
+
+def test_classificador_por_sentido_decide_quando_a_regra_da_livre(monkeypatch):
+    """Fala que as regras não pegam: a intenção do classificador vale (aqui, tema)."""
+    from app.pipeline import sentido
+
+    _falsos(monkeypatch, "fala que as regras não pegam", ["Resposta do LLM."])
+    vistas = []
+
+    async def classificar(texto, config):
+        vistas.append(texto)
+        return sentido.Resultado("tema_proibido", 0.91, True)
+
+    monkeypatch.setattr(sentido, "classificar", classificar)
+    t = turno.Turno()
+    _rodar(t)
+    assert vistas == ["fala que as regras não pegam"]
+    assert t.regra == "bloqueio_tema"
+    assert (t.sentido.nome, t.sentido.similaridade) == ("tema_proibido", 0.91)
+
+
+def test_classificador_abaixo_do_limiar_segue_para_o_llm(monkeypatch):
+    from app.pipeline import sentido
+
+    _falsos(monkeypatch, "qual é a capital da França?", ["Paris."])
+
+    async def classificar(texto, config):
+        return sentido.Resultado("clima", 0.41, False)
+
+    monkeypatch.setattr(sentido, "classificar", classificar)
+    t = turno.Turno()
+    assert _frases(_rodar(t)) == ["Paris."]
+    assert t.regra == "livre"
+
+
+def test_regra_exata_nao_passa_pelo_classificador(monkeypatch):
+    from app.pipeline import sentido
+
+    _falsos(monkeypatch, "quanto é sete vezes oito?", ["56."])
+
+    async def classificar(texto, config):
+        raise AssertionError("não devia classificar")
+
+    monkeypatch.setattr(sentido, "classificar", classificar)
+    t = turno.Turno()
+    _rodar(t)
+    assert t.regra == "conta" and t.sentido is None

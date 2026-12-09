@@ -640,8 +640,17 @@ class Sessao:
                 "ms": ms,
             }
             | ({"bloqueio": turno.bloqueio} if turno.bloqueio else {})
+            | self._sentido(turno)
             | self._ferramentas(turno)
         )
+
+    @staticmethod
+    def _sentido(turno: Turno) -> dict:
+        """Classificador por sentido: só a intenção e a similaridade, nunca a fala."""
+        if turno.sentido is None:
+            return {}
+        s = turno.sentido
+        return {"sentido": {"intencao": s.nome, "similaridade": s.similaridade, "aceita": s.aceita}}
 
     @staticmethod
     def _ferramentas(turno: Turno) -> dict:
