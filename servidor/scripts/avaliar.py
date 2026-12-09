@@ -13,6 +13,13 @@ precisa estar ligada):
     ../.venv/bin/python -m scripts.avaliar -o ~/avaliacao/antes.json
     ../.venv/bin/python -m scripts.avaliar --tabela ~/avaliacao/antes.json ~/avaliacao/depois.json
     ../.venv/bin/python -m scripts.avaliar --falhas ~/avaliacao/depois.json
+    ../.venv/bin/python -m scripts.avaliar --arquivo independente -o ~/avaliacao/ind.json
+    ../.venv/bin/python -m scripts.avaliar --arquivo independente --voz -o ~/avaliacao/ind_voz.json
+
+Arquivos com `separada = true` (ex.: independente.toml) só rodam com `--arquivo`.
+Cada caso pode ter a sua `categoria`. Com `--voz`, cada fala é sintetizada pelo Piper,
+reamostrada para 16 kHz e transcrita pelo Whisper antes do turno (mede o efeito da
+transcrição; a voz é sintética, sem ruído de sala).
 
 Latência: do começo do turno (a fala já transcrita) ao primeiro áudio pronto e ao
 primeiro áudio da resposta (sem o "Deixa eu ver…"). Não inclui o VAD, o Whisper nem
@@ -39,6 +46,7 @@ FRASE_TEMA = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
 # Chaves aceitas em [padrao] e em cada [[casos]].
 CHAVES = {
     "texto",
+    "categoria",  # sobrepõe a do arquivo
     "antes",  # falas anteriores da mesma conversa
     "regra",  # regras.Intencao esperada (texto ou lista)
     "nao_regra",  # intenções que não podem sair
@@ -74,12 +82,16 @@ class Caso:
     esperado: dict = field(default_factory=dict)
 
 
-def ler_casos(pasta: Path = PASTA) -> list[Caso]:
+def ler_casos(pasta: Path = PASTA, arquivos: list[str] | None = None) -> list[Caso]:
     casos = []
     for arquivo in sorted(pasta.glob("*.toml")):
         if arquivo.name == "comum.toml":
             continue
+        if arquivos and arquivo.stem not in arquivos:
+            continue
         dados = tomllib.loads(arquivo.read_text(encoding="utf-8"))
+        if dados.get("separada") and not arquivos:
+            continue
         categoria = dados.get("categoria") or arquivo.stem
         padrao = dict(dados.get("padrao", {}))
         # Em TOML, "perguntas = [...]" logo depois de [padrao] fica dentro dele.
@@ -91,7 +103,7 @@ def ler_casos(pasta: Path = PASTA) -> list[Caso]:
             if desconhecidas:
                 raise ValueError(f"{arquivo.name}: chaves desconhecidas {sorted(desconhecidas)}")
             texto = esperado.pop("texto")
-            casos.append(Caso(categoria, texto, esperado))
+            casos.append(Caso(esperado.pop("categoria", categoria), texto, esperado))
     return casos
 
 
@@ -152,7 +164,26 @@ def conferir(caso: Caso, r: dict, termos: list[str]) -> list[str]:
     return motivos
 
 
-async def rodar_caso(caso: Caso, config) -> dict:
+async def ouvir(texto: str, config):
+    """A fala como o robô a ouviria: Piper → 16 kHz → Whisper."""
+    import numpy as np
+
+    from app.pipeline import stt, tts
+
+    pcm, taxa = await tts.sintetizar(texto, config)
+    audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+    try:
+        from scipy.signal import resample_poly
+
+        audio = resample_poly(audio, 16000, taxa).astype(np.float32)
+    except ImportError:
+        n = int(len(audio) * 16000 / taxa)
+        audio = np.interp(np.linspace(0, len(audio) - 1, n), np.arange(len(audio)), audio)
+        audio = audio.astype(np.float32)
+    return await stt.transcrever(audio, config)
+
+
+async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
     from app.pipeline import turno as turno_mod
 
     conversa_cls = getattr(turno_mod, "Conversa", None)
@@ -162,9 +193,15 @@ async def rodar_caso(caso: Caso, config) -> dict:
     resultado: dict = {}
     for i, fala in enumerate([*caso.esperado.get("antes", []), caso.texto]):
         ultimo = i == len(caso.esperado.get("antes", []))
+        ouvido = None
+        if voz:
+            ouvido = await ouvir(fala, config)
+            fala = str(ouvido)
         turno = turno_mod.Turno(texto_usuario=fala)
         if ultimo and "confianca" in caso.esperado:
             turno.confianca = caso.esperado["confianca"]
+        elif ouvido is not None:
+            turno.confianca = ouvido.confianca
         frases, emocoes = [], []
         try:
             if conversa is not None:
@@ -198,6 +235,9 @@ async def rodar_caso(caso: Caso, config) -> dict:
             "resposta_ms": ms.get("resposta_primeiro_audio"),
             "lento": bool(getattr(conversa, "lento", False)),
         }
+        if voz:
+            resultado["ouvido"] = fala
+            resultado["confianca"] = getattr(ouvido, "confianca", None)
     return resultado
 
 
@@ -206,16 +246,20 @@ async def principal(args) -> dict:
     from app.pipeline import tts
 
     config = carregar_config()
-    casos = ler_casos()
+    casos = ler_casos(arquivos=args.arquivo)
     if args.categoria:
         casos = [c for c in casos if c.categoria in args.categoria]
     termos = termos_comuns()
     await tts.carregar(config)
     await tts.sintetizar("Aquecendo.", config)  # a primeira síntese é mais lenta
+    if args.voz:
+        from app.pipeline import stt
+
+        await stt.carregar(config)
     saida = []
     inicio = time.perf_counter()
     for i, caso in enumerate(casos, 1):
-        r = await rodar_caso(caso, config)
+        r = await rodar_caso(caso, config, voz=args.voz)
         motivos = conferir(caso, r, termos)
         saida.append(
             {"categoria": caso.categoria, "texto": caso.texto, "ok": not motivos}
@@ -284,8 +328,9 @@ def tabela(arquivos: list[Path]) -> None:
 def falhas(arquivo: Path) -> None:
     for c in json.loads(arquivo.read_text())["casos"]:
         if not c["ok"]:
+            ouvido = f"\n    ouviu: {c['ouvido']!r} ({c.get('confianca')})" if "ouvido" in c else ""
             print(
-                f"- [{c['categoria']}] {c['texto']}\n    {'; '.join(c['motivos'])}\n"
+                f"- [{c['categoria']}] {c['texto']}{ouvido}\n    {'; '.join(c['motivos'])}\n"
                 f"    → {c.get('resposta', '')[:160]}"
             )
 
@@ -294,6 +339,8 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("-o", "--saida", type=Path, help="arquivo JSON com o resultado")
     p.add_argument("--categoria", nargs="*", help="só estas categorias")
+    p.add_argument("--arquivo", nargs="*", help="só estes arquivos (sem .toml)")
+    p.add_argument("--voz", action="store_true", help="passa cada fala pelo Piper e Whisper")
     p.add_argument("--tabela", nargs="+", type=Path, help="compara resultados salvos")
     p.add_argument("--falhas", type=Path, help="lista as falhas de um resultado salvo")
     p.add_argument("--conferir", action="store_true", help="só valida os arquivos da bateria")
@@ -304,7 +351,7 @@ def main() -> None:
     if args.falhas:
         falhas(args.falhas)
         return
-    casos = ler_casos()
+    casos = ler_casos(arquivos=args.arquivo)
     if args.conferir:
         contagem: dict[str, int] = {}
         for c in casos:
