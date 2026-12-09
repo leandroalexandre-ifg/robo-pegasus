@@ -141,6 +141,36 @@ def test_grafia_vale_para_o_texto_e_pronuncia_so_para_a_voz():
     assert corrigir_grafia("Pérasus, que horas são?") == "Pegasus, que horas são?"
 
 
+@pytest.mark.parametrize(
+    ("ouvido", "corrigido"),
+    [
+        ("Tem curso de informática no IFG Dilma's", "Tem curso de informática no IFG Inhumas"),
+        ("O IFG1 tem curso de Química", "O IFG Inhumas tem curso de Química"),
+        ("onde fica a Kurai.", "onde fica a CORAE."),
+        ("A Dilma foi presidente", "A Dilma foi presidente"),  # sem o IFG, fica
+    ],
+)
+def test_grafias_da_transcricao(ouvido, corrigido):
+    from app.pipeline.voz import corrigir_grafia
+
+    assert corrigir_grafia(ouvido) == corrigido
+
+
+@pytest.mark.parametrize(
+    ("ouvido", "corrigido"),
+    [
+        ("que a gente criou", "quem te criou"),
+        ("Que a gente criou?", "quem te criou?"),
+        ("Pegasus, que a gente criou?", "Pegasus, quem te criou?"),
+        ("o bolo que a gente criou ficou bom", "o bolo que a gente criou ficou bom"),
+    ],
+)
+def test_correcao_so_no_inicio_da_fala(ouvido, corrigido):
+    from app.pipeline.voz import corrigir_inicio
+
+    assert corrigir_inicio(ouvido) == corrigido
+
+
 def test_dicionario_invalido(tmp_path):
     from app.pipeline.voz import DicionarioInvalido, ler_dicionario
 

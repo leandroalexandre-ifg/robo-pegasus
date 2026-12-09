@@ -270,7 +270,7 @@ _SUBSTITUICOES: list[tuple[re.Pattern, Callable[[re.Match], str]]] = [
 
 
 DICIONARIO = Path(__file__).parents[1] / "persona" / "pronuncias.toml"
-_SECOES = ("grafias", "pronuncias")
+_SECOES = ("grafias", "pronuncias", "inicio_da_fala")
 _trocas: dict[str, tuple[re.Pattern, dict[str, str]] | None] = {}
 
 
@@ -312,6 +312,22 @@ def _trocar(secao: str, texto: str) -> str:
         return texto
     padrao, tabela = troca
     return padrao.sub(lambda m: tabela[m.group(0).casefold()], texto)
+
+
+def corrigir_inicio(texto: str) -> str:
+    """A transcrição com as trocas de [inicio_da_fala], só no começo da fala."""
+    if "inicio_da_fala" not in _trocas:
+        _trocar("grafias", "")  # carrega o dicionário
+    if not (troca := _trocas.get("inicio_da_fala")):
+        return texto
+    padrao, tabela = troca
+    # Depois da pontuação e do chamamento ("Ei, Pegasus, que a gente criou?").
+    m = re.match(r"\W*(?:(?:ei|oi|ô)\W+)?(?:pegasus\W+)?", texto, re.IGNORECASE)
+    inicio = m.end() if m else 0
+    m = padrao.match(texto, inicio)
+    if m is None:
+        return texto
+    return texto[:inicio] + tabela[m.group(0).casefold()] + texto[m.end() :]
 
 
 def corrigir_grafia(texto: str) -> str:

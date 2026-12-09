@@ -10,6 +10,32 @@
 "Goias" = "Goiás"       # sem acento, o espeak lê "GÓias"
 "Pérasus" = "Pegasus"   # o Whisper ouviu assim a voz do Piper (2026-12-09)
 "Perasus" = "Pegasus"
+# O Whisper ouviu "IFG de Inhumas" como "IFG Dilma's" e "IFG Inhumas" como "IFG1"
+# (2026-12-09). Só com o IFG na frente: "Dilma" sozinha não é trocada.
+"IFG Dilma's" = "IFG Inhumas"
+"IFG Dilmas" = "IFG Inhumas"
+"IFG Dilma" = "IFG Inhumas"
+"IFG de Dilma's" = "IFG de Inhumas"
+"IFG de Dilma" = "IFG de Inhumas"
+"IFG1" = "IFG Inhumas"
+"Inumas" = "Inhumas"
+"Inhumãs" = "Inhumas"
+"In humas" = "Inhumas"
+"Enumas" = "Inhumas"
+# CORAE ouvida como "Kurai" (2026-12-09) e variantes.
+"Kurai" = "CORAE"
+"Kuraí" = "CORAE"
+"Korai" = "CORAE"
+"Corai" = "CORAE"
+"Coraí" = "CORAE"
+"Curai" = "CORAE"
+"Coraê" = "CORAE"
+"Korae" = "CORAE"
+
+# Só na transcrição do Whisper e só no começo da fala ("que a gente criou" no meio de
+# uma frase pode ser isso mesmo).
+[inicio_da_fala]
+"que a gente criou" = "quem te criou"   # "quem te criou?" ouvido assim (2026-12-09)
 
 # Só a voz: o texto do tablet fica como está.
 [pronuncias]

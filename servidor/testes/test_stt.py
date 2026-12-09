@@ -50,3 +50,13 @@ def test_confianca_sobrevive_a_correcao_da_grafia(monkeypatch):
     monkeypatch.setattr(stt, "_transcrever", lambda *_: stt.Transcricao("oi Guiânia", -0.4))
     texto = asyncio.run(stt.transcrever(np.zeros(160, dtype=np.float32), carregar_config({})))
     assert texto == "oi Goiânia" and texto.confianca == -0.4
+
+
+def test_transcricao_corrige_o_inicio_da_fala(monkeypatch):
+    async def carregar(config):
+        return object()
+
+    monkeypatch.setattr(stt, "carregar", carregar)
+    monkeypatch.setattr(stt, "_transcrever", lambda *_: stt.Transcricao("Que a gente criou?", -0.3))
+    texto = asyncio.run(stt.transcrever(np.zeros(160, np.float32), carregar_config({})))
+    assert texto == "quem te criou?" and texto.confianca == -0.3
