@@ -138,6 +138,7 @@ def test_grafia_vale_para_o_texto_e_pronuncia_so_para_a_voz():
     from app.pipeline.voz import corrigir_grafia
 
     assert corrigir_grafia("Guiânia, IFG e Pegasus") == "Goiânia, IFG e Pegasus"
+    assert corrigir_grafia("Pérasus, que horas são?") == "Pegasus, que horas são?"
 
 
 def test_dicionario_invalido(tmp_path):

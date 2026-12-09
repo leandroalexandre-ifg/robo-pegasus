@@ -8,6 +8,8 @@
 "Guiânia" = "Goiânia"   # o 9B escreveu assim (2026-12-02)
 "Goiania" = "Goiânia"   # sem acento, o espeak lê "goianÍa"
 "Goias" = "Goiás"       # sem acento, o espeak lê "GÓias"
+"Pérasus" = "Pegasus"   # o Whisper ouviu assim a voz do Piper (2026-12-09)
+"Perasus" = "Pegasus"
 
 # Só a voz: o texto do tablet fica como está.
 [pronuncias]
