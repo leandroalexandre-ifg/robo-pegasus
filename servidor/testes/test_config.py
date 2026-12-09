@@ -92,15 +92,15 @@ def test_resumo_publico_sem_segredos():
         "memoria_s": 180.0,
         "log_turnos": resumo["log_turnos"],
         "whisper": "large-v3-turbo, cuda (GPU1), float16",
-        "sentido": SENTIDO_MODELO,
+        "sentido": "desligado",
         "emocao_espera_ms": 1000,
     }
     assert "segredo" not in repr(resumo)
     assert "emocao_espera_ms" not in resumo_publico(carregar_config({}))
 
 
-def test_classificador_por_sentido():
-    assert carregar_config({}).sentido_modelo == SENTIDO_MODELO
-    desligado = carregar_config({"PEGASUS_SENTIDO_MODELO": ""})
-    assert desligado.sentido_modelo == ""
-    assert resumo_publico(desligado)["sentido"] == "desligado"
+def test_classificador_por_sentido_desligado_por_padrao():
+    assert carregar_config({}).sentido_modelo == ""
+    assert resumo_publico(carregar_config({}))["sentido"] == "desligado"
+    ligado = carregar_config({"PEGASUS_SENTIDO_MODELO": SENTIDO_MODELO})
+    assert resumo_publico(ligado)["sentido"] == SENTIDO_MODELO
