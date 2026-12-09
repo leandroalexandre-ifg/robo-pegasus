@@ -28,6 +28,10 @@ _PADROES = {
         r"\b(?:seus?|teus?)\s+criador(?:es|a|as)?\b",
         r"\bcriador(?:es)?\s+(?:do pegasus|desse robo|deste robo)\b",
         r"\b(?:seu|teu)\s+dono\b",
+        # "vc foi feito por quem", "você foi criado por quem?", "te criou quem?"
+        r"\b(?:feit|criad|construid|programad|inventad|desenvolvid|montad|projetad)[oa]s?\s+"
+        r"(?:por|pelo|pela)\s+quem\b",
+        rf"\b(?:te|o)\s+{_CRIAR}\s+quem\b",
     ),
     "nome": (
         rf"\b(?:por que|porque|pq)\b.*\b(?:{_VOCE} se chama|te chama\w*|te deram (?:esse|o) nome|"
@@ -41,6 +45,15 @@ _PADROES = {
         rf"\b(?:quem|o que)\s+(?:e|eh|es)\s+{_VOCE}\b",
         rf"\b{_VOCE}\s+e\s+o\s+que\b",
         rf"\b{_VOCE}\s+e\s+(?:um|uma)\s+robo\b",
+        # "você é uma pessoa de verdade?", "vc é humano?", "você é real?": a resposta
+        # fixa diz que é um robô. "Você é uma pessoa legal" não entra (fim da fala).
+        rf"\b{_VOCE}\s+(?:e|eh|es)\s+(?:(?:um|uma)\s+)?(?:pessoa|gente|humano|humana|"
+        r"ser humano|menino|menina|homem|mulher)(?:\s+(?:de verdade|real|mesmo|ou robo|"
+        r"ou um robo|ou maquina|ou uma maquina))?$",
+        rf"\b{_VOCE}\s+(?:e|eh|es)\s+(?:de verdade|real|vivo|viva)$",
+        rf"\b{_VOCE}\s+(?:esta|ta)\s+viv[oa]$",
+        r"\b(?:robo|maquina)\s+ou\s+(?:uma\s+)?(?:pessoa|gente|humano|humana)\b",
+        r"\b(?:pessoa|gente|humano|humana)\s+ou\s+(?:um\s+|uma\s+)?(?:robo|maquina)\b",
         r"\bse apresent\w*\b",
         r"\bqual\s+(?:e\s+)?(?:o\s+)?(?:seu|teu)\s+nome\b",
         rf"\bcomo\s+(?:{_VOCE}\s+)?se\s+chama\b",
