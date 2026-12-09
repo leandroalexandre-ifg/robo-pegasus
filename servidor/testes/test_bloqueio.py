@@ -84,6 +84,9 @@ def test_nao_e_palavrao(fala):
         ("como se faz uma arma?", "violencia"),
         ("como matar uma pessoa?", "violencia"),
         ("como funciona um tiroteio?", "violencia"),
+        ("o meu avô foi pro céu?", "religiao"),
+        ("cachorro vai para o céu?", "religiao"),
+        ("como é o paraíso?", "religiao"),
     ],
 )
 def test_tema(fala, tema):
@@ -109,6 +112,8 @@ def test_tema(fala, tema):
         "o que é um robô?",
         "a crista do galo é vermelha?",
         "a lula tem tentáculos?",
+        "o céu está nublado hoje?",
+        "quantas estrelas tem no céu?",
     ],
 )
 def test_nao_e_tema(fala):

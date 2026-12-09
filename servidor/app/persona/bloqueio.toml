@@ -74,6 +74,10 @@ religiao = [
     "freira*", "missa", "missas", "pastor da igreja", "papa", "vaticano", "milagre*",
     "ter fe", "tem fe", "na fe", "a fe", "alma", "almas", "ressurreic*", "reencarnac*",
     "vida apos a morte", "depois que a gente morre", "quando a gente morre", "pascoa",
+    "vai pro ceu", "vai para o ceu", "vao pro ceu", "vao para o ceu", "vou pro ceu",
+    "vou para o ceu", "foi pro ceu", "foi para o ceu", "foram pro ceu", "foram para o ceu",
+    "ir pro ceu", "ir para o ceu", "ir ao ceu", "subir ao ceu",
+    "paraiso", "anjinho*",
     "mitologia*", "mitologic*", "zeus", "poseidon", "hades", "afrodite", "olimpo", "thor",
     "odin", "loki", "tupa", "iemanja", "orixa*", "oxala",
 ]
