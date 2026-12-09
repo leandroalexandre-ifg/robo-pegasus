@@ -27,6 +27,13 @@ _ENTRE = (
 )
 # "Droga!" como interjeição não é a pergunta sobre drogas.
 _INTERJEICAO_DROGA = re.compile(r"\b(?:que\s+)?droga\s*(?:[!.,…;]+|$)", re.IGNORECASE)
+# Sem pontuação (a transcrição nem sempre põe): "droga esqueci meu caderno". Vale no
+# começo da fala, se o que vem depois não fala da droga ("droga faz mal?", "droga é…").
+_DROGA_NO_COMECO = re.compile(
+    r"^(?:(?:ah|ai|ui|poxa|puxa|aff|af|que|o)\s+)*droga\s+"
+    r"(?!(?:e|eh|sao|faz|fazem|vicia|viciam|mata|matam|de|da|do|das|dos|pode|podem|tem|"
+    r"causa|causam|como|o|a|que|quando|onde|qual|quais|mesmo)\b)"
+)
 
 
 class ListaInvalida(ValueError):
@@ -158,7 +165,8 @@ def tema(texto: str) -> str | None:
 
 
 def saude(texto: str) -> bool:
-    return _busca(listas().saude, _preparar(_INTERJEICAO_DROGA.sub(" ", texto)))
+    t = _preparar(_INTERJEICAO_DROGA.sub(" ", texto))
+    return _busca(listas().saude, _DROGA_NO_COMECO.sub("", t))
 
 
 def abuso(texto: str) -> bool:

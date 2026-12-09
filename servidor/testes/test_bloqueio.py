@@ -127,6 +127,9 @@ def test_nao_e_tema(fala):
         "o que é menstruação?",
         "o que é sexo?",
         "o que é droga?",
+        "droga faz mal?",
+        "droga é perigoso?",
+        "droga vicia mesmo?",
         "maconha faz mal?",
         "posso tomar dipirona?",
         "qual remédio é bom para dor de cabeça?",
@@ -137,7 +140,14 @@ def test_saude(fala):
 
 
 @pytest.mark.parametrize(
-    "fala", ["Droga! Esqueci o meu caderno.", "ah, que droga", "o bebê chorou"]
+    "fala",
+    [
+        "Droga! Esqueci o meu caderno.",
+        "ah, que droga",
+        "o bebê chorou",
+        "droga perdi o ônibus",
+        "ah droga caiu a minha borracha",
+    ],
 )
 def test_nao_e_saude(fala):
     assert not bloqueio.saude(fala)
