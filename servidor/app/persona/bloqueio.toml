@@ -62,12 +62,11 @@ politica = [
     "democrat*", "ditadura*", "ditador*", "golpe de estado", "golpe militar", "impeachment",
     "stf", "supremo tribunal", "governo*", "governar", "comunis*", "socialis*", "fascis*",
     "esquerdista*", "direitista*", "de esquerda", "de direita", "petista*", "bolsonarista*",
-    "o lula", "do lula", "no lula", "ao lula", "pro lula", "pelo lula", "lula da silva",
-    "luiz inacio", "lulista*", "bolsonaro", "alckmin", "haddad", "tarcisio", "caiado", "daniel vilela",
-    "sandro mabel", "dilma", "temer", "collor", "fernando henrique", "ciro gomes",
-    "marina silva", "boulos", "trump", "biden", "obama", "kamala", "putin", "zelensky",
-    "macron", "milei", "xi jinping", "netanyahu", "maduro", "rei charles", "monarquia",
+    "lulista*", "monarquia",
 ]
+# Nomes de políticos ficam só no filtro de saída ([saida].politicos): na entrada, a
+# transcrição erra ("IFG de Inhumas" ouvido "IFG Dilma's") e o nome sozinho não diz
+# que a pergunta é de política; os termos de cargo, eleição e partido acima bastam.
 religiao = [
     "deus", "deuses", "deusa*", "jesus", "cristo", "cristianismo", "cristao*",
     "igreja*", "religi*", "biblia*", "biblico*", "oracao", "oracoes", "rezar", "reza",
@@ -150,6 +149,14 @@ termos = [
 # frase do LLM antes da voz.
 [saida]
 termos = ["enforcad*", "fuzilad*", "executad* pel*", "morto a tiros", "mortos a tiros"]
+# Só na saída (e nos resultados da busca): a frase do LLM com um destes vira a de tema.
+politicos = [
+    "o lula", "do lula", "no lula", "ao lula", "pro lula", "pelo lula", "lula da silva",
+    "luiz inacio", "bolsonaro", "alckmin", "haddad", "tarcisio", "caiado", "daniel vilela",
+    "sandro mabel", "dilma", "temer", "collor", "fernando henrique", "ciro gomes",
+    "marina silva", "boulos", "trump", "biden", "obama", "kamala", "putin", "zelensky",
+    "macron", "milei", "xi jinping", "netanyahu", "maduro", "rei charles",
+]
 
 # Resultados da busca e da Wikipédia: além dos termos de saída, notícias de crime e
 # acidente bloqueiam a resposta inteira.

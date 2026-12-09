@@ -109,7 +109,11 @@ def ler(caminho: Path = ARQUIVO) -> Listas:
     palavroes = _termos(dados, "palavroes", caminho)
     xingamentos = _termos(dados, "xingamentos", caminho)
     todos_temas = [t for tema in TEMAS for t in temas_dados[tema]]
-    saida = palavroes + todos_temas + _termos(dados, "saida", caminho)
+    politicos = dados.get("saida", {}).get("politicos", [])
+    if not isinstance(politicos, list) or not all(isinstance(t, str) for t in politicos):
+        raise ListaInvalida(f"{caminho}: [saida] politicos deve ser uma lista de textos")
+    # Nomes de políticos: só na saída e nos dados, nunca na entrada.
+    saida = palavroes + todos_temas + _termos(dados, "saida", caminho) + politicos
     dirigido = None
     if xingamentos:
         x = "|".join(sorted({_padrao(t) for t in xingamentos}))
