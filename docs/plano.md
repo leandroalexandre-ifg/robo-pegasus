@@ -24,7 +24,13 @@ Até agora, as medidas de ativação e latência usaram voz sintética (Piper) o
 
 Os itens marcados com **A decidir** dependem de quem coordena o piloto.
 
-**Antes do piloto (pendências da 5b):** revisar piadas e curiosidades (`python -m scripts.revisar piadas`, `… curiosidades`; nenhuma está aprovada, e o robô avisa que ainda está escolhendo), revisar os fatos coletados (`… fatos`), preencher `dados/conhecimento/orientacao/fatos_manuais.toml` (onde fica cada lugar), conferir os setores de `encaminhamento.toml`, decidir sobre o timer de coleta e rodar a bateria (`python -m scripts.avaliar`).
+**Antes do piloto (pendências da 5b):** revisar piadas e curiosidades (`python -m scripts.revisar piadas`, `… curiosidades`; nenhuma está aprovada, e o robô avisa que ainda está escolhendo), revisar os fatos coletados (`… fatos`), preencher `dados/conhecimento/orientacao/fatos_manuais.toml` (onde fica cada lugar), conferir os setores de `encaminhamento.toml`, decidir sobre o timer de coleta e rodar a bateria (`python -m scripts.avaliar`). Preencher e aprovar o fato `diretor_geral` (`dados/conhecimento/campus/fatos_manuais.toml`).
+
+**Depois do piloto (classificador por sentido, desligado desde 2026-12-09; ver `docs/ferramentas.md`):**
+
+- Corrigir a calibração (`scripts/calibrar_sentido.py`): pergunta da bateria sem regra esperada (atualidade, parte da fronteira) conta como livre. Assim o limiar de tema sobe para 0,83 ou mais.
+- Revisar os exemplos de `tema_proibido` em `persona/intencoes.toml`: tirar os genéricos ("quem manda no brasil") e acrescentar âncoras livres de esporte, TV e história, sem usar frases da bateria independente.
+- Escrever um conjunto de variações (60 a 100 paráfrases novas, separado da bateria independente) e medir se o classificador acerta algo além das regras. Só religar (`PEGASUS_SENTIDO_MODELO`) com ganho medido e sem falso positivo novo. Usar as falas reais do piloto (só a intenção registrada) para escolher as intenções que mais faltam.
 
 ### 1. Local
 
