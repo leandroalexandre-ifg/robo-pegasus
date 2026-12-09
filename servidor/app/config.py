@@ -96,6 +96,12 @@ class Config:
     sentido_threads: int = 4
 
 
+# Vocabulário que o Whisper deve esperar (initial_prompt). Medido em 2026-12-09 com o
+# mesmo áudio do Piper (bateria principal + independente, 420 frases): com o câmpus, a
+# regra certa sai em 404, contra 400 só com "robô, Pegasus" (NumbERS, CORAE, IFG Inhumas,
+# "foda-se", "o quê?"); sem "Inhumas" e "câmpus", também 400.
+WHISPER_PROMPT = "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus"
+
 # Classificador por sentido: modelo medido e calibrado (licença e medições em
 # docs/licencas.md e docs/ferramentas.md). Desligado por padrão desde 2026-12-09: na
 # 1ª medição só deu falsos positivos. Para ligar: PEGASUS_SENTIDO_MODELO=<este nome>.
@@ -154,7 +160,7 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         whisper_cache=Path(env.get("PEGASUS_WHISPER_CACHE", str(MODELOS / "hub"))),
         whisper_idioma=env.get("PEGASUS_WHISPER_IDIOMA", "pt"),
         whisper_beam=int(env.get("PEGASUS_WHISPER_BEAM", "1")),
-        whisper_prompt=env.get("PEGASUS_WHISPER_PROMPT", "robô, Pegasus") or None,
+        whisper_prompt=env.get("PEGASUS_WHISPER_PROMPT", WHISPER_PROMPT) or None,
         piper_voz=Path(
             env.get("PEGASUS_PIPER_VOZ", str(MODELOS / "piper" / "pt_BR-faber-medium.onnx"))
         ),

@@ -11,7 +11,7 @@ def test_padroes():
     assert c.llm_modelo is None
     assert c.whisper_gpu == "1"
     assert c.whisper_idioma == "pt"
-    assert c.whisper_prompt == "robô, Pegasus"
+    assert c.whisper_prompt == "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus"
     assert c.piper_voz == MODELOS / "piper" / "pt_BR-faber-medium.onnx"
 
 
