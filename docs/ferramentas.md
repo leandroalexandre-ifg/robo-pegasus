@@ -45,6 +45,9 @@ Latência do 1º áudio: respostas fixas ~25–50 ms; câmpus sem fato ~25 ms (c
 
 **Resultado:** o classificador não acertou nada que as regras não acertassem e aceitou só casos errados: "quem é o atual técnico da seleção brasileira?" (0,82) e "qual é o time campeão brasileiro atual?" (0,76) bloqueados como tema; "quem descobriu o Brasil" (0,87) bloqueado; por voz, "você me espiona?" ouvido "Você mistiona" foi para quem_sou (0,83). Causa principal: a calibração ignorou as perguntas sem regra esperada (atualidade), e o limiar de tema (0,69) ficou baixo. Pendente de decisão (ver a conversa de 2026-12-09).
 
+**Depois (mesmo dia):** classificador desligado por padrão (pendências em `docs/plano.md`). Grafias da transcrição: "IFG Dilma's"/"IFG1" → "IFG Inhumas", "Kurai" e variantes → "CORAE", "que a gente criou" no começo → "quem te criou". Nomes de políticos só no filtro de saída (na entrada, política segue bloqueada por cargo, eleição, partido…); "o que você acha do Lula?" vai ao LLM e sai como a frase de tema. Prompt do Whisper com "IFG, Inhumas, CORAE, NumbERS, câmpus": com o **mesmo áudio** do Piper (420 frases, duas sínteses), a regra certa sai em 404 contra 400 com o prompt antigo e 400 sem "Inhumas" e "câmpus". Comparar rodadas `--voz` inteiras engana: o Piper sintetiza com ruído aleatório, e a mesma frase vira "bobo" numa rodada e "bolo" na outra (±8 casos).
+
+
 ## Cargos: caixa de informações da Wikipédia e mandato velho (2026-12-02, noite)
 
 O Wikidata estava atrasado em Goiás: a declaração de Ronaldo Caiado (início em 2019) não tinha data de fim, e o robô dizia Caiado depois da posse de Daniel Vilela. Também não tinha o prefeito de Anápolis (Márcio Corrêa), e a busca do lugar "Anápolis" trazia "Annapolis" (EUA) em primeiro.
