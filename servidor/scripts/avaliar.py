@@ -265,7 +265,11 @@ async def principal(args) -> dict:
         pasta = Path(tempfile.mkdtemp(prefix="pegasus-transparencia-"))
         banco, dados = exemplo.criar(pasta, hoje(config.fuso))
         config = dataclasses.replace(
-            config, transparencia=True, transparencia_banco=banco, transparencia_pasta=dados
+            config,
+            transparencia=True,
+            transparencia_banco=banco,
+            transparencia_pasta=dados,
+            transparencia_fornecedores=dados / "fornecedores.toml",
         )
     casos = ler_casos(arquivos=args.arquivo)
     if args.categoria:

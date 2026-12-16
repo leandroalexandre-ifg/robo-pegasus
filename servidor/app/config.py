@@ -1,6 +1,7 @@
 """Configuração do servidor, lida de variáveis de ambiente."""
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -95,13 +96,16 @@ class Config:
     sentido_modelo: str = ""
     sentido_threads: int = 4
     # Transparência orçamentária: banco local (scripts/coletar_transparencia.py), pasta
-    # com unidades.toml e fornecedores.toml, e idade máxima do dado (dias entre o
-    # pagamento mais recente no portal e hoje) antes de virar "ainda não tenho esse dado"
+    # com unidades.toml e intermediarios.toml, a revisão dos fornecedores (fora do Git:
+    # a coleta semanal acrescenta empresas e nunca bloqueia o git pull) e idade máxima
+    # do dado (dias entre o pagamento mais recente no portal e hoje) antes de virar
+    # "ainda não tenho esse dado"
     # PEGASUS_TRANSPARENCIA: desligada (padrão), as perguntas de gastos recebem a frase
     # de sem dado e a coleta não roda
     transparencia: bool = False
     transparencia_banco: Path = _PASTA_ESTADO / "robo-pegasus" / "transparencia.db"
     transparencia_pasta: Path = SERVIDOR / "dados" / "transparencia"
+    transparencia_fornecedores: Path = _PASTA_ESTADO / "robo-pegasus" / "fornecedores.toml"
     transparencia_max_dias: int = 45
 
 
@@ -157,6 +161,14 @@ def _modo_ativacao(valor: str) -> str:
     if valor not in MODOS_ATIVACAO:
         raise ValueError(f"PEGASUS_ATIVACAO deve ser um de {MODOS_ATIVACAO}, não {valor!r}")
     return valor
+
+
+def caminho_fornecedores(env: Mapping[str, str] | None = None) -> Path:
+    """A revisão dos fornecedores da transparência (aprovações e nomes falados): fica
+    fora do checkout, em ~/.local/state/robo-pegasus/fornecedores.toml."""
+    env = os.environ if env is None else env
+    padrao = _PASTA_ESTADO / "robo-pegasus" / "fornecedores.toml"
+    return Path(env.get("PEGASUS_TRANSPARENCIA_FORNECEDORES") or padrao)
 
 
 def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
@@ -226,6 +238,7 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         transparencia_pasta=Path(
             env.get("PEGASUS_TRANSPARENCIA_PASTA", str(SERVIDOR / "dados" / "transparencia"))
         ),
+        transparencia_fornecedores=caminho_fornecedores(env),
         transparencia_max_dias=int(env.get("PEGASUS_TRANSPARENCIA_MAX_DIAS", "45")),
     )
 

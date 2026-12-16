@@ -7,8 +7,11 @@ portal: as respostas são montadas pelo servidor (pipeline/transparencia.py) com
 totais do banco, sem o LLM escrever números.
 
 Configuração em dados/transparencia/: unidades.toml (UGs, grupos, elementos e
-modalidades), fornecedores.toml (empresas que podem ser citadas, revisadas à mão) e
-intermediarios.toml (bancos, que recebem em nome de outros e não são fornecedores).
+modalidades) e intermediarios.toml (bancos, que recebem em nome de outros e não são
+fornecedores). A revisão dos fornecedores (empresas que podem ser citadas, aprovadas à
+mão) fica fora do Git, em ~/.local/state/robo-pegasus/fornecedores.toml
+(PEGASUS_TRANSPARENCIA_FORNECEDORES), porque a coleta semanal acrescenta empresas a ela;
+no repositório fica só o modelo fornecedores.exemplo.toml.
 
 Este dado é a despesa executada (o que a UG pagou). Não é o da Plataforma IFG em
 Dados, que mostra as descentralizações de crédito (o orçamento repassado ao câmpus):
@@ -23,6 +26,8 @@ from functools import cache
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parents[2] / "dados" / "transparencia"
+# Modelo da revisão dos fornecedores: o cabeçalho com as instruções vem dele.
+EXEMPLO_FORNECEDORES = PASTA / "fornecedores.exemplo.toml"
 
 
 @dataclass(frozen=True)
@@ -120,9 +125,9 @@ def _intermediarios(pasta: Path) -> Intermediarios:
 
 
 @cache
-def fornecedores_aprovados(pasta: Path = PASTA) -> dict[str, str]:
-    """CNPJ → nome falado, só dos fornecedores revisados (lido na subida da API)."""
-    caminho = pasta / "fornecedores.toml"
+def fornecedores_aprovados(caminho: Path) -> dict[str, str]:
+    """CNPJ → nome falado, só dos fornecedores revisados, do arquivo de revisão
+    (config.transparencia_fornecedores; lido uma vez por processo)."""
     if not caminho.exists():
         return {}
     dados = tomllib.loads(caminho.read_text(encoding="utf-8"))

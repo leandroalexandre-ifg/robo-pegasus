@@ -9,7 +9,7 @@ mil reais até novembro de 2026." Os números vêm do banco local da transparên
 - custeio = grupo 3, investimento = grupo 4; terceirizados, bolsas e auxílio
   estudantil pelos elementos de unidades.toml, só totais;
 - fornecedores: dos 3 maiores (fora auxílios, bolsas e bancos intermediários), só os
-  aprovados em fornecedores.toml são citados, pelo nome e sem valores ("Em 2026, os
+  aprovados na revisão dos fornecedores são citados, pelo nome e sem valores ("Em 2026, os
   maiores fornecedores do câmpus Inhumas foram X, Y e Z."); "quanto?" logo depois dá
   os valores de cada um; nenhum aprovado entre os 3: só o total a fornecedores;
 - pergunta sobre o IFG inteiro, a reitoria ou outro câmpus: "Por enquanto eu tenho os
@@ -516,7 +516,7 @@ def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: st
             simples,
             con,
             transparencia.definicoes(config.transparencia_pasta),
-            transparencia.fornecedores_aprovados(config.transparencia_pasta),
+            transparencia.fornecedores_aprovados(config.transparencia_fornecedores),
             hoje(config.fuso),
             config.transparencia_max_dias,
             anterior,

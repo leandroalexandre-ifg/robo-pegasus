@@ -16,3 +16,6 @@ __pycache__/
 
 # Texto bruto do coletor da base de conhecimento (fora do Git)
 servidor/dados/conhecimento/*/bruto/
+
+# Revisão dos fornecedores da transparência: fica fora do Git (~/.local/state/robo-pegasus/)
+servidor/dados/transparencia/fornecedores.toml

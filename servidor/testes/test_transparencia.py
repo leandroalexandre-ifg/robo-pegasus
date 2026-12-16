@@ -31,7 +31,7 @@ def dados(tmp_path):
 def _resposta(dados, fala: str, dia: date = HOJE, max_dias: int = 45) -> tp.Resposta:
     con, pasta = dados
     simples = bloqueio.normalizar(fala)
-    aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta)
+    aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta / "fornecedores.toml")
     return tp.montar(simples, con, transparencia.definicoes(), aprovados, dia, max_dias)
 
 
@@ -514,7 +514,7 @@ def test_quanto_so_vale_logo_depois_do_ranking():
 )
 def test_continuacao_herda_o_tipo(dados, tipo_anterior, esperado):
     con, pasta = dados
-    aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta)
+    aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta / "fornecedores.toml")
     d = transparencia.definicoes()
     for fala in ("e no ano passado", "e em 2025"):
         r = tp.montar(fala, con, d, aprovados, HOJE, 45, "", tipo_anterior)
@@ -682,6 +682,7 @@ def test_gerar_responde_sem_o_llm(tmp_path, monkeypatch):
             "PEGASUS_TRANSPARENCIA": "1",
             "PEGASUS_TRANSPARENCIA_BANCO": str(caminho),
             "PEGASUS_TRANSPARENCIA_PASTA": str(pasta),
+            "PEGASUS_TRANSPARENCIA_FORNECEDORES": str(pasta / "fornecedores.toml"),
         }
     )
     transparencia.fornecedores_aprovados.cache_clear()
@@ -765,7 +766,7 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
     )
     (pasta / "fornecedores.toml").write_text("# cabeçalho\ndescartados = []\n", encoding="utf-8")
     caminho = tmp_path / "t.db"
-    coletor.coletar(api, caminho, pasta, [dia.year], recentes=5)
+    coletor.coletar(api, caminho, pasta, [dia.year], 5, pasta / "fornecedores.toml")
     con = banco.ler(caminho)
     p = banco.pago(con, "158432", dia.year)
     con.close()
@@ -775,6 +776,36 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
     assert "NOVA EMPRESA LTDA" in texto and "revisado = false" in texto
     assert "BELTRANO" not in texto  # MEI nunca entra na lista
     assert texto.startswith("# cabeçalho")
+
+
+def test_revisao_dos_fornecedores_fica_fora_do_git(tmp_path):
+    import tomllib
+
+    from app import toml_simples
+    from scripts import coletar_transparencia as coletor
+
+    # Padrão: no estado do usuário, fora do checkout; a variável muda o local.
+    padrao = carregar_config({}).transparencia_fornecedores
+    from app import config as cfg
+
+    assert padrao == cfg._PASTA_ESTADO / "robo-pegasus" / "fornecedores.toml"
+    assert transparencia.PASTA not in padrao.parents
+    outro = tmp_path / "f.toml"
+    variavel = {"PEGASUS_TRANSPARENCIA_FORNECEDORES": str(outro)}
+    assert carregar_config(variavel).transparencia_fornecedores == outro
+    # No repositório só o modelo, sem nenhuma empresa.
+    modelo = tomllib.loads(transparencia.EXEMPLO_FORNECEDORES.read_text(encoding="utf-8"))
+    assert modelo.get("descartados") == []
+    # Sem o arquivo, a coleta o cria com o cabeçalho do modelo.
+    caminho, _ = exemplo.criar(tmp_path / "e", HOJE)
+    con = banco.ler(caminho)
+    destino = tmp_path / "estado" / "fornecedores.toml"
+    assert coletor.novas_empresas(con, destino) > 0
+    con.close()
+    texto = destino.read_text(encoding="utf-8")
+    assert texto.startswith(toml_simples.cabecalho(transparencia.EXEMPLO_FORNECEDORES))
+    assert "LIMPEZA EXEMPLO LTDA" in texto and "revisado = false" in texto
+    assert transparencia.fornecedores_aprovados.__wrapped__(destino) == {}
 
 
 # ---- Liga/desliga ---------------------------------------------------------------------

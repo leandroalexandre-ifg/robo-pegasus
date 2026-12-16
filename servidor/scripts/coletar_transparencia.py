@@ -20,9 +20,10 @@ as páginas). Dias já coletados são pulados, menos os últimos `--dias` (o por
 pode acrescentar documentos). Depois, cada pagamento ainda sem separação consulta
 /despesas/empenhos-impactados para separar o pago do exercício dos restos a pagar.
 
-Nada pessoal é gravado (ver app/transparencia/portal.py). Empresas novas entram em
-fornecedores.toml com revisado = false (python -m scripts.revisar fornecedores);
-MEI, empresário individual e pessoa física nunca entram.
+Nada pessoal é gravado (ver app/transparencia/portal.py). Empresas novas entram na
+revisão dos fornecedores, fora do Git (~/.local/state/robo-pegasus/fornecedores.toml),
+com revisado = false (python -m scripts.revisar fornecedores); MEI, empresário
+individual e pessoa física nunca entram.
 
 Com --teste, consulta só alguns dias recentes de pagamento e mostra o código HTTP,
 quantos documentos e as somas por grupo e elemento, sem nomes e sem gravar nada.
@@ -40,7 +41,7 @@ from pathlib import Path
 import httpx
 
 from app import toml_simples, transparencia
-from app.config import carregar_config
+from app.config import caminho_fornecedores, carregar_config
 from app.ferramentas.rede import USER_AGENT
 from app.persona import bloqueio
 from app.transparencia import banco, portal
@@ -117,9 +118,9 @@ def _dias(inicio: date, fim: date):
         dia += timedelta(days=1)
 
 
-def novas_empresas(con, pasta: Path) -> int:
-    """Acrescenta a fornecedores.toml as empresas que ainda não estão lá."""
-    caminho = pasta / "fornecedores.toml"
+def novas_empresas(con, caminho: Path) -> int:
+    """Acrescenta à revisão dos fornecedores (`caminho`, fora do Git) as empresas que
+    ainda não estão lá. Sem o arquivo, ele é criado com o cabeçalho do modelo."""
     dados = tomllib.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else {}
     fornecedores = list(dados.get("fornecedores", []))
     conhecidos = {str(f["id"]) for f in fornecedores} | set(dados.get("descartados", []))
@@ -133,7 +134,10 @@ def novas_empresas(con, pasta: Path) -> int:
         fornecedores.append(item)
         novas += 1
     if novas:
-        cab = toml_simples.cabecalho(caminho)
+        cab = toml_simples.cabecalho(caminho) or toml_simples.cabecalho(
+            transparencia.EXEMPLO_FORNECEDORES
+        )
+        caminho.parent.mkdir(parents=True, exist_ok=True)
         toml_simples.escrever(
             caminho,
             {"fornecedores": fornecedores},
@@ -195,7 +199,18 @@ def teste(api: Portal, ug: str, gestao: str, dias: int) -> None:
     print(f"requisições: {api.requisicoes}")
 
 
-def coletar(api: Portal, caminho: Path, pasta: Path, anos: list[int], recentes: int) -> None:
+def coletar(
+    api: Portal,
+    caminho: Path,
+    pasta: Path,
+    anos: list[int],
+    recentes: int,
+    fornecedores: Path | None = None,
+) -> None:
+    """Coleta os anos no banco `caminho`, com as definições de `pasta`; as empresas novas
+    vão para a revisão `fornecedores` (padrão: o local da configuração, fora do Git)."""
+    if fornecedores is None:
+        fornecedores = caminho_fornecedores()
     d = transparencia.definicoes(pasta)
     hoje = date.today()
     con = banco.abrir(caminho)
@@ -238,7 +253,7 @@ def coletar(api: Portal, caminho: Path, pasta: Path, anos: list[int], recentes: 
                 if codigo == 200 and isinstance(itens, list) and itens:
                     banco.gravar_restos(con, codigo_doc, *portal.restos(itens))
             print(f"UG {unidade.codigo}: {len(pendentes)} pagamentos separados em exercício e RAP")
-        print(f"empresas novas para revisar: {novas_empresas(con, pasta)}")
+        print(f"empresas novas para revisar: {novas_empresas(con, fornecedores)}")
         print(f"requisições: {api.requisicoes}")
     finally:
         con.close()
@@ -268,7 +283,14 @@ def main() -> None:
         return
     hoje = date.today()
     anos = args.anos or [hoje.year - 1, hoje.year]
-    coletar(api, config.transparencia_banco, config.transparencia_pasta, anos, args.dias)
+    coletar(
+        api,
+        config.transparencia_banco,
+        config.transparencia_pasta,
+        anos,
+        args.dias,
+        config.transparencia_fornecedores,
+    )
 
 
 if __name__ == "__main__":

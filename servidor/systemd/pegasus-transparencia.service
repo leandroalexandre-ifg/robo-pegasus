@@ -4,7 +4,8 @@
 #             systemctl --user daemon-reload
 #             systemctl --user enable --now pegasus-transparencia.timer
 # A chave do Portal da Transparência (PEGASUS_TRANSPARENCIA_CHAVE) vem do pegasus.env.
-# Empresas novas entram em fornecedores.toml com revisado = false; o resumo fica no
+# Empresas novas entram em ~/.local/state/robo-pegasus/fornecedores.toml (fora do Git)
+# com revisado = false; o resumo fica no
 # journal: journalctl --user -u pegasus-transparencia
 [Unit]
 Description=Robô Pegasus - coleta da transparência orçamentária

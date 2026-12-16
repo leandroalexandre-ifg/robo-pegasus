@@ -1,0 +1,19 @@
+# Fornecedores que o Pegasus pode citar pelo nome, por CNPJ (id). O coletor
+# (scripts/coletar_transparencia.py) acrescenta cada empresa nova com revisado = false;
+# só as aprovadas (python -m scripts.revisar fornecedores) são ditas. `texto` é o nome
+# falado (edite para tirar "LTDA", siglas difíceis etc.). Enquanto não aprovada, a
+# empresa nunca é citada. MEI, empresário individual e pessoa física nunca entram aqui.
+# Um CNPJ descartado vai para `descartados` e não volta.
+#
+# A revisão de verdade fica fora do Git, no servidor:
+# ~/.local/state/robo-pegasus/fornecedores.toml (PEGASUS_TRANSPARENCIA_FORNECEDORES),
+# porque a coleta semanal acrescenta empresas a ela. Este arquivo é só o modelo: o
+# cabeçalho acima vai para o arquivo novo quando a coleta o cria.
+descartados = []
+
+# Exemplo (fictício) de uma empresa aprovada, com o nome falado já revisado:
+# [[fornecedores]]
+# id = "11111111000111"
+# texto = "Limpeza Exemplo"
+# razao_social = "LIMPEZA EXEMPLO LTDA"
+# revisado = true

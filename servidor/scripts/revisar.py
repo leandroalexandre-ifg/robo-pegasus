@@ -10,12 +10,14 @@
 Para cada entrada com revisado = false: [a]provar, [e]ditar (o texto novo já fica
 aprovado), [d]escartar, [p]ular ou [s]air. O arquivo é salvo depois de cada decisão.
 Um fato descartado vai para `descartados` no topo do fatos.toml e o coletor não o
-traz de volta; uma piada descartada sai do arquivo. Nos fornecedores
-(dados/transparencia/fornecedores.toml), o texto é o nome falado: edite para tirar
-"LTDA" e siglas difíceis; um CNPJ descartado nunca é citado nem volta à lista.
+traz de volta; uma piada descartada sai do arquivo. Nos fornecedores, o texto é o
+nome falado: edite para tirar "LTDA" e siglas difíceis; um CNPJ descartado nunca é
+citado nem volta à lista.
 
-Roda onde estiver o arquivo (no Mac, antes do commit; no servidor, depois da coleta
-semanal). Depois de revisar, faça o commit e reinicie a API para valer.
+Piadas, curiosidades e fatos rodam onde estiver o arquivo (no Mac, antes do commit). Os
+fornecedores ficam fora do Git, no servidor (~/.local/state/robo-pegasus/
+fornecedores.toml ou PEGASUS_TRANSPARENCIA_FORNECEDORES): revise lá, depois da coleta
+semanal, sem commit. Depois de revisar, reinicie a API para valer.
 """
 
 import argparse
@@ -26,11 +28,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app import toml_simples
+from app.config import caminho_fornecedores
 
 SERVIDOR = Path(__file__).resolve().parent.parent
 PIADAS = SERVIDOR / "app" / "persona" / "piadas.toml"
 CONHECIMENTO = SERVIDOR / "dados" / "conhecimento"
-FORNECEDORES = SERVIDOR / "dados" / "transparencia" / "fornecedores.toml"
+# Fora do Git (PEGASUS_TRANSPARENCIA_FORNECEDORES): a coleta semanal acrescenta empresas.
+FORNECEDORES = caminho_fornecedores()
 # Campos que o revisor vê, além do texto.
 DETALHES = ("tema", "url", "data_coleta", "id", "razao_social", "alerta")
 # Listas em que o descartado vai para `descartados` (o coletor não o traz de volta).
