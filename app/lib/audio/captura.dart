@@ -55,6 +55,9 @@ class Captura {
         encoder: AudioEncoder.pcm16bits,
         sampleRate: taxaEntrada,
         numChannels: 1,
+        // Tira do microfone a voz do próprio robô: o microfone fica aberto
+        // enquanto ele fala, para perceber quando a pessoa o interrompe.
+        echoCancel: true,
         androidConfig: AndroidRecordConfig(
           audioSource: AndroidAudioSource.voiceRecognition,
         ),

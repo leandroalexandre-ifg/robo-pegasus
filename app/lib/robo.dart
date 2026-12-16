@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'audio/captura.dart';
+import 'audio/interrupcao.dart';
 import 'audio/reproducao.dart';
 import 'config/config.dart';
 import 'conexao/cliente.dart';
@@ -20,8 +21,12 @@ import 'rosto/estado_rosto.dart';
 /// - `palavra`: o microfone fica aberto o tempo todo e o servidor espera o
 ///   nome "Pegasus". O toque continua valendo.
 ///
-/// Meio-duplex nos dois: enquanto o robô fala, o microfone está desligado.
-/// Tocar enquanto o robô pensa ou fala envia `abort` e volta a ouvir.
+/// Enquanto o robô fala, o áudio do microfone não vai ao servidor (seria o
+/// eco da voz dele). No modo `palavra` o microfone segue aberto, com o
+/// cancelamento de eco do Android, e [DetectorInterrupcao] percebe quando a
+/// pessoa fala por cima: o robô se cala e passa a ouvir. No modo `toque` o
+/// microfone fica fechado. Tocar enquanto o robô pensa ou fala envia `abort`
+/// e volta a ouvir.
 class Robo {
   Robo(this._config) : _cliente = Cliente(_config);
 
@@ -38,10 +43,12 @@ class Robo {
   /// descartado, e estados antigos não desligam o microfone.
   bool _aguardandoEscuta = false;
 
-  /// Modo `palavra`: o microfone fechou no primeiro `tts_start` e só reabre
-  /// depois de tocar todo o áudio recebido, mais uma pequena folga para o
-  /// fim do som sair do alto-falante.
+  /// Modo `palavra`: do primeiro `tts_start` até tocar todo o áudio
+  /// recebido, mais uma pequena folga para o fim do som sair do alto-falante.
+  /// Nesse tempo o microfone só alimenta o detector de interrupção.
   bool _vozDoRobo = false;
+  final _detector = DetectorInterrupcao();
+  int _blocosCalibracao = 0;
   Timer? _timerReabrir;
   static const _caudaVoz = Duration(milliseconds: 250);
 
@@ -123,7 +130,7 @@ class Robo {
     _timerReabrir?.cancel();
     _vozDoRobo = false;
     _cliente.enviarTexto(listenStart());
-    final ok = await _captura.iniciar(_cliente.enviarAudio);
+    final ok = await _captura.iniciar(_aoMicrofone);
     if (!ok) {
       _cliente.enviarTexto(abort());
       legenda.value = 'Sem permissão para usar o microfone';
@@ -189,11 +196,12 @@ class Robo {
         if (_aguardandoEscuta) break;
         if (taxa != null) unawaited(_reproducao.preparar(taxa));
         if (_continuo && !_vozDoRobo) {
-          // Meio-duplex: fecha o microfone antes do primeiro som, para o
-          // robô não ouvir a própria voz (que também diz "Pegasus").
+          // Antes do primeiro som, o microfone deixa de ir ao servidor (o
+          // robô não ouve a própria voz, que também diz "Pegasus") e passa
+          // a só vigiar se a pessoa fala por cima.
           _vozDoRobo = true;
+          _detector.limpar();
           _timerReabrir?.cancel();
-          unawaited(_pararMicrofone());
         }
       case Erro(:final mensagem):
         legenda.value = mensagem;
@@ -234,7 +242,7 @@ class Robo {
       : _captura.ativa;
 
   Future<void> _abrirMicrofone() async {
-    final ok = await _captura.iniciar(_cliente.enviarAudio);
+    final ok = await _captura.iniciar(_aoMicrofone);
     if (!ok && _cliente.conectado.value) {
       legenda.value = 'Sem permissão para usar o microfone';
     }
@@ -264,8 +272,50 @@ class Robo {
     _timerReabrir ??= Timer(_caudaVoz, () {
       _timerReabrir = null;
       _vozDoRobo = false;
+      _detector.limpar();
       unawaited(_abrirMicrofone());
     });
+  }
+
+  /// Cada bloco de 20 ms do microfone: vai ao servidor, ou, com a voz do robô
+  /// tocando, ao detector de interrupção.
+  void _aoMicrofone(Uint8List bloco) {
+    if (!_vozDoRobo) {
+      _cliente.enviarAudio(bloco);
+      return;
+    }
+    final falou = _detector.processar(bloco, _reproducao.nivel());
+    if (++_blocosCalibracao >= 50) {
+      // Uma linha por segundo, para calibrar o detector com o tablet real.
+      debugPrint(
+        '[Interrupcao] pico microfone ${_detector.picoMicrofone.toStringAsFixed(3)}'
+        ' · pico robô ${_detector.picoRobo.toStringAsFixed(3)}',
+      );
+      _blocosCalibracao = 0;
+      _detector.picoMicrofone = _detector.picoRobo = 0;
+    }
+    if (falou) _interromper();
+  }
+
+  /// A pessoa falou por cima do robô: corta a voz e abre a escuta. O
+  /// `listen_start` interrompe o turno no servidor; o começo da fala, ouvido
+  /// antes da decisão, vai logo depois dele.
+  void _interromper() {
+    final inicio = _detector.tomarRecentes();
+    debugPrint('[Robo] interrompido pela fala do usuário');
+    _reproducao.descartar();
+    _timerReabrir?.cancel();
+    _timerReabrir = null;
+    _vozDoRobo = false;
+    _aguardandoEscuta = true;
+    legenda.value = null;
+    _timerEmocao?.cancel();
+    emocao.value = Emocao.neutro;
+    _cliente.enviarTexto(listenStart());
+    for (final bloco in inicio) {
+      _cliente.enviarAudio(bloco);
+    }
+    _atualizar();
   }
 
   void _atualizar() {
