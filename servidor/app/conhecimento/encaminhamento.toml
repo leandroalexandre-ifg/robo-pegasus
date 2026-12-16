@@ -15,6 +15,19 @@ termos = [
     "diploma", "documento do ifg", "documento da escola", "segunda via", "certificado",
 ]
 
+# Problema com a própria bolsa ou auxílio ("por que eu não recebi minha bolsa?"):
+# vem antes da CAE geral, com o nome completo da coordenação. A regra
+# (pipeline/transparencia.py, problema_de_bolsa) manda estas falas para cá.
+[[setores]]
+setor = "a Coordenação de Assistência Estudantil (CAE)"
+termos = [
+    "minha bolsa", "minhas bolsas", "meu auxilio", "meus auxilios", "recebi a bolsa",
+    "recebi o auxilio", "recebo a bolsa", "recebo o auxilio", "receber a bolsa",
+    "receber o auxilio", "a bolsa nao", "o auxilio nao", "bolsa atrasad*",
+    "auxilio atrasad*", "pagamento da bolsa", "pagamento do auxilio", "bolsa caiu",
+    "auxilio caiu", "bolsa cortad*", "auxilio cortad*",
+]
+
 [[setores]]
 setor = "a CAE"
 termos = [
