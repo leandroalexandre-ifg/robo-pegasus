@@ -393,6 +393,7 @@ async def falar(
         # Requisição própria, em paralelo com a fala; o resultado entra na fila.
         pedido = asyncio.create_task(_emocao_medida(texto, config, turno, historico))
         pedido.add_done_callback(lambda t: t.cancelled() or fila.put_nowait(t.result() or NEUTRO))
+    regra_inicial = turno.regra  # o filtro de saída pode trocá-la no meio do turno
     produtor = asyncio.create_task(_produzir(texto, config, turno, historico, fila, evitar, pronta))
     prazo = None  # até quando o rosto espera a emoção, contado do primeiro áudio
     terminou = False
@@ -413,6 +414,8 @@ async def falar(
             if isinstance(item, _Fim):
                 terminou = True
             elif isinstance(item, Emocao):
+                if regra_inicial not in regras.EMOCAO_FIXA:  # a do LLM passa pela trava
+                    item = Emocao(regras.emocao_do_llm(item.nome, texto))
                 if turno.emocoes:
                     log.info("emoção %s chegou depois do prazo; descartada", item.nome)
                 else:

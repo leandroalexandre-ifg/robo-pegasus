@@ -168,3 +168,26 @@ def test_continuacao_do_clima():
 )
 def test_acessibilidade(fala, intencao):
     assert classificar(fala) is intencao
+
+
+@pytest.mark.parametrize(
+    ("nome", "fala", "esperado"),
+    [
+        ("triste", "qual é a capital da França?", "neutro"),
+        ("triste", "o que você comeu hoje?", "neutro"),
+        ("triste", "o meu gato sumiu", "triste"),
+        ("triste", "eu reprovei em matemática", "triste"),
+        ("bravo", "você é chato", "neutro"),
+        ("pensativo", "por que o céu é azul?", "pensativo"),
+        ("feliz", "oi, tudo bem?", "feliz"),
+    ],
+)
+def test_emocao_do_llm(nome, fala, esperado):
+    from app.pipeline.regras import emocao_do_llm
+
+    assert emocao_do_llm(nome, fala) == esperado
+
+
+def test_clima_e_conta_tem_emocao_fixa():
+    assert emocao_fixa("vai chover amanhã?") == "neutro"
+    assert emocao_fixa("quanto é 7 vezes 8?") == "feliz"

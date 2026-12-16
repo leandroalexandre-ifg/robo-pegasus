@@ -115,14 +115,14 @@ def test_falha_na_emocao_usa_neutro(monkeypatch):
 
 
 def test_primeiro_audio_nao_espera_a_emocao(monkeypatch):
-    _falsos(monkeypatch, "oi", ["Oi.", " Tchau."], emocao=Emocao("triste"), atraso_emocao=0.2)
+    _falsos(monkeypatch, "oi", ["Oi.", " Tchau."], emocao=Emocao("surpreso"), atraso_emocao=0.2)
     t = turno.Turno()
     itens = _rodar(t)
     # O áudio sai na hora; a emoção chega depois, dentro do prazo, e vai assim mesmo.
     assert isinstance(itens[0], turno.BlocoAudio)
-    assert _emocoes(itens) == [Emocao("triste")]
+    assert _emocoes(itens) == [Emocao("surpreso")]
     assert t.tempos["primeiro_audio"] < 0.1 < t.tempos["emocao"]
-    assert t.emocoes == ["triste"]
+    assert t.emocoes == ["surpreso"]
 
 
 def test_emocao_fora_do_prazo_vira_neutro(monkeypatch):
@@ -400,3 +400,16 @@ def test_regra_exata_nao_passa_pelo_classificador(monkeypatch):
     t = turno.Turno()
     _rodar(t)
     assert t.regra == "conta" and t.sentido is None
+
+
+def test_triste_do_llm_em_pergunta_comum_vira_neutro(monkeypatch):
+    _falsos(monkeypatch, "qual é a capital da França?", ["É Paris."], emocao=Emocao("triste"))
+    t = turno.Turno()
+    assert _emocoes(_rodar(t)) == [Emocao("neutro")]
+    assert t.emocoes == ["neutro"]
+
+
+def test_triste_do_llm_vale_com_sinal_de_tristeza(monkeypatch):
+    _falsos(monkeypatch, "o meu gato sumiu", ["Que pena."], emocao=Emocao("triste"))
+    t = turno.Turno()
+    assert _emocoes(_rodar(t)) == [Emocao("triste")]

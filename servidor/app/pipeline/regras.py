@@ -76,6 +76,9 @@ EMOCAO_FIXA = {
     Intencao.PRIVACIDADE: "neutro",
     Intencao.PIADA: "feliz",
     Intencao.CURIOSIDADE: "surpreso",
+    # Respostas montadas pelo servidor: o 9B escolhia pensativo e o rosto ficava abatido.
+    Intencao.CONTA: "feliz",
+    Intencao.CLIMA: "neutro",
 }
 # Respostas fixas do servidor, sem o LLM (texto em persona/bloqueio.toml).
 FRASE_FIXA = {
@@ -112,12 +115,13 @@ NAO_LEMBRAR = frozenset(
 # a resposta de antes) nem entram na memória.
 ACESSIBILIDADE = frozenset({Intencao.NAO_ENTENDI, Intencao.REPETIR, Intencao.DEVAGAR})
 
-_EMOCIONAL = re.compile(
-    r"\b(morreu|morreram|faleceu|faleceram|morte|enterro|velorio|triste|tristeza|"
+_PALAVRAS_TRISTES = (
+    r"morreu|morreram|faleceu|faleceram|morte|enterro|velorio|triste|tristeza|"
     r"chorando|chorei|chorar|choro|medo|assustad[oa]s?|sozinh[oa]s?|solidao|saudades?|"
     r"doente|machuquei|machucou|machucad[oa]|apanhei|bullying|deprimid[oa]|"
-    r"chatead[oa]|magoad[oa]|ninguem gosta de mim)\b"
+    r"chatead[oa]|magoad[oa]|ninguem gosta de mim"
 )
+_EMOCIONAL = re.compile(rf"\b({_PALAVRAS_TRISTES})\b")
 # Só vale quando a pessoa fala de si: "Tiradentes morreu como?" é história.
 _PRIMEIRA_PESSOA = re.compile(
     r"\b(eu|meu|minha|meus|minhas|me|mim|comigo|estou|to|tava|estava|fiquei|tenho|"
@@ -277,3 +281,24 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
 def emocao_fixa(texto: str) -> str | None:
     """A emoção que a regra impõe à fala, ou None se ela fica com o LLM."""
     return EMOCAO_FIXA.get(classificar(texto))
+
+
+# Sinais de algo triste na fala, sem exigir primeira pessoa ("meu cachorro sumiu", "a
+# minha avó está doente"): só com eles o rosto triste escolhido pelo LLM vale.
+_SINAL_TRISTE = re.compile(
+    rf"\b({_PALAVRAS_TRISTES}|sumiu|perdi|perdeu|brigou|brigaram|briguei|doeu|doi|"
+    r"infeliz|abandonad[oa]s?|nao consegui|reprovei|reprovad[oa])\b"
+)
+
+
+def emocao_do_llm(nome: str, texto: str) -> str:
+    """A emoção escolhida pelo LLM, corrigida pelo servidor.
+
+    O 9B escolhia triste em perguntas comuns ("qual a capital da França?"), e o rosto
+    ficava abatido sem motivo. Bravo nunca: o robô não fica bravo com quem conversa.
+    Triste só se a fala tiver sinal de algo triste; senão, neutro."""
+    if nome == "bravo":
+        return "neutro"
+    if nome == "triste" and not _SINAL_TRISTE.search(bloqueio.normalizar(texto)):
+        return "neutro"
+    return nome

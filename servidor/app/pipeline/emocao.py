@@ -12,7 +12,10 @@ FERRAMENTA = {
     "type": "function",
     "function": {
         "name": "definir_emocao",
-        "description": "Define a expressão do rosto do robô enquanto ele fala a resposta.",
+        "description": (
+            "Define a expressão do rosto do robô enquanto ele fala a resposta. Para "
+            "perguntas comuns, neutro ou feliz; triste só se a pessoa contar algo triste."
+        ),
         "parameters": {
             "type": "object",
             "properties": {"emocao": {"type": "string", "enum": list(EMOCOES)}},

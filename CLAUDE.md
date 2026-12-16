@@ -185,6 +185,7 @@ Resumo:
 - Servidor → tablet: `state`, `stt`, `emotion`, `tts_start`, `tts_end`, áudio binário.
 - `ping`/`pong` a cada 15 s.
 - Emoções: o LLM usa a ferramenta `definir_emocao(emocao)`. O servidor converte em mensagem `emotion` e nunca envia marcações de emoção para a síntese de voz.
+- Trava da emoção (`regras.emocao_do_llm`): a do LLM nunca é `bravo`, e `triste` só vale com sinal de tristeza na fala; senão vira `neutro`. Clima (neutro) e conta (feliz) têm emoção fixa. No app, `pensativo` não tem pálpebra caída nem boca para baixo.
 
 ## Metas
 
