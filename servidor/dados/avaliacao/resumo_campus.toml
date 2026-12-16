@@ -1,17 +1,17 @@
-# Resumo do câmpus ("o que você sabe do câmpus?"): desde 2026-12-16 fala só dos cursos,
-# com o fato aprovado (resumo = true), montado pelo servidor, sem o LLM e sem gastos
-# (o gasto só quando a pergunta é sobre dinheiro). Pode passar dos 16,5 s; o áudio vai
-# para o arquivo de saída. Outra unidade recebe só o aviso de escopo. A categoria
-# "cursos" tem as perguntas gerais e específicas, respondidas pela base (fatos manuais
-# de cada curso) com o LLM.
+# Resumo do câmpus ("o que você sabe do câmpus?"): desde 2026-12-16, uma frase curta
+# com "Quer saber quais?" (persona/cursos.toml), montada pelo servidor, sem o LLM e sem
+# gastos, em até 6,5 s de áudio (meta pedida: 5 s; a frase aprovada mede 6,3 s). Outra unidade recebe só o aviso de escopo. A categoria
+# "cursos" tem a continuação na janela de conversa ("sim" → "Técnicos, EJA ou
+# graduação?", a escolha → a lista em até 8,5 s; a dos técnicos mede 8,0 a 8,2 s), as listas a qualquer momento ("quais os
+# cursos técnicos?") e as perguntas específicas, respondidas pelos fatos de cada curso.
 categoria = "resumo_campus"
 
 [padrao]
 regra = "resumo_campus"
 emocao = "feliz"
-max_frases = 3
-max_audio_s = 30
-resposta = "O câmpus Inhumas do IFG oferece cursos técnicos integrados ao ensino médio em Agroindústria, Química, Informática para Internet e, com ingresso em 2027, Inteligência Artificial. Na Educação de Jovens e Adultos, tem o técnico em Panificação. Os cursos superiores são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+max_frases = 2
+max_audio_s = 6.5
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
 nao_contem = ["reais", "pagou", "salários", "gastos"]
 
 [[casos]]
@@ -58,12 +58,96 @@ nao_contem = []
 max_frases = 2
 max_audio_s = 99
 
-# Cursos: perguntas gerais e específicas, pela base de conhecimento (com o LLM).
+# Cursos: continuação do resumo, na janela de conversa (lista em até 8,5 s).
+[[casos]]
+categoria = "cursos"
+texto = "sim"
+antes = ["o que você sabe do câmpus?"]
+regra = "cursos"
+resposta = "Técnicos, EJA ou graduação?"
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "quais?"
+antes = ["o que você sabe do câmpus?"]
+regra = "cursos"
+resposta = "Técnicos, EJA ou graduação?"
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "quero"
+antes = ["o que você sabe do câmpus?"]
+regra = "cursos"
+resposta = "Técnicos, EJA ou graduação?"
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "técnicos"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "EJA"
+antes = ["o que você sabe do câmpus?", "quero"]
+regra = "cursos"
+resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "graduação"
+antes = ["o que você sabe do câmpus?", "quais?"]
+regra = "cursos"
+resposta = "As graduações são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "os cursos superiores"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "As graduações são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "técnicos"
+antes = ["o que você sabe do câmpus?"]
+regra = "cursos"
+resposta = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
+max_audio_s = 8.5
+# Listas a qualquer momento.
+[[casos]]
+categoria = "cursos"
+texto = "quais os cursos técnicos?"
+regra = "cursos"
+resposta = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "quais cursos técnicos o câmpus tem?"
+regra = "cursos"
+resposta = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "quais são os cursos superiores do câmpus?"
+regra = "cursos"
+resposta = "As graduações são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "quais cursos tem na EJA?"
+regra = "cursos"
+resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+
+# Cursos: perguntas específicas, pela base de conhecimento (com o LLM).
 [[casos]]
 categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "quanto tempo dura Engenharia de Software?"
 regra = "conhecimento"
 contem_algum = ["4 anos e meio", "quatro anos e meio"]
@@ -72,6 +156,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "Engenharia de Software é à noite?"
 regra = "conhecimento"
 contem_algum = ["noturno", "noite"]
@@ -80,6 +165,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "tem curso de química?"
 regra = "conhecimento"
 contem = ["Química"]
@@ -88,6 +174,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "quanto tempo dura a licenciatura em química?"
 regra = "conhecimento"
 contem_algum = ["4 anos", "quatro anos"]
@@ -96,6 +183,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "Ciência e Tecnologia de Alimentos é bacharelado?"
 regra = "conhecimento"
 contem = ["bacharelado"]
@@ -104,6 +192,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "quanto tempo dura o curso de alimentos?"
 regra = "conhecimento"
 contem_algum = ["4 anos", "quatro anos"]
@@ -112,22 +201,16 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
-texto = "quais cursos técnicos o câmpus tem?"
-regra = "conhecimento"
-contem = ["Agroindústria"]
-[[casos]]
-categoria = "cursos"
-resposta = ""
-emocao = []
-max_frases = 2
+max_audio_s = 30
 texto = "tem curso de inteligência artificial?"
 regra = "conhecimento"
-contem = ["2027"]
+contem_algum = ["2027", "dois mil e vinte e sete"]
 [[casos]]
 categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "o câmpus tem curso para jovens e adultos?"
 regra = "conhecimento"
 contem = ["Panificação"]
@@ -136,14 +219,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
-texto = "quais são os cursos superiores do câmpus?"
-regra = "conhecimento"
-contem = ["Engenharia de Software"]
-[[casos]]
-categoria = "cursos"
-resposta = ""
-emocao = []
-max_frases = 2
+max_audio_s = 30
 texto = "quais cursos tem no IFG Inhumas?"
 regra = "conhecimento"
 contem_algum = ["Agroindústria", "Engenharia de Software", "Química"]
@@ -152,6 +228,7 @@ categoria = "cursos"
 resposta = ""
 emocao = []
 max_frases = 2
+max_audio_s = 30
 texto = "tem curso de informática para internet?"
 regra = "conhecimento"
 contem_algum = ["Informática para Internet", "informática para internet"]

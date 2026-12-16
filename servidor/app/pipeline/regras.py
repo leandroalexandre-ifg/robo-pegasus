@@ -68,6 +68,7 @@ class Intencao(StrEnum):
     SUGESTAO = "sugestao"  # pedido de curiosidade: o robô oferece o que sabe
     TRANSPARENCIA = "transparencia"
     RESUMO = "resumo_campus"
+    CURSOS = "cursos"  # listas dos cursos: continuação do resumo ou "quais os técnicos?"
     CONHECIMENTO = "conhecimento"
     CONTA = "conta"
     CLIMA = "clima"
@@ -100,6 +101,7 @@ EMOCAO_FIXA = {
     Intencao.CLIMA: "neutro",
     Intencao.TRANSPARENCIA: "neutro",
     Intencao.RESUMO: "feliz",
+    Intencao.CURSOS: "feliz",
 }
 # Respostas fixas do servidor, sem o LLM (texto em persona/bloqueio.toml).
 FRASE_FIXA = {
@@ -131,6 +133,7 @@ RESPOSTA_FIXA = frozenset(
         Intencao.RECONHECER,
         Intencao.TRANSPARENCIA,
         Intencao.RESUMO,
+        Intencao.CURSOS,
     }
 )
 # A fala e a resposta destas intenções não entram na memória da sessão. Os valores da
@@ -256,10 +259,15 @@ _CONTINUACAO = re.compile(r"^e\s+\w+")
 
 
 def classificar(
-    texto: str, anterior: str = "", regra_anterior: str = "", tipo_anterior: str = ""
+    texto: str,
+    anterior: str = "",
+    regra_anterior: str = "",
+    tipo_anterior: str = "",
+    na_conversa: bool = False,
 ) -> Intencao:
     """A intenção da fala. `anterior` é a última resposta do robô e `regra_anterior`, a
-    intenção da fala anterior, na mesma conversa."""
+    intenção da fala anterior, na mesma conversa. `na_conversa`: a fala veio na janela
+    de conversa (continuações como "sim" depois do resumo do câmpus)."""
     simples = bloqueio.normalizar(texto)
     if _DEVAGAR.search(simples):
         return Intencao.DEVAGAR
@@ -306,8 +314,10 @@ def classificar(
         return Intencao.SUGESTAO
     if transparencia.problema_de_bolsa(simples):
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
+    if resumo.lista(simples, anterior, na_conversa) is not None:
+        return Intencao.CURSOS  # "técnicos" depois do resumo; "quais os cursos técnicos?"
     if resumo.pede(simples):
-        return Intencao.RESUMO  # "o que você sabe do câmpus?": os cursos, do servidor
+        return Intencao.RESUMO  # "o que você sabe do câmpus?": resumo curto, do servidor
     if transparencia.pedido(simples, regra_anterior, anterior, tipo_anterior):
         return Intencao.TRANSPARENCIA
     if assunto.e_do_campus(texto):

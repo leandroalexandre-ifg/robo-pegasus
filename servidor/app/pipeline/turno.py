@@ -17,7 +17,7 @@ from app import persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
-from app.pipeline import llm, regras, resumo, sentido, stt, tts
+from app.pipeline import llm, regras, sentido, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
@@ -291,8 +291,6 @@ async def _produzir(
         return achou
 
     limite = persona.frases_max(config)
-    if turno.regra == regras.Intencao.RESUMO:
-        limite = resumo.MAX_FRASES  # o resumo do câmpus é a exceção: até 4 frases
     ditas = 0  # frases completas da resposta, para o limite da persona
 
     async def rodada(contexto: Historico) -> None:
@@ -398,7 +396,9 @@ async def falar(
     turno.anterior = anterior
     if conversa is not None and turno.na_conversa:
         turno.tipo_anterior = conversa.ultimo_tipo
-    turno.regra = regras.classificar(texto, anterior, regra_anterior, turno.tipo_anterior)
+    turno.regra = regras.classificar(
+        texto, anterior, regra_anterior, turno.tipo_anterior, na_conversa=turno.na_conversa
+    )
     confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
     if turno.regra == regras.Intencao.LIVRE and not confianca_baixa:
         # As regras exatas não reconheceram: o classificador por sentido tenta as variações.

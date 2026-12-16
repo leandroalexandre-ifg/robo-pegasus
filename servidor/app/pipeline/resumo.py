@@ -1,28 +1,40 @@
-"""Resumo do câmpus: "o que você sabe do câmpus Inhumas?", "me fala do câmpus".
+"""Resumo do câmpus e os cursos: "o que você sabe do câmpus Inhumas?", "me fala do câmpus".
 
-Fala só dos cursos (desde 2026-12-16), montada pelo servidor, sem o LLM: os fatos
-revisados com `resumo = true` (fatos.toml ou fatos_manuais.toml), na ordem dos arquivos.
-Sem gastos: o gasto só aparece quando a pergunta é sobre dinheiro (transparência). É a
-exceção ao limite de 2 frases (até MAX_FRASES) e pode passar dos 16,5 s de áudio.
+O resumo é curto (~6 s de áudio) e termina com "Quer saber quais?". Na janela de
+conversa, "sim"/"quais?"/"quero" pergunta "Técnicos, EJA ou graduação?", e a escolha dá
+a lista (até ~8 s); "não" encerra a conversa como uma despedida (sessao.py). "Quais os
+cursos técnicos?" dá a lista a qualquer momento. Tudo dito pelo servidor, sem o LLM e
+sem gastos (o gasto só quando a pergunta é sobre dinheiro), com as frases aprovadas de
+persona/cursos.toml.
 
-Sem fato aprovado, fica a frase de "ainda não sei", sem inventar. A mesma pergunta para
-outra unidade (Reitoria, Anápolis, outro câmpus) recebe o aviso de que as informações são
-só do câmpus padrão.
+A mesma pergunta para outra unidade (Reitoria, Anápolis, outro câmpus) recebe o aviso de
+que as informações são só do câmpus padrão.
 """
 
 import asyncio
 import re
+import tomllib
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from app import conhecimento, transparencia
+from app import transparencia
 from app.config import Config
 from app.persona import bloqueio
 from app.pipeline import transparencia as gastos
 
-MAX_FRASES = 4
-SEM_FATO = "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
+ARQUIVO = Path(__file__).resolve().parent.parent / "persona" / "cursos.toml"
+LISTAS = ("tecnicos", "eja", "graduacao")
+
+
+@cache
+def textos(arquivo: Path = ARQUIVO) -> dict[str, str]:
+    dados = tomllib.loads(arquivo.read_text(encoding="utf-8"))
+    faltam = [c for c in ("resumo", "pergunta", *LISTAS) if not str(dados.get(c, "")).strip()]
+    if faltam:
+        raise ValueError(f"{arquivo}: faltam {', '.join(faltam)}")
+    return {c: str(v) for c, v in dados.items()}
+
 
 _PEDIDO = (
     r"(o que (voce|vc|ce|tu) (sabe|conhece|pode me (falar|contar|dizer))"
@@ -55,13 +67,66 @@ def pede(simples: str) -> bool:
     return bool(_padrao().match(simples))
 
 
-def fatos_do_resumo(pasta: Path | None = None) -> list[str]:
-    """Os fatos revisados com `resumo = true`, na ordem dos arquivos."""
-    return [f.texto for f in conhecimento.ler(pasta) if f.resumo]
+# Continuação depois do resumo: aceitar, recusar ou escolher a lista.
+_ACEITE = frozenset(
+    "pegasus sim quais sao eles quero saber pode ser falar fala claro manda conta ok "
+    "beleza uhum aham isso por favor me diz diga pra mim la entao".split()
+)
+_RECUSA = frozenset("pegasus nao quero precisa agora obrigado obrigada brigado valeu".split())
+_EJA = re.compile(r"\b(eja|e ja|jovens e adultos|panificacao)\b")
+_TECNICOS = re.compile(r"\btecnicos?\b|\bintegrados?\b|\bensino medio\b")
+_GRADUACAO = re.compile(r"\b(graduac\w*|superior(es)?|faculdades?|bacharelados?)\b")
+_PERGUNTA_ESPECIFICA = re.compile(r"\b(quanto|dura|tempo|onde|quando|como|horario|turno)\b")
+# "Quais (são) os cursos técnicos?", a qualquer momento.
+_QUAIS_CURSOS = re.compile(r"^(pegasus )?(quais|que|qual)\b.*\b(cursos?|graduac\w*)\b")
 
 
-def montar(fatos: list[str]) -> str:
-    return " ".join(fatos) if fatos else SEM_FATO
+def _escolha(simples: str) -> str | None:
+    if _PERGUNTA_ESPECIFICA.search(simples):
+        return None
+    if _EJA.search(simples):
+        return "eja"
+    if _GRADUACAO.search(simples):
+        return "graduacao"
+    if _TECNICOS.search(simples):
+        return "tecnicos"
+    return None
+
+
+def _no_menu(anterior: str) -> bool:
+    """A última resposta do robô foi o resumo ou a pergunta "Técnicos, EJA ou graduação?"."""
+    t = textos()
+    return bloqueio.normalizar(anterior) in {
+        bloqueio.normalizar(t["resumo"]),
+        bloqueio.normalizar(t["pergunta"]),
+    }
+
+
+def _so_inhumas(simples: str) -> bool:
+    return gastos.escopo(simples, transparencia.definicoes()) == transparencia.definicoes().padrao
+
+
+def lista(simples: str, anterior: str = "", na_conversa: bool = False) -> str | None:
+    """O que dizer sobre os cursos ("pergunta", "tecnicos", "eja", "graduacao"); None se
+    a fala não é sobre eles. A continuação ("sim", "técnicos") só vale na janela de
+    conversa, logo depois do resumo ou da pergunta."""
+    if _QUAIS_CURSOS.match(simples) and _so_inhumas(simples):
+        if (escolha := _escolha(simples)) is not None:
+            return escolha
+    if not (na_conversa and _no_menu(anterior)) or len(simples.split()) > 6:
+        return None
+    if (escolha := _escolha(simples)) is not None:
+        return escolha
+    palavras = simples.split()
+    if palavras and all(p in _ACEITE for p in palavras):
+        return "pergunta"
+    return None
+
+
+def recusa(texto: str, anterior: str) -> bool:
+    """ "Não" logo depois de "Quer saber quais?" (ou da pergunta): encerra a conversa."""
+    palavras = bloqueio.normalizar(texto).split()
+    return "nao" in palavras and all(p in _RECUSA for p in palavras) and _no_menu(anterior)
 
 
 @dataclass(frozen=True)
@@ -70,17 +135,16 @@ class Resposta:
     ok: bool  # havia algo para dizer além do aviso
 
 
-def _responder(texto: str, config: Config, pasta: Path | None = None) -> Resposta:
+def _responder(texto: str, config: Config) -> Resposta:
     simples = bloqueio.normalizar(texto)
     definicoes = transparencia.definicoes(config.transparencia_pasta)
     unidade = gastos.escopo(simples, definicoes)
     padrao = definicoes.padrao
     if unidade is not None and unidade.codigo == padrao.codigo:
-        texto = montar(fatos_do_resumo(pasta))
-        return Resposta(texto, texto != SEM_FATO)
+        return Resposta(textos()["resumo"], True)
     return Resposta(f"Por enquanto eu tenho informações só do {padrao.nome}.", False)
 
 
 async def responder(texto: str, config: Config) -> Resposta:
-    """O resumo, com a leitura da base fora do loop de eventos."""
+    """O resumo, com a leitura da configuração fora do loop de eventos."""
     return await asyncio.to_thread(_responder, texto, config)

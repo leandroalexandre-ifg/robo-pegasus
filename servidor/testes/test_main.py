@@ -1230,3 +1230,31 @@ def test_falha_da_camera_vira_erro_no_turno(cliente, pipeline, resposta):
         ws.send_json(resposta | {"id": pedido["id"]})
         _receber_ate_ocioso(ws)
     assert isinstance(pipeline["fotos"], visao.CameraIndisponivel)
+
+
+def test_nao_depois_do_resumo_do_campus_encerra(escuta_continua, pipeline):
+    from app.pipeline import resumo
+
+    pipeline["falas"] += ["Pegasus, o que você sabe do câmpus?", "Não."]
+    pipeline["pedacos"] = [Emocao("feliz"), resumo.textos()["resumo"]]
+    with escuta_continua.websocket_connect("/ws") as ws:
+        _conectar_continuo(ws)
+        _enviar_audio(ws, 3.0)
+        _receber_ate_estado(ws, "ouvindo")
+        _enviar_audio(ws, 3.0)
+        recebidas = _receber_ate_ocioso(ws)
+    assert recebidas[3]["text"] == sessao_mod.DESPEDIDA
+    assert recebidas[-2:] == [ESPERANDO_NOME, {"type": "state", "state": "ocioso"}]
+    assert len(pipeline["historicos"]) == 1  # o "não" não vai ao LLM
+
+
+def test_nao_depois_de_outra_resposta_nao_encerra(escuta_continua, pipeline):
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "Não."]
+    with escuta_continua.websocket_connect("/ws") as ws:
+        _conectar_continuo(ws)
+        _enviar_audio(ws, 3.0)
+        _receber_ate_estado(ws, "ouvindo")
+        _enviar_audio(ws, 3.0)
+        segunda = _receber_ate_estado(ws, "ouvindo")
+    assert segunda[-2] == CONVERSANDO
+    assert len(pipeline["historicos"]) == 2

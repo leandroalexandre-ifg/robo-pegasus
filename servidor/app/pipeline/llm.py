@@ -610,12 +610,18 @@ async def gerar(
         return
 
     if intencao is Intencao.RESUMO:
-        # Resumo do câmpus montado no servidor: os fatos com resumo = true (os cursos).
+        # Resumo do câmpus, frase aprovada em persona/cursos.toml.
         inicio = time.perf_counter()
         r = await resumo.responder(texto_usuario, config)
         ms = round((time.perf_counter() - inicio) * 1000)
         yield Consulta("resumo_campus", r.ok, "", None, ms)
         yield r.texto
+        return
+
+    if intencao is Intencao.CURSOS:
+        # Lista dos cursos (continuação do resumo ou "quais os cursos técnicos?").
+        chave = resumo.lista(bloqueio.normalizar(texto_usuario), anterior, True)
+        yield resumo.textos()[chave or "pergunta"]
         return
 
     if intencao is Intencao.CONHECIMENTO:

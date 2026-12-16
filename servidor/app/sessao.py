@@ -17,7 +17,7 @@ from fastapi import WebSocket
 
 from app import registro
 from app.config import Config
-from app.pipeline import ativacao, stt, tts, visao
+from app.pipeline import ativacao, resumo, stt, tts, visao
 from app.pipeline.emocao import Emocao
 from app.pipeline.turno import BlocoAudio, Conversa, Turno, falar, transcrever
 from app.pipeline.vad import DetectorFala
@@ -632,7 +632,15 @@ class Sessao:
         """Envia o `stt` e a resposta. A geração começa já, antes do portão: o primeiro
         bloco (áudio ou emoção) fica pronto enquanto o VAD ainda confirma o fim da fala."""
         resposta = None
-        if texto and self.config.ativacao == "palavra" and ativacao.encerra(texto):
+        if (
+            texto
+            and self.config.ativacao == "palavra"
+            and (
+                ativacao.encerra(texto)
+                # "Não" a "Quer saber quais?" (resumo do câmpus): encerra como despedida.
+                or (self._conversando and resumo.recusa(texto, self.conversa.ultima_resposta))
+            )
+        ):
             log.info("sessão %s: despedida; volta a esperar o nome", self.id)
             resposta = self._despedir(turno, texto)
         elif texto:

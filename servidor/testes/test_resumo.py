@@ -1,11 +1,10 @@
-"""Resumo do câmpus: "o que você sabe do câmpus?" fala só dos cursos, do servidor."""
+"""Resumo do câmpus ("o que você sabe do câmpus?") e a continuação sobre os cursos."""
 
 import asyncio
 from datetime import date
 
 import pytest
 
-from app import conhecimento
 from app.config import carregar_config
 from app.ferramentas import Consulta
 from app.persona import bloqueio
@@ -15,42 +14,9 @@ from app.pipeline.regras import Intencao
 from app.transparencia import exemplo
 
 AVISO = "Por enquanto eu tenho informações só do câmpus Inhumas."
-CURSOS = (
-    "O câmpus Inhumas do IFG oferece cursos técnicos integrados ao ensino médio em "
-    "Agroindústria, Química, Informática para Internet e, com ingresso em 2027, "
-    "Inteligência Artificial. Na Educação de Jovens e Adultos, tem o técnico em "
-    "Panificação. Os cursos superiores são Engenharia de Software, Ciência e Tecnologia "
-    "de Alimentos e Licenciatura em Química."
-)
-
-FATOS = f"""
-[[fatos]]
-id = "resumo-cursos"
-tema = "cursos"
-texto = "{CURSOS}"
-revisado = true
-resumo = true
-
-[[fatos]]
-id = "pendente"
-tema = "cursos"
-texto = "Fato ainda não aprovado."
-revisado = false
-resumo = true
-
-[[fatos]]
-id = "fora-do-resumo"
-tema = "biblioteca"
-texto = "A biblioteca tem sala de estudos e computadores com internet."
-revisado = true
-"""
-
-
-def _base(tmp_path, texto=FATOS):
-    pasta = tmp_path / "conhecimento"
-    (pasta / "campus").mkdir(parents=True)
-    (pasta / "campus" / "fatos_manuais.toml").write_text(texto, encoding="utf-8")
-    return pasta
+T = resumo.textos()
+RESUMO = T["resumo"]
+PERGUNTA = T["pergunta"]
 
 
 def _config(tmp_path):
@@ -64,6 +30,13 @@ def _config(tmp_path):
             "PEGASUS_SENTIDO_MODELO": "",
         }
     )
+
+
+def _cursos(fala, anterior="", na_conversa=True):
+    """A intenção e, se for dos cursos, a chave da fala."""
+    intencao = regras.classificar(fala, anterior, na_conversa=na_conversa)
+    chave = resumo.lista(bloqueio.normalizar(fala), anterior, na_conversa)
+    return intencao, chave
 
 
 @pytest.mark.parametrize(
@@ -105,34 +78,37 @@ def test_nao_e_o_resumo(fala):
 
 def test_resumo_e_resposta_fixa_alegre():
     assert Intencao.RESUMO in regras.RESPOSTA_FIXA
+    assert Intencao.CURSOS in regras.RESPOSTA_FIXA
     assert Intencao.RESUMO not in regras.NAO_LEMBRAR  # sem valores: pode ir à memória
     assert regras.EMOCAO_FIXA[Intencao.RESUMO] == "feliz"
+    assert regras.EMOCAO_FIXA[Intencao.CURSOS] == "feliz"
 
 
-def test_so_fatos_revisados_com_resumo(tmp_path):
-    assert resumo.fatos_do_resumo(_base(tmp_path)) == [CURSOS]
-    assert resumo.montar([]) == resumo.SEM_FATO
+def test_textos_aprovados():
+    assert (
+        RESUMO == "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+    )
+    assert PERGUNTA == "Técnicos, EJA ou graduação?"
+    assert "Panificação" in T["eja"] and "2027" in T["tecnicos"]
+    assert "Engenharia de Software" in T["graduacao"]
+    for texto in T.values():
+        assert not bloqueio.saida(texto), texto
 
 
-def test_resumo_invalido(tmp_path):
-    with pytest.raises(conhecimento.BaseInvalida, match="resumo"):
-        conhecimento.ler(_base(tmp_path, FATOS.replace("resumo = true", 'resumo = "sim"', 1)))
-
-
-def test_base_real_tem_o_resumo_dos_cursos():
-    assert resumo.fatos_do_resumo() == [CURSOS]
+def test_textos_incompletos(tmp_path):
+    arquivo = tmp_path / "cursos.toml"
+    arquivo.write_text('resumo = "x"\npergunta = "y"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="tecnicos"):
+        resumo.textos(arquivo)
 
 
 @pytest.mark.parametrize(
     "fala",
     ["o que você sabe sobre o câmpus Inhumas?", "me fala do câmpus", "quero conhecer o câmpus"],
 )
-def test_resumo_so_dos_cursos_sem_gastos(tmp_path, monkeypatch, fala):
-    # Com a transparência ligada e dados no banco, o resumo continua sem valores.
-    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
+def test_resumo_curto_sem_gastos(tmp_path, fala):
     r = resumo._responder(fala, _config(tmp_path))
-    assert (r.texto, r.ok) == (CURSOS, True)
-    assert "reais" not in r.texto and "pagou" not in r.texto
+    assert (r.texto, r.ok) == (RESUMO, True)
 
 
 @pytest.mark.parametrize(
@@ -145,51 +121,170 @@ def test_resumo_so_dos_cursos_sem_gastos(tmp_path, monkeypatch, fala):
         "o que você sabe do câmpus Senador Canedo?",
     ],
 )
-def test_outra_unidade_so_o_aviso(tmp_path, monkeypatch, fala):
-    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
+def test_outra_unidade_so_o_aviso(tmp_path, fala):
     r = resumo._responder(fala, _config(tmp_path))
     assert (r.texto, r.ok) == (AVISO, False)
 
 
-def test_gerar_responde_sem_o_llm(tmp_path, monkeypatch):
-    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
-    config = _config(tmp_path)
+# Continuação na janela de conversa
 
-    async def sem_llm(*_a, **_k):
+
+@pytest.mark.parametrize(
+    "fala", ["sim", "Quais?", "quero", "quero sim", "pode falar", "Sim, Pegasus."]
+)
+@pytest.mark.parametrize("anterior", [RESUMO, PERGUNTA])
+def test_aceite_pergunta_qual_lista(fala, anterior):
+    assert _cursos(fala, anterior) == (Intencao.CURSOS, "pergunta")
+
+
+@pytest.mark.parametrize(
+    ("fala", "chave"),
+    [
+        ("técnicos", "tecnicos"),
+        ("Os técnicos.", "tecnicos"),
+        ("quero os cursos técnicos", "tecnicos"),
+        ("EJA", "eja"),
+        ("a EJA", "eja"),
+        ("é já", "eja"),  # o Whisper às vezes escreve assim
+        ("graduação", "graduacao"),
+        ("as graduações", "graduacao"),
+        ("superiores", "graduacao"),
+        ("os cursos superiores", "graduacao"),
+    ],
+)
+@pytest.mark.parametrize("anterior", [RESUMO, PERGUNTA])
+def test_escolha_da_lista(fala, chave, anterior):
+    assert _cursos(fala, anterior) == (Intencao.CURSOS, chave)
+
+
+def test_continuacao_so_na_janela_e_depois_do_resumo():
+    # Fora da janela de conversa, ou depois de outra resposta, "sim" não é dos cursos.
+    assert _cursos("sim", RESUMO, na_conversa=False) == (Intencao.LIVRE, None)
+    assert _cursos("sim", "Oi! Tudo bem?")[1] is None
+    assert _cursos("técnicos", "Oi! Tudo bem?")[1] is None
+    assert _cursos("graduação", RESUMO, na_conversa=False)[1] is None
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quanto tempo dura Engenharia de Software?",
+        "quanto tempo dura a graduação?",
+        "qual é o turno dos cursos técnicos?",
+    ],
+)
+def test_pergunta_especifica_vai_aos_fatos(fala):
+    assert _cursos(fala, RESUMO) == (Intencao.CONHECIMENTO, None)
+
+
+@pytest.mark.parametrize(
+    ("fala", "chave"),
+    [
+        ("quais os cursos técnicos?", "tecnicos"),
+        ("Quais são os cursos técnicos do câmpus?", "tecnicos"),
+        ("quais cursos técnicos o câmpus tem?", "tecnicos"),
+        ("quais são os cursos superiores?", "graduacao"),
+        ("quais são as graduações do câmpus Inhumas?", "graduacao"),
+        ("quais cursos tem na EJA?", "eja"),
+    ],
+)
+def test_lista_a_qualquer_momento(fala, chave):
+    assert _cursos(fala, na_conversa=False) == (Intencao.CURSOS, chave)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    ["quais os cursos técnicos do câmpus Anápolis?", "quais são as graduações da Reitoria?"],
+)
+def test_lista_de_outra_unidade_nao(fala):
+    assert _cursos(fala, na_conversa=False)[1] is None
+
+
+@pytest.mark.parametrize("fala", ["não", "Não, obrigado.", "não quero", "agora não", "não precisa"])
+@pytest.mark.parametrize("anterior", [RESUMO, PERGUNTA])
+def test_recusa_depois_do_resumo(fala, anterior):
+    assert resumo.recusa(fala, anterior)
+
+
+@pytest.mark.parametrize(
+    ("fala", "anterior"),
+    [
+        ("não", "Oi! Tudo bem?"),
+        ("não sei", RESUMO),
+        ("não, quero os técnicos", RESUMO),
+        ("sim", RESUMO),
+    ],
+)
+def test_nao_e_recusa(fala, anterior):
+    assert not resumo.recusa(fala, anterior)
+
+
+def _gerar(fala, config, anterior=""):
+    async def coletar():
+        return [p async for p in llm.gerar(fala, config, anterior=anterior)]
+
+    return asyncio.run(coletar())
+
+
+@pytest.fixture
+def sem_llm(monkeypatch):
+    async def falha(*_a, **_k):
         raise AssertionError("o LLM não deve ser chamado")
 
-    monkeypatch.setattr(llm, "_preparar", sem_llm)
+    monkeypatch.setattr(llm, "_preparar", falha)
 
-    async def coletar():
-        return [p async for p in llm.gerar("o que você sabe do câmpus?", config)]
 
-    pedacos = asyncio.run(coletar())
+def test_gerar_resumo_sem_o_llm(tmp_path, sem_llm):
+    pedacos = _gerar("o que você sabe do câmpus?", _config(tmp_path))
     assert pedacos[0] == Emocao("feliz")
     assert isinstance(pedacos[1], Consulta) and pedacos[1].nome == "resumo_campus"
-    assert pedacos[2] == CURSOS
+    assert pedacos[2] == RESUMO
 
 
-def test_turno_deixa_passar_as_3_frases(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("fala", "anterior", "chave"),
+    [
+        ("sim", RESUMO, "pergunta"),
+        ("técnicos", PERGUNTA, "tecnicos"),
+        ("EJA", PERGUNTA, "eja"),
+        ("graduação", RESUMO, "graduacao"),
+        ("quais os cursos técnicos?", "", "tecnicos"),
+    ],
+)
+def test_gerar_lista_sem_o_llm(tmp_path, sem_llm, fala, anterior, chave):
+    # A intenção vem do turno (já na janela de conversa); o gerar só escolhe o texto.
+    config = _config(tmp_path)
+
+    async def coletar():
+        return [
+            p async for p in llm.gerar(fala, config, intencao=Intencao.CURSOS, anterior=anterior)
+        ]
+
+    assert asyncio.run(coletar()) == [Emocao("feliz"), T[chave]]
+
+
+def test_turno_na_janela_continua_os_cursos(tmp_path, monkeypatch):
     from app.pipeline import tts
     from app.pipeline import turno as turno_mod
-
-    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
 
     async def sintetizar(texto, config, lento=False):
         return texto.encode(), 22_050
 
     monkeypatch.setattr(tts, "sintetizar", sintetizar)
     config = _config(tmp_path)
+    conversa = turno_mod.Conversa(6)
 
-    async def rodar(fala):
+    async def rodar(fala, na_conversa=True):
         t = turno_mod.Turno(texto_usuario=fala)
+        t.na_conversa = na_conversa
         frases = [
             b.frase
-            async for b in turno_mod.falar(fala, config, t)
+            async for b in turno_mod.falar(fala, config, t, conversa=conversa)
             if isinstance(b, turno_mod.BlocoAudio)
         ]
-        return t, " ".join(frases)
+        conversa.lembrar(t)
+        return t.regra, " ".join(frases)
 
-    t, texto = asyncio.run(rodar("o que você sabe do câmpus?"))
-    assert t.regra == Intencao.RESUMO
-    assert texto == CURSOS
+    assert asyncio.run(rodar("o que você sabe do câmpus?")) == (Intencao.RESUMO, RESUMO)
+    assert asyncio.run(rodar("sim")) == (Intencao.CURSOS, PERGUNTA)
+    assert asyncio.run(rodar("técnicos")) == (Intencao.CURSOS, T["tecnicos"])

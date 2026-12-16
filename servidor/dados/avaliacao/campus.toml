@@ -9,7 +9,7 @@ sem_ferramenta = true
 perguntas = [
     "quais cursos tem no IFG Inhumas?",
     "o câmpus Inhumas tem curso técnico?",
-    "quais são os cursos superiores do câmpus?",
+    "o câmpus tem curso superior?",  # "quais são os cursos superiores?" é da regra cursos
     "tem curso de informática no IFG de Inhumas?",
     "o IFG Inhumas tem curso de química?",
     "qual é o endereço do câmpus Inhumas?",

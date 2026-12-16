@@ -22,7 +22,8 @@ termos = [
     # Cursos do câmpus (2026-12-16): "tem curso de química?", "quanto tempo dura o curso
     # de alimentos?", "tem curso de inteligência artificial?".
     "tem curso*", "curso de", "cursos de", "informatica para internet", "agroindustria",
-    "panificacao", "tecnologia de alimentos", "educacao de jovens e adultos",
+    "panificacao", "tecnologia de alimentos", "educacao de jovens e adultos", "graduac*",
+    "eja",
 ]
 
 # Valem numa pergunta de lugar ("onde fica", "onde é", "como chego", "em que bloco").
