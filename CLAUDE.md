@@ -169,7 +169,8 @@ Regras do app:
 - Uma única tela: o rosto em tela cheia, sem botões visíveis. Tocar na tela inicia a escuta.
 - Estados do rosto: `ocioso`, `ouvindo`, `pensando`, `falando`, `desconectado`, mais uma emoção sobreposta (`neutro`, `feliz`, `triste`, `surpreso`, `pensativo`, `bravo`).
 - A boca segue o volume (RMS) do áudio tocado, suavizado, com cerca de 50 ms de atraso para compensar o alto-falante.
-- **Meio-duplex:** o microfone fica desligado enquanto o robô fala, para ele não ouvir a própria voz.
+- **Interrupção:** enquanto o robô fala, o áudio do microfone não vai ao servidor (para ele não ouvir a própria voz). No modo palavra o microfone fica aberto, com cancelamento de eco, e `audio/interrupcao.dart` percebe a fala por cima: o robô se cala, envia `listen_start` e o começo da fala. Limiares calibrados pelo log `[Interrupcao]` (logcat).
+- **Despedida:** "tchau/até mais, Pegasus", e também "ok, Pegasus" e "obrigado, Pegasus" (cortesia com o nome), encerram a conversa; o robô só volta com o nome ("Oi, Pegasus").
 - Reconexão automática com espera crescente quando a conexão cai.
 - Só Android. Orientação travada e tela sempre ligada.
 

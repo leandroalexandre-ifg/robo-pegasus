@@ -41,6 +41,7 @@ VIGIA_GUARDA_S = 1.0
 _VIGIA_LIMITE_BYTES = round(2 * VIGIA_GUARDA_S * TAXA_ENTRADA) * 2
 SAUDACAO = "Oi?"  # resposta a uma fala que é só a palavra de ativação
 DESPEDIDA = "Tchau! Até a próxima."  # resposta a "tchau, Pegasus" no modo palavra
+DESPEDIDA_AGRADECIDA = "De nada! Até a próxima."  # resposta a "obrigado, Pegasus"
 # Uma fala da escuta contínua mais longa que isso não é um chamado (ruído ou conversa
 # da sala) e é descartada sem transcrever: o Whisper fica lento e inventa texto com
 # ruído longo.
@@ -360,6 +361,8 @@ class Sessao:
             )
             return
         pedido = ativacao.pergunta(texto)
+        if pedido and ativacao.encerra(texto):
+            pedido = str(texto)  # "Pegasus, obrigado" com o nome, para encerrar
         turno.confianca = getattr(texto, "confianca", None)
         del texto
         if pedido is None:
@@ -478,8 +481,13 @@ class Sessao:
             async with asyncio.timeout(self.config.turno_limite_s):
                 if texto is None:
                     texto = await transcrever(_amostras(pcm), self.config, turno)
-                    # Na conversa, "Pegasus, e amanhã?" vale como "e amanhã?".
-                    if self.config.ativacao == "palavra" and (resto := ativacao.pergunta(texto)):
+                    # Na conversa, "Pegasus, e amanhã?" vale como "e amanhã?". A
+                    # despedida fica inteira: "Pegasus, obrigado" sem o nome não encerra.
+                    if (
+                        self.config.ativacao == "palavra"
+                        and (resto := ativacao.pergunta(texto))
+                        and not ativacao.encerra(texto)
+                    ):
                         texto = turno.texto_usuario = resto
                 await self._falar(texto, turno, memoria, portao)
             if not await _passou(portao):
@@ -515,16 +523,17 @@ class Sessao:
         else:
             await self.mudar_estado(self.estado_livre())
 
-    async def _despedir(self, turno: Turno) -> AsyncIterator[BlocoAudio]:
+    async def _despedir(self, turno: Turno, texto: str) -> AsyncIterator[BlocoAudio]:
         """Resposta fixa a uma despedida, sem o LLM e sem emoção."""
         turno.despedida = True
         self.esquecer("despedida")
+        frase = DESPEDIDA_AGRADECIDA if ativacao.agradece(texto) else DESPEDIDA
         pcm, taxa = await asyncio.wait_for(
-            tts.sintetizar(DESPEDIDA, self.config), self.config.tts_limite_s
+            tts.sintetizar(frase, self.config), self.config.tts_limite_s
         )
         turno.marcar("primeiro_audio")
-        turno.frases.append(DESPEDIDA)
-        yield BlocoAudio(DESPEDIDA, pcm, taxa)
+        turno.frases.append(frase)
+        yield BlocoAudio(frase, pcm, taxa)
 
     async def _tratar_falha(self, turno: Turno, duracao_s: float, e: Exception) -> None:
         if isinstance(e, openai.APIError):
@@ -557,7 +566,7 @@ class Sessao:
         resposta = None
         if texto and self.config.ativacao == "palavra" and ativacao.encerra(texto):
             log.info("sessão %s: despedida; volta a esperar o nome", self.id)
-            resposta = self._despedir(turno)
+            resposta = self._despedir(turno, texto)
         elif texto:
             resposta = falar(texto, self.config, turno, memoria, self.conversa)
         primeiro = asyncio.ensure_future(anext(resposta, None)) if resposta else None

@@ -728,11 +728,42 @@ def test_despedida_encerra_a_conversa_na_hora(escuta_continua, pipeline):
         _enviar_audio(ws, 3.0)
         recebidas = _receber_ate_ocioso(ws)
     assert recebidas[1] == {"type": "stt", "text": "Obrigado, é só isso."}
-    assert recebidas[3] == {"type": "tts_start", "text": sessao_mod.DESPEDIDA, "sample_rate": TAXA}
+    assert recebidas[3] == {
+        "type": "tts_start",
+        "text": sessao_mod.DESPEDIDA_AGRADECIDA,
+        "sample_rate": TAXA,
+    }
     assert "emotion" not in _tipos(recebidas)
     assert recebidas[-2:] == [ESPERANDO_NOME, {"type": "state", "state": "ocioso"}]
     assert len(pipeline["historicos"]) == 1  # a despedida não vai ao LLM
     assert [r["tipo"] for r in _registros(pipeline)] == ["turno", "despedida"]
+
+
+def test_ok_pegasus_na_conversa_encerra(escuta_continua, pipeline):
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "Ok, Pegasus."]
+    with escuta_continua.websocket_connect("/ws") as ws:
+        _conectar_continuo(ws)
+        _enviar_audio(ws, 3.0)
+        _receber_ate_estado(ws, "ouvindo")
+        _enviar_audio(ws, 3.0)
+        recebidas = _receber_ate_ocioso(ws)
+    assert recebidas[3]["text"] == sessao_mod.DESPEDIDA
+    assert recebidas[-2:] == [ESPERANDO_NOME, {"type": "state", "state": "ocioso"}]
+    assert len(pipeline["historicos"]) == 1
+
+
+def test_pegasus_obrigado_na_conversa_encerra(escuta_continua, pipeline):
+    # O nome no começo não é tirado da despedida: "obrigado" sozinho não encerraria.
+    pipeline["falas"] += ["Pegasus, qual é a capital da França?", "Pegasus, obrigado."]
+    with escuta_continua.websocket_connect("/ws") as ws:
+        _conectar_continuo(ws)
+        _enviar_audio(ws, 3.0)
+        _receber_ate_estado(ws, "ouvindo")
+        _enviar_audio(ws, 3.0)
+        recebidas = _receber_ate_ocioso(ws)
+    assert recebidas[3]["text"] == sessao_mod.DESPEDIDA_AGRADECIDA
+    assert recebidas[-2:] == [ESPERANDO_NOME, {"type": "state", "state": "ocioso"}]
+    assert len(pipeline["historicos"]) == 1
 
 
 def test_despedida_logo_depois_do_nome(escuta_continua, pipeline):

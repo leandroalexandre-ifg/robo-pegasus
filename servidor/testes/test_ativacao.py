@@ -76,6 +76,12 @@ def test_palavras_comuns_nao_ativam(palavra):
         "É só isso, obrigada.",
         "Pegasus, pode descansar.",
         "TCHAU",
+        "Ok, Pegasus.",
+        "Obrigado, Pegasus!",
+        "Pegasus, obrigada.",
+        "Valeu, Pégasus.",
+        "Até mais, Pegasus.",
+        "Ok Pegasus, obrigado.",
     ],
 )
 def test_despedidas_encerram(texto):
@@ -92,8 +98,17 @@ def test_despedidas_encerram(texto):
         "Como se diz tchau em inglês?",
         "Pegasus",
         "ok",
+        "Oi, Pegasus.",
+        "Ok, Pegasus, qual é a capital da França?",
+        "Obrigado, Pegasus, e amanhã vai chover?",
         "",
     ],
 )
 def test_outras_falas_nao_encerram(texto):
     assert not ativacao.encerra(texto)
+
+
+def test_agradece():
+    assert ativacao.agradece("Obrigado, Pegasus!")
+    assert ativacao.agradece("valeu, tchau")
+    assert not ativacao.agradece("Tchau, Pegasus!")

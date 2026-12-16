@@ -90,10 +90,19 @@ _CORTESIA_FINAL = _CORTESIA | {"tchau"}  # "é só isso, tchau"
 _PALAVRAS = re.compile(r"[^\W\d_]+")
 
 
+_AGRADECIMENTOS = frozenset({"obrigado", "obrigada", "valeu"})
+
+
 def encerra(texto: str) -> bool:
-    """A fala inteira é uma despedida ("tchau, Pegasus", "obrigado, é só isso")."""
+    """A fala inteira é uma despedida ("tchau, Pegasus", "obrigado, é só isso").
+
+    Com o nome, cortesia sozinha também encerra: "ok, Pegasus", "obrigado, Pegasus".
+    Sem o nome, "obrigado" não encerra: a pessoa pode seguir perguntando."""
     palavras = [_normalizar(p) for p in _PALAVRAS.findall(texto)]
+    com_nome = any(e_ativacao(p) for p in palavras)
     palavras = [p for p in palavras if not e_ativacao(p)]
+    if com_nome and palavras and all(p in _CORTESIA_FINAL for p in palavras):
+        return True
     while palavras:
         if " ".join(palavras) in _DESPEDIDAS:
             return True
@@ -104,3 +113,8 @@ def encerra(texto: str) -> bool:
         else:
             return False
     return False
+
+
+def agradece(texto: str) -> bool:
+    """A despedida tem um agradecimento ("obrigado, Pegasus"): a resposta é "De nada!"."""
+    return any(_normalizar(p) in _AGRADECIMENTOS for p in _PALAVRAS.findall(texto))
