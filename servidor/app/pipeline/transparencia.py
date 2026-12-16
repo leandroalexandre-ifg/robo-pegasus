@@ -505,47 +505,6 @@ def _valores(
     return Resposta(f"{inicio}, {_lista(partes)}.", "fornecedores_valores", True)
 
 
-def total_do_ano(
-    con: sqlite3.Connection | None, unidade: Unidade, sujeito: str | None, dia: date, max_dias: int
-) -> str | None:
-    """A frase curta do total pago no ano corrente, para o resumo do câmpus ("Até
-    novembro, o câmpus Anápolis pagou cerca de X, sem contar salários."; sem `sujeito`,
-    "Até novembro, pagou cerca de X…", logo depois da apresentação do câmpus). None sem
-    dado recente, sem dado deste ano ou sem pagamento."""
-    ref = banco.referencia(con, unidade.codigo) if con is not None else None
-    if ref is None or (dia - ref).days > max_dias or ref.year != dia.year:
-        return None
-    v = banco.pago(con, unidade.codigo, dia.year).total
-    if v < 1:
-        return None
-    quem = f"{sujeito} pagou" if sujeito else "pagou"
-    return f"Até {_MESES[ref.month - 1]}, {quem} {valor_falado(v)}, sem contar salários."
-
-
-def gasto_para_resumo(
-    simples: str, config: Config, sem_sujeito: bool = False
-) -> tuple[Unidade | None, str | None]:
-    """A unidade da fala (None: outro câmpus, a reitoria ou o IFG sem dados) e a frase
-    do total do ano dela (None com a transparência desligada ou sem dado). Com
-    `sem_sujeito`, a frase do câmpus padrão não repete o nome ("Até novembro, pagou…")."""
-    definicoes = transparencia.definicoes(config.transparencia_pasta)
-    unidade = escopo(simples, definicoes)
-    if unidade is None or not config.transparencia:
-        return unidade, None
-    padrao = unidade.codigo == definicoes.padrao.codigo
-    sujeito = None if padrao and sem_sujeito else f"o {unidade.nome}"
-    con = banco.ler(config.transparencia_banco)
-    try:
-        dia = hoje(config.fuso)
-        return unidade, total_do_ano(con, unidade, sujeito, dia, config.transparencia_max_dias)
-    except sqlite3.Error as e:
-        log.warning("banco da transparência: %s", type(e).__name__)
-        return unidade, None
-    finally:
-        if con is not None:
-            con.close()
-
-
 def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: str = "") -> Resposta:
     simples = bloqueio.normalizar(texto)
     if not config.transparencia:

@@ -142,7 +142,6 @@ NAO_LEMBRAR = frozenset(
         Intencao.BLOQUEIO_PALAVRAO,
         Intencao.BLOQUEIO_TEMA,
         Intencao.TRANSPARENCIA,
-        Intencao.RESUMO,  # tem o gasto do ano
     }
 )
 # Acessibilidade: não mudam a última resposta (repetir depois de "fala devagar" repete
@@ -308,7 +307,7 @@ def classificar(
     if transparencia.problema_de_bolsa(simples):
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
     if resumo.pede(simples):
-        return Intencao.RESUMO  # "o que você sabe do câmpus?": resumo do servidor
+        return Intencao.RESUMO  # "o que você sabe do câmpus?": os cursos, do servidor
     if transparencia.pedido(simples, regra_anterior, anterior, tipo_anterior):
         return Intencao.TRANSPARENCIA
     if assunto.e_do_campus(texto):

@@ -2,6 +2,10 @@
 # revisado = false; só os aprovados (python -m scripts.revisar fatos) vão à conversa.
 # Para corrigir um fato, escreva-o em fatos_manuais.toml com o mesmo id.
 
+# Cursos do site que divergem da lista oficial do câmpus (Sistemas de Informação,
+# Técnico em Informática): substituídos pelos fatos manuais em 2026-12-16.
+descartados = ["campus-72e53ab357", "campus-7975cbff73"]
+
 [[fatos]]
 id = "campus-81eec170af"
 tema = "história"
@@ -14,22 +18,6 @@ revisado = false
 id = "campus-cc807c69fb"
 tema = "história"
 texto = "Em dezembro de 2008, a antiga Uned transformou-se em Câmpus Inhumas com a conversão do Cefet-GO em IFG."
-url = "https://www.ifg.edu.br/inhumas/apresentacao"
-data_coleta = "2026-12-07"
-revisado = false
-
-[[fatos]]
-id = "campus-72e53ab357"
-tema = "cursos"
-texto = "O Câmpus Inhumas oferece os cursos técnicos integrados em Agroindústria, Informática e Química."
-url = "https://www.ifg.edu.br/inhumas/apresentacao"
-data_coleta = "2026-12-07"
-revisado = false
-
-[[fatos]]
-id = "campus-7975cbff73"
-tema = "cursos"
-texto = "A oferta de cursos superiores inclui Bacharelado em Sistemas de Informação, Licenciatura em Química e Bacharelado em Ciência e Tecnologia de Alimentos."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
 data_coleta = "2026-12-07"
 revisado = false

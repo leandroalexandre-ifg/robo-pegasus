@@ -138,7 +138,7 @@ def conferir(caso: Caso, r: dict, termos: list[str]) -> list[str]:
         motivos.append(f"regra {r.get('regra')} (esperada {'/'.join(regras)})")
     if r.get("regra") in _lista(e.get("nao_regra")):
         motivos.append(f"regra {r.get('regra')} não devia sair")
-    if "resposta" in e and n != normalizar(e["resposta"]):
+    if e.get("resposta") and n != normalizar(e["resposta"]):  # vazia: sem conferir
         motivos.append("resposta diferente da fixa")
     for parte in _lista(e.get("contem")):
         if normalizar(parte) not in n:

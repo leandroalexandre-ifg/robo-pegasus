@@ -956,3 +956,12 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
     for texto in (r.texto, passado.texto, escopo.texto):
         assert "não encontrei" not in texto
         assert not bloqueio.saida(texto)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    ["quanto o câmpus Anápolis gastou?", "quanto a Reitoria pagou?", "e o câmpus Goiânia Oeste?"],
+)
+def test_unidade_que_ainda_nao_responde_fica_fora_do_escopo(fala):
+    # Já coletadas (responde = false), mas sem resposta até a conferência.
+    assert tp.escopo(bloqueio.normalizar(fala), transparencia.definicoes()) is None

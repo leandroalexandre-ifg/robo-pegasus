@@ -610,7 +610,7 @@ async def gerar(
         return
 
     if intencao is Intencao.RESUMO:
-        # Resumo do câmpus montado no servidor (fatos com resumo = true e o gasto do ano).
+        # Resumo do câmpus montado no servidor: os fatos com resumo = true (os cursos).
         inicio = time.perf_counter()
         r = await resumo.responder(texto_usuario, config)
         ms = round((time.perf_counter() - inicio) * 1000)

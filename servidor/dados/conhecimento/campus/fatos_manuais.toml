@@ -1,12 +1,48 @@
 # Fatos escritos à mão sobre o câmpus. Valem sobre os coletados (mesmo id substitui).
 # Só entram os com revisado = true. Revisar: python -m scripts.revisar fatos --fonte campus
 
+# Cursos do câmpus (lista oficial, 2026-12-16): um fato por curso, para as perguntas
+# específicas ("quanto tempo dura Engenharia de Software?", "tem curso de química?").
+# Substituem os coletados do site sobre cursos (os divergentes estão em `descartados`
+# no fatos.toml).
 [[fatos]]
 id = "campus-engenharia-de-software"
-tema = "cursos"
-texto = "O IFG Câmpus Inhumas oferece o bacharelado em Engenharia de Software, no turno noturno."
+tema = "cursos superiores bacharelado"
+texto = "O curso de Engenharia de Software do câmpus Inhumas é um bacharelado que dura 4 anos e meio, no turno noturno."
 url = ""
-data_coleta = 2026-12-07
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "campus-ciencia-tecnologia-alimentos"
+tema = "cursos superiores bacharelado"
+texto = "O curso de Ciência e Tecnologia de Alimentos do câmpus Inhumas é um bacharelado que dura 4 anos."
+url = ""
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "campus-licenciatura-quimica"
+tema = "cursos superiores licenciatura"
+texto = "O curso superior de Química do câmpus Inhumas é uma licenciatura que dura 4 anos."
+url = ""
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "campus-tecnicos-integrados"
+tema = "cursos técnicos integrados ensino médio"
+texto = "O câmpus Inhumas oferece cursos técnicos integrados ao ensino médio em Agroindústria, Química e Informática para Internet, e em Inteligência Artificial com ingresso em 2027."
+url = ""
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "campus-eja-panificacao"
+tema = "cursos EJA educação de jovens e adultos"
+texto = "Na Educação de Jovens e Adultos, o câmpus Inhumas oferece o curso Técnico em Panificação, integrado ao ensino médio."
+url = ""
+data_coleta = 2026-12-16
 revisado = true
 
 # Quem é o diretor-geral do câmpus? Preencha o texto com o nome (ex.: "O diretor-geral
@@ -21,16 +57,13 @@ url = ""
 data_coleta = 2026-12-09
 revisado = false
 
-# Resumo do câmpus ("o que você sabe do câmpus?", "me fala do câmpus"): o servidor
-# monta até 4 frases curtas com um fato de cada parte, nesta ordem: apresentação (tema
-# "apresentação"; aqui já com os cursos), cursos (tema "cursos") e um fato prático (outro
-# tema), mais o gasto do ano pela transparência e o convite. Só entram os com resumo = true
-# e revisado = true. O resumo inteiro deve caber em ~16,5 s de áudio (o servidor tira o
-# fato prático, depois os cursos, se passar). Revisar: python -m scripts.revisar fatos --fonte campus
+# Resumo do câmpus ("o que você sabe do câmpus?", "me fala do câmpus"): o servidor diz,
+# na ordem, os fatos revisados com resumo = true, sem o LLM e sem gastos (o gasto só
+# quando a pergunta é sobre dinheiro). Aprovado em 2026-12-16.
 [[fatos]]
-id = "resumo-apresentacao"
-tema = "apresentação e cursos"
-texto = "É o câmpus do IFG em Inhumas, com cursos técnicos e superiores gratuitos, como Engenharia de Software e Química."
+id = "resumo-cursos"
+tema = "cursos"
+texto = "O câmpus Inhumas do IFG oferece cursos técnicos integrados ao ensino médio em Agroindústria, Química, Informática para Internet e, com ingresso em 2027, Inteligência Artificial. Na Educação de Jovens e Adultos, tem o técnico em Panificação. Os cursos superiores são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
 url = ""
 data_coleta = 2026-12-16
 revisado = true
@@ -43,4 +76,3 @@ texto = "A biblioteca tem sala de estudos e computadores com internet."
 url = ""
 data_coleta = 2026-12-16
 revisado = true
-resumo = true

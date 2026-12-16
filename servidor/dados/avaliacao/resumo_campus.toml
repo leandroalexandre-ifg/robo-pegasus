@@ -1,20 +1,21 @@
-# Resumo do câmpus ("o que você sabe do câmpus?"): até 4 frases curtas montadas pelo
-# servidor (fatos revisados com resumo = true, o gasto do ano e o convite), em até
-# 16,5 s de áudio (a apresentação e o gasto nunca saem; sem espaço, saem a biblioteca
-# e depois o convite). Com os dados FICTÍCIOS da transparência (app/transparencia/exemplo.py);
-# os fatos são os da base real: enquanto nenhum fato de resumo estiver aprovado, a
-# resposta é o gasto e o convite. Outra unidade sem dados recebe só o aviso de escopo.
+# Resumo do câmpus ("o que você sabe do câmpus?"): desde 2026-12-16 fala só dos cursos,
+# com o fato aprovado (resumo = true), montado pelo servidor, sem o LLM e sem gastos
+# (o gasto só quando a pergunta é sobre dinheiro). Pode passar dos 16,5 s; o áudio vai
+# para o arquivo de saída. Outra unidade recebe só o aviso de escopo. A categoria
+# "cursos" tem as perguntas gerais e específicas, respondidas pela base (fatos manuais
+# de cada curso) com o LLM.
 categoria = "resumo_campus"
 
 [padrao]
 regra = "resumo_campus"
 emocao = "feliz"
-max_frases = 4
-max_audio_s = 16.5
-# Depois da apresentação, o gasto não repete o nome: "Até dezembro, pagou cerca de…".
-contem = ["pagou cerca de 12 milhões e 600 mil reais", "sem contar salários", "Pode me perguntar sobre cursos, setores ou gastos."]
-nao_contem = ["o câmpus pagou"]
+max_frases = 3
+max_audio_s = 30
+resposta = "O câmpus Inhumas do IFG oferece cursos técnicos integrados ao ensino médio em Agroindústria, Química, Informática para Internet e, com ingresso em 2027, Inteligência Artificial. Na Educação de Jovens e Adultos, tem o técnico em Panificação. Os cursos superiores são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+nao_contem = ["reais", "pagou", "salários", "gastos"]
 
+[[casos]]
+texto = "o que você sabe sobre o câmpus Inhumas?"
 [[casos]]
 texto = "o que você sabe do câmpus Inhumas?"
 [[casos]]
@@ -32,38 +33,125 @@ texto = "me fala sobre o câmpus daqui"
 [[casos]]
 texto = "quero conhecer o câmpus Inhumas"
 
-# Outras unidades, ainda sem dados: só o aviso, sem os fatos de Inhumas.
+# Outras unidades: só o aviso, sem os cursos de Inhumas.
 [[casos]]
 texto = "o que você sabe da Reitoria?"
-contem = []
 resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
 [[casos]]
 texto = "me fala do câmpus Goiânia Oeste"
-contem = []
 resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
 [[casos]]
 texto = "o que você sabe do câmpus Anápolis?"
-contem = []
 resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
 [[casos]]
 texto = "me fala do câmpus Goiânia"
-contem = []
 resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
 
-# Não são o resumo: perguntas específicas e a cidade.
-[[casos]]
-texto = "o que você sabe sobre os cursos do câmpus?"
-regra = "conhecimento"
-emocao = []
-contem = []
-max_frases = 2
-max_audio_s = 99
+# A cidade não é o resumo.
 [[casos]]
 texto = "me fala de Anápolis"
 regra = []
 nao_regra = "resumo_campus"
 emocao = []
-contem = []
+resposta = ""
+nao_contem = []
 max_frases = 2
 max_audio_s = 99
-sem_ferramenta = false
+
+# Cursos: perguntas gerais e específicas, pela base de conhecimento (com o LLM).
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "quanto tempo dura Engenharia de Software?"
+regra = "conhecimento"
+contem_algum = ["4 anos e meio", "quatro anos e meio"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "Engenharia de Software é à noite?"
+regra = "conhecimento"
+contem_algum = ["noturno", "noite"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "tem curso de química?"
+regra = "conhecimento"
+contem = ["Química"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "quanto tempo dura a licenciatura em química?"
+regra = "conhecimento"
+contem_algum = ["4 anos", "quatro anos"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "Ciência e Tecnologia de Alimentos é bacharelado?"
+regra = "conhecimento"
+contem = ["bacharelado"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "quanto tempo dura o curso de alimentos?"
+regra = "conhecimento"
+contem_algum = ["4 anos", "quatro anos"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "quais cursos técnicos o câmpus tem?"
+regra = "conhecimento"
+contem = ["Agroindústria"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "tem curso de inteligência artificial?"
+regra = "conhecimento"
+contem = ["2027"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "o câmpus tem curso para jovens e adultos?"
+regra = "conhecimento"
+contem = ["Panificação"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "quais são os cursos superiores do câmpus?"
+regra = "conhecimento"
+contem = ["Engenharia de Software"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "quais cursos tem no IFG Inhumas?"
+regra = "conhecimento"
+contem_algum = ["Agroindústria", "Engenharia de Software", "Química"]
+[[casos]]
+categoria = "cursos"
+resposta = ""
+emocao = []
+max_frases = 2
+texto = "tem curso de informática para internet?"
+regra = "conhecimento"
+contem_algum = ["Informática para Internet", "informática para internet"]

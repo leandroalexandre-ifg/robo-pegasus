@@ -292,7 +292,7 @@ async def _produzir(
 
     limite = persona.frases_max(config)
     if turno.regra == regras.Intencao.RESUMO:
-        limite = resumo.MAX_FRASES  # o resumo do câmpus é a exceção: até 4 frases curtas
+        limite = resumo.MAX_FRASES  # o resumo do câmpus é a exceção: até 4 frases
     ditas = 0  # frases completas da resposta, para o limite da persona
 
     async def rodada(contexto: Historico) -> None:
