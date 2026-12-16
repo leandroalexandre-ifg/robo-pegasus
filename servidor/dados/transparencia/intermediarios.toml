@@ -1,0 +1,43 @@
+# Intermediários: bancos e outras instituições financeiras.
+#
+# Recebem pagamentos do câmpus em nome de outros (crédito em conta de estudante, conta
+# vinculada da terceirização, cartão de pagamento), então nunca contam como
+# fornecedores: ficam fora do ranking e do total "a fornecedores", em qualquer elemento.
+# Continuam no total gasto e nas categorias (terceirizados, auxílios), porque o
+# dinheiro saiu do câmpus.
+#
+# O portal não informa a natureza jurídica do favorecido; por isso a lista vale pela
+# raiz do CNPJ (os 8 primeiros dígitos, que valem para todas as agências) ou pelo nome.
+
+# Raízes de CNPJ (8 dígitos).
+raizes_cnpj = [
+  "00000000", # Banco do Brasil
+  "00360305", # Caixa Econômica Federal
+  "00000208", # BRB - Banco de Brasília
+  "33657248", # BNDES
+  "07237373", # Banco do Nordeste
+  "04902979", # Banco da Amazônia
+  "60746948", # Bradesco
+  "60701190", # Itaú Unibanco
+  "90400888", # Santander
+  "92702067", # Banrisul
+  "00416968", # Banco Inter
+  "02038232", # Banco Sicoob (Bancoob)
+  "18236120", # Nu Pagamentos (Nubank)
+]
+
+# Nomes (sem acento, minúsculas, palavra inteira na razão social). "caixa" sozinho não
+# entra, para não pegar "caixa escolar".
+nomes = [
+  "banco",
+  "caixa economica",
+  "cooperativa de credito",
+  "cooperativa central de credito",
+  "sicoob",
+  "sicredi",
+  "credito financiamento",
+  "sociedade de credito",
+  "distribuidora de titulos",
+  "corretora de cambio",
+  "corretora de titulos",
+]

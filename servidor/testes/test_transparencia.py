@@ -1,6 +1,7 @@
 """Transparência orçamentária: leitura do portal, banco, regras e fala."""
 
 import asyncio
+import shutil
 from datetime import date, timedelta
 
 import httpx
@@ -320,6 +321,80 @@ def test_fornecedores_sem_nenhum_aprovado(dados, tmp_path):
         "Até dezembro de 2026, o câmpus Inhumas pagou cerca de 10 milhões e 800 mil reais a "
         "fornecedores."
     )
+
+
+BANCO = ("00000000000191", "BANCO DO BRASIL SA")
+
+
+def _com_intermediarios(tmp_path):
+    """Acrescenta ao exemplo pagamentos ao Banco do Brasil (crédito de auxílio em conta
+    de estudante e conta vinculada da terceirização) e a uma empresa no elemento 20."""
+    dia = HOJE - timedelta(days=4)
+    docs = [
+        exemplo._doc(901, dia, 5_000_000.0, "3", "18", *BANCO),
+        exemplo._doc(902, dia, 200_000.0, "3", "37", *BANCO),
+        exemplo._doc(903, dia, 50_000.0, "3", "20", "55555555000155", "EVENTOS BOLSA LTDA"),
+    ]
+    con = banco.abrir(tmp_path / "transparencia.db")
+    banco.gravar(con, exemplo.UG, 3, dia, docs)
+    for d in docs:
+        banco.gravar_restos(con, d.codigo, d.valor, 0.0)
+    con.close()
+
+
+def test_fornecedores_sem_bancos_nem_auxilios(dados, tmp_path):
+    _com_intermediarios(tmp_path)
+    con, _ = dados
+    d = transparencia.definicoes()
+    aprovados = {
+        BANCO[0]: "Banco do Brasil",
+        "55555555000155": "Eventos Bolsa",
+        exemplo.APROVADO[0]: exemplo.APROVADO[2],
+    }
+    r = tp.montar("quais os maiores fornecedores do campus", con, d, aprovados, HOJE, 45)
+    # Mesmo aprovados, o banco e a empresa do elemento 20 não são fornecedores: o total
+    # é o mesmo de antes (10.826.567 menos os 3,5 milhões citados).
+    assert r.texto == (
+        "Até dezembro de 2026, entre os maiores fornecedores do câmpus Inhumas estão Limpeza "
+        "Exemplo, com 3 milhões e 500 mil reais. Os outros fornecedores somaram cerca de 7 "
+        "milhões 330 mil reais."
+    )
+    sem_elem = ["18", "20"]
+    sem_cnpj = [BANCO[0]]
+    assert banco.pago_a_fornecedores(con, exemplo.UG, 2026, ["36"], sem_elem, sem_cnpj) == (
+        10_826_567.0
+    )
+    assert BANCO[0] not in dict(banco.maiores_empresas(con, exemplo.UG, 2026, 9, [], sem_cnpj))
+    # O dinheiro saiu do câmpus: o banco continua nos terceirizados e nos auxílios.
+    assert _resposta(dados, "Quanto o câmpus gastou com terceirizados?").texto == (
+        "O câmpus Inhumas pagou 9 milhões e 700 mil reais em terceirizados até dezembro de 2026."
+    )
+
+
+@pytest.mark.parametrize(
+    ("cnpj", "razao", "esperado"),
+    [
+        ("00000000000191", "BANCO DO BRASIL SA", True),
+        ("00000000123456", "", True),  # outra agência do BB: vale a raiz
+        ("00360305000104", "CAIXA ECONOMICA FEDERAL", True),
+        ("99999999000199", "Caixa Econômica Federal", True),  # pelo nome
+        ("99999999000199", "BANCO XYZ S.A.", True),
+        ("99999999000199", "COOPERATIVA DE CREDITO DO CERRADO - SICOOB", True),
+        ("99999999000199", "CAIXA ESCOLAR DO COLEGIO X", False),
+        ("99999999000199", "BANCOS E CADEIRAS LTDA", False),
+        ("22068281000157", "CWF BRASIL SERVICOS LTDA", False),
+        (None, None, False),
+    ],
+)
+def test_intermediarios(cnpj, razao, esperado):
+    assert transparencia.definicoes().intermediarios.contem(cnpj, razao) is esperado
+
+
+def test_intermediarios_raiz_invalida(tmp_path):
+    shutil.copy(transparencia.PASTA / "unidades.toml", tmp_path / "unidades.toml")
+    (tmp_path / "intermediarios.toml").write_text('raizes_cnpj = ["123"]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="8 dígitos"):
+        transparencia.definicoes.__wrapped__(tmp_path)
 
 
 def test_ano_anterior_completo(dados):

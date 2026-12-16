@@ -364,8 +364,16 @@ def _auxilios(con, unidade: Unidade, a: int, periodo: str, d: Definicoes) -> str
 def _fornecedores(
     con, unidade: Unidade, a: int, periodo: str, d: Definicoes, aprovados: dict[str, str]
 ) -> str:
-    maiores = banco.maiores_empresas(con, unidade.codigo, a, FORNECEDORES_N)
-    total = banco.pago_a_fornecedores(con, unidade.codigo, a, d.pessoa_fisica)
+    # Fornecedor é quem vende ao câmpus: auxílios e bolsas (elementos das modalidades)
+    # não contam, nem os bancos, que só recebem em nome de outros (intermediarios.toml).
+    sem_elementos = [e for m in d.modalidades for e in m.elementos]
+    sem_cnpj = [c for c, razao in banco.empresas(con) if d.intermediarios.contem(c, razao)]
+    maiores = banco.maiores_empresas(
+        con, unidade.codigo, a, FORNECEDORES_N, sem_elementos, sem_cnpj
+    )
+    total = banco.pago_a_fornecedores(
+        con, unidade.codigo, a, d.pessoa_fisica, sem_elementos, sem_cnpj
+    )
     citados = [
         (aprovados[cnpj], v)
         for cnpj, v in maiores

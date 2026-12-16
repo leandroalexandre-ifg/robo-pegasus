@@ -7,15 +7,18 @@ portal: as respostas são montadas pelo servidor (pipeline/transparencia.py) com
 totais do banco, sem o LLM escrever números.
 
 Configuração em dados/transparencia/: unidades.toml (UGs, grupos, elementos e
-modalidades) e fornecedores.toml (empresas que podem ser citadas, revisadas à mão).
+modalidades), fornecedores.toml (empresas que podem ser citadas, revisadas à mão) e
+intermediarios.toml (bancos, que recebem em nome de outros e não são fornecedores).
 
 Este dado é a despesa executada (o que a UG pagou). Não é o da Plataforma IFG em
 Dados, que mostra as descentralizações de crédito (o orçamento repassado ao câmpus):
 ver docs/plano.md, "Transparência orçamentária".
 """
 
+import re
 import tomllib
-from dataclasses import dataclass
+import unicodedata
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
@@ -36,6 +39,27 @@ class Modalidade:
     elementos: tuple[str, ...]
 
 
+def _simples(texto: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sem_acento.lower()).split())
+
+
+@dataclass(frozen=True)
+class Intermediarios:
+    """Bancos e outras instituições financeiras: recebem pagamentos em nome de outros
+    (crédito em conta de estudante, conta vinculada da terceirização), então não contam
+    como fornecedores. Reconhecidos pela raiz do CNPJ (8 dígitos) ou pelo nome."""
+
+    raizes_cnpj: tuple[str, ...] = ()
+    nomes: tuple[str, ...] = ()  # expressões sem acento, minúsculas, palavra inteira
+
+    def contem(self, cnpj: str | None, razao_social: str | None) -> bool:
+        if cnpj and cnpj[:8] in self.raizes_cnpj:
+            return True
+        nome = f" {_simples(razao_social or '')} "
+        return any(f" {n} " in nome for n in self.nomes)
+
+
 @dataclass(frozen=True)
 class Definicoes:
     gestao: str
@@ -45,6 +69,7 @@ class Definicoes:
     terceirizados: tuple[str, ...]  # elementos de despesa
     pessoa_fisica: tuple[str, ...]
     modalidades: tuple[Modalidade, ...]
+    intermediarios: Intermediarios = field(default_factory=Intermediarios)
 
     @property
     def padrao(self) -> Unidade:
@@ -75,7 +100,23 @@ def definicoes(pasta: Path = PASTA) -> Definicoes:
         modalidades=tuple(
             Modalidade(m["nome"], _tupla(m["elementos"])) for m in dados.get("modalidades", [])
         ),
+        intermediarios=_intermediarios(pasta),
     )
+
+
+def _intermediarios(pasta: Path) -> Intermediarios:
+    caminho = pasta / "intermediarios.toml"
+    if not caminho.exists():
+        return Intermediarios()
+    dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
+    raizes = []
+    for r in dados.get("raizes_cnpj", []):
+        digitos = re.sub(r"\D", "", str(r))
+        if len(digitos) != 8:
+            raise ValueError(f"intermediarios.toml: raiz de CNPJ com 8 dígitos: {r!r}")
+        raizes.append(digitos)
+    nomes = tuple(n for n in (_simples(str(x)) for x in dados.get("nomes", [])) if n)
+    return Intermediarios(tuple(raizes), nomes)
 
 
 @cache

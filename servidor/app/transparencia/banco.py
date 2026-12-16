@@ -197,28 +197,67 @@ def pago(
     return Pago(total, exercicio or 0.0, rap or 0.0)
 
 
-def maiores_empresas(con: sqlite3.Connection, ug: str, ano: int, n: int) -> list[tuple[str, float]]:
-    """(CNPJ, total pago) das n empresas que mais receberam no ano."""
+def _exclusao(campo: str, valores: Iterable[str]) -> tuple[str, list[str]]:
+    """Tira os `valores` do campo; um campo vazio (NULL) continua."""
+    valores = list(valores)
+    if not valores:
+        return "", []
+    marcas = ",".join("?" * len(valores))
+    return f" AND ({campo} IS NULL OR {campo} NOT IN ({marcas}))", valores
+
+
+def maiores_empresas(
+    con: sqlite3.Connection,
+    ug: str,
+    ano: int,
+    n: int,
+    sem_elementos: Iterable[str] = (),
+    sem_cnpj: Iterable[str] = (),
+) -> list[tuple[str, float]]:
+    """(CNPJ, total pago) das n empresas que mais receberam no ano, fora os elementos
+    `sem_elementos` (auxílios e bolsas) e os CNPJ `sem_cnpj` (bancos intermediários)."""
+    f_elem, p_elem = _exclusao("elemento", sem_elementos)
+    f_cnpj, p_cnpj = _exclusao("cnpj", sem_cnpj)
     return list(
         con.execute(
             "SELECT cnpj, SUM(valor) AS v FROM documentos WHERE ug=? AND fase=? "
-            "AND data BETWEEN ? AND ? AND tipo_favorecido=? AND cnpj IS NOT NULL "
-            "GROUP BY cnpj HAVING v > 0 ORDER BY v DESC LIMIT ?",
-            (ug, PAGAMENTO, f"{ano}-01-01", f"{ano}-12-31", EMPRESA, n),
+            "AND data BETWEEN ? AND ? AND tipo_favorecido=? AND cnpj IS NOT NULL"
+            f"{f_elem}{f_cnpj} GROUP BY cnpj HAVING v > 0 ORDER BY v DESC LIMIT ?",
+            (ug, PAGAMENTO, f"{ano}-01-01", f"{ano}-12-31", EMPRESA, *p_elem, *p_cnpj, n),
         )
     )
 
 
 def pago_a_fornecedores(
-    con: sqlite3.Connection, ug: str, ano: int, elementos_pf: Iterable[str]
+    con: sqlite3.Connection,
+    ug: str,
+    ano: int,
+    elementos_pf: Iterable[str],
+    sem_elementos: Iterable[str] = (),
+    sem_cnpj: Iterable[str] = (),
 ) -> float:
     """Total pago a fornecedores: empresas, MEI e pessoas físicas dos elementos de
-    serviços de terceiros (`elementos_pf`); não entram auxílios e bolsas a estudantes."""
-    f_elem, p_elem = _filtro("elemento", elementos_pf)
+    serviços de terceiros (`elementos_pf`). Ficam de fora os elementos `sem_elementos`
+    (auxílios e bolsas, em qualquer favorecido) e os CNPJ `sem_cnpj` (bancos que recebem
+    em nome de estudantes ou da conta vinculada, em qualquer elemento)."""
+    f_pf, p_pf = _filtro("elemento", elementos_pf)
+    f_elem, p_elem = _exclusao("elemento", sem_elementos)
+    f_cnpj, p_cnpj = _exclusao("cnpj", sem_cnpj)
     (total,) = con.execute(
         "SELECT COALESCE(SUM(valor),0) FROM documentos WHERE ug=? AND fase=? "
         "AND data BETWEEN ? AND ? AND (tipo_favorecido IN (?,?) "
-        f"OR (tipo_favorecido=?{f_elem}))",
-        (ug, PAGAMENTO, f"{ano}-01-01", f"{ano}-12-31", EMPRESA, MEI, PESSOA, *p_elem),
+        f"OR (tipo_favorecido=?{f_pf})){f_elem}{f_cnpj}",
+        (
+            ug,
+            PAGAMENTO,
+            f"{ano}-01-01",
+            f"{ano}-12-31",
+            EMPRESA,
+            MEI,
+            PESSOA,
+            *p_pf,
+            *p_elem,
+            *p_cnpj,
+        ),
     ).fetchone()
     return total
