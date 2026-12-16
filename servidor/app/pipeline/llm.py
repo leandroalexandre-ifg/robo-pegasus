@@ -28,7 +28,7 @@ from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
 from app.ferramentas.limpeza import envolver
 from app.persona import bloqueio, feriados, identidade, piadas
-from app.pipeline import regras, transparencia, visao
+from app.pipeline import regras, resumo, transparencia, visao
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
 from app.pipeline.regras import Intencao
 
@@ -608,6 +608,15 @@ async def gerar(
         ms = round((time.perf_counter() - inicio) * 1000)
         yield Consulta(f"transparencia_{resposta.tipo}", resposta.ok, "", None, ms)
         yield resposta.texto
+        return
+
+    if intencao is Intencao.RESUMO:
+        # Resumo do câmpus montado no servidor (fatos com resumo = true e o gasto do ano).
+        inicio = time.perf_counter()
+        r = await resumo.responder(texto_usuario, config)
+        ms = round((time.perf_counter() - inicio) * 1000)
+        yield Consulta("resumo_campus", r.ok, "", None, ms)
+        yield r.texto
         return
 
     if intencao is Intencao.CONHECIMENTO:

@@ -36,7 +36,7 @@ CONHECIMENTO = SERVIDOR / "dados" / "conhecimento"
 # Fora do Git (PEGASUS_TRANSPARENCIA_FORNECEDORES): a coleta semanal acrescenta empresas.
 FORNECEDORES = caminho_fornecedores()
 # Campos que o revisor vê, além do texto.
-DETALHES = ("tema", "url", "data_coleta", "id", "razao_social", "alerta")
+DETALHES = ("tema", "resumo", "url", "data_coleta", "id", "razao_social", "alerta")
 # Listas em que o descartado vai para `descartados` (o coletor não o traz de volta).
 COM_DESCARTADOS = ("fatos", "fornecedores")
 

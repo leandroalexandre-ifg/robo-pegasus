@@ -2,6 +2,18 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## Resumo do câmpus (2026-12-16)
+
+"O que você sabe do câmpus?" tem resposta montada pelo servidor (`pipeline/resumo.py`), em até 4 frases e 15 s de áudio. A duração foi medida com a voz faber-medium no ritmo normal, pela bateria (`max_audio_s`, que soma o PCM de cada frase):
+
+| Resposta | Caracteres falados | Áudio |
+| --- | --- | --- |
+| gasto + convite (fatos ainda pendentes) | 146 | 9,4 a 9,6 s |
+| apresentação + cursos ("…como Informática.") + gasto + convite | 251 | 15,5 a 15,8 s |
+| apresentação + cursos ("Tem cursos técnicos e superiores.") + gasto + convite | 233 | 14,7 a 14,9 s |
+
+No turno, cada frase é sintetizada à parte e o Piper põe silêncio nas pontas de cada uma: sai ~16 caracteres por segundo, contra 15,5 a 18 numa frase isolada. Por isso o teto é de 240 caracteres do texto falado (`voz.para_voz`, números por extenso); passando dele, o servidor tira o fato prático, depois os cursos, depois o gasto.
+
 ## Habilidades de resposta (2026-12-07)
 
 Princípio: tudo o que é fixo, sensível ou factual vem do servidor; o LLM só conversa livre. Toda resposta tem no máximo 2 frases curtas (o servidor corta o resto e interrompe o LLM). Resumo das regras em `CLAUDE.md`.

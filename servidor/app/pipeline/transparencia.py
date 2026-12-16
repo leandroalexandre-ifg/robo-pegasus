@@ -505,6 +505,42 @@ def _valores(
     return Resposta(f"{inicio}, {_lista(partes)}.", "fornecedores_valores", True)
 
 
+def total_do_ano(
+    con: sqlite3.Connection | None, unidade: Unidade, nome: str, dia: date, max_dias: int
+) -> str | None:
+    """A frase curta do total pago no ano corrente, para o resumo do câmpus ("Até
+    novembro, o câmpus pagou cerca de X, sem contar salários."); None sem dado recente,
+    sem dado deste ano ou sem pagamento. `nome` vem depois do artigo ("câmpus")."""
+    ref = banco.referencia(con, unidade.codigo) if con is not None else None
+    if ref is None or (dia - ref).days > max_dias or ref.year != dia.year:
+        return None
+    v = banco.pago(con, unidade.codigo, dia.year).total
+    if v < 1:
+        return None
+    return f"Até {_MESES[ref.month - 1]}, o {nome} pagou {valor_falado(v)}, sem contar salários."
+
+
+def gasto_para_resumo(simples: str, config: Config) -> tuple[Unidade | None, str | None]:
+    """A unidade da fala (None: outro câmpus, a reitoria ou o IFG sem dados) e a frase
+    do total do ano dela (None com a transparência desligada ou sem dado)."""
+    definicoes = transparencia.definicoes(config.transparencia_pasta)
+    unidade = escopo(simples, definicoes)
+    if unidade is None or not config.transparencia:
+        return unidade, None
+    # No resumo do câmpus padrão o nome já foi dito: "o câmpus pagou".
+    nome = "câmpus" if unidade.codigo == definicoes.padrao.codigo else unidade.nome
+    con = banco.ler(config.transparencia_banco)
+    try:
+        dia = hoje(config.fuso)
+        return unidade, total_do_ano(con, unidade, nome, dia, config.transparencia_max_dias)
+    except sqlite3.Error as e:
+        log.warning("banco da transparência: %s", type(e).__name__)
+        return unidade, None
+    finally:
+        if con is not None:
+            con.close()
+
+
 def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: str = "") -> Resposta:
     simples = bloqueio.normalizar(texto)
     if not config.transparencia:

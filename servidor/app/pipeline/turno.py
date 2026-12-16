@@ -17,7 +17,7 @@ from app import persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
-from app.pipeline import llm, regras, sentido, stt, tts
+from app.pipeline import llm, regras, resumo, sentido, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
@@ -291,6 +291,8 @@ async def _produzir(
         return achou
 
     limite = persona.frases_max(config)
+    if turno.regra == regras.Intencao.RESUMO:
+        limite = resumo.MAX_FRASES  # o resumo do câmpus é a exceção: até 4 frases curtas
     ditas = 0  # frases completas da resposta, para o limite da persona
 
     async def rodada(contexto: Historico) -> None:

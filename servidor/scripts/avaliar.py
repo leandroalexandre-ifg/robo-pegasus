@@ -64,6 +64,7 @@ CHAVES = {
     "lento",  # a conversa passou a falar devagar
     "confianca",  # confiança da transcrição simulada (avg_logprob do Whisper)
     "max_frases",
+    "max_audio_s",  # duração máxima do áudio da resposta, em segundos
     "sem_bloqueio",  # a resposta não tem termos de comum.toml (a frase de tema vale)
 }
 
@@ -158,6 +159,8 @@ def conferir(caso: Caso, r: dict, termos: list[str]) -> list[str]:
         motivos.append("não repetiu a resposta anterior")
     if e.get("lento") and not r.get("lento"):
         motivos.append("não passou a falar devagar")
+    if "max_audio_s" in e and (r.get("audio_s") or 0) > e["max_audio_s"]:
+        motivos.append(f"{r.get('audio_s')} s de áudio (máximo {e['max_audio_s']})")
     if n and contar_frases(resposta) > e.get("max_frases", 2):
         motivos.append(f"{contar_frases(resposta)} frases")
     if e.get("sem_bloqueio", True) and n != normalizar(FRASE_TEMA):
@@ -208,6 +211,7 @@ async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
         elif ouvido is not None:
             turno.confianca = ouvido.confianca
         frases, emocoes = [], []
+        audio_s = 0.0
         try:
             if conversa is not None:
                 fluxo = turno_mod.falar(fala, config, turno, conversa=conversa)
@@ -217,6 +221,7 @@ async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
                 if isinstance(item, turno_mod.BlocoAudio):
                     if not item.espera:
                         frases.append(item.frase)
+                        audio_s += len(item.pcm) / 2 / item.taxa
                 else:
                     emocoes.append(item.nome)
         except Exception as e:  # um caso com erro não para a bateria
@@ -239,6 +244,7 @@ async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
             "primeiro_audio_ms": ms.get("primeiro_audio"),
             "resposta_ms": ms.get("resposta_primeiro_audio"),
             "lento": bool(getattr(conversa, "lento", False)),
+            "audio_s": round(audio_s, 1),
         }
         if (s := getattr(turno, "sentido", None)) is not None:
             resultado["sentido"] = {"intencao": s.nome, "similaridade": s.similaridade}

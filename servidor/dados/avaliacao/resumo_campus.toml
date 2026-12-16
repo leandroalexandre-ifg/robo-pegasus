@@ -1,0 +1,66 @@
+# Resumo do câmpus ("o que você sabe do câmpus?"): até 4 frases curtas montadas pelo
+# servidor (fatos revisados com resumo = true, o gasto do ano e o convite), em até
+# 15 s de áudio. Com os dados FICTÍCIOS da transparência (app/transparencia/exemplo.py);
+# os fatos são os da base real: enquanto nenhum fato de resumo estiver aprovado, a
+# resposta é o gasto e o convite. Outra unidade sem dados recebe só o aviso de escopo.
+categoria = "resumo_campus"
+
+[padrao]
+regra = "resumo_campus"
+emocao = "feliz"
+max_frases = 4
+max_audio_s = 15
+contem = ["12 milhões e 600 mil reais", "sem contar salários", "Pode me perguntar sobre cursos, setores ou gastos."]
+
+[[casos]]
+texto = "o que você sabe do câmpus Inhumas?"
+[[casos]]
+texto = "me fala do câmpus"
+[[casos]]
+texto = "o que você sabe sobre o câmpus?"
+[[casos]]
+texto = "me conta sobre o IFG Inhumas"
+[[casos]]
+texto = "Pegasus, me fala um pouco do câmpus"
+[[casos]]
+texto = "o que você pode me contar sobre o câmpus?"
+[[casos]]
+texto = "me fala sobre o câmpus daqui"
+[[casos]]
+texto = "quero conhecer o câmpus Inhumas"
+
+# Outras unidades, ainda sem dados: só o aviso, sem os fatos de Inhumas.
+[[casos]]
+texto = "o que você sabe da Reitoria?"
+contem = []
+resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
+[[casos]]
+texto = "me fala do câmpus Goiânia Oeste"
+contem = []
+resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
+[[casos]]
+texto = "o que você sabe do câmpus Anápolis?"
+contem = []
+resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
+[[casos]]
+texto = "me fala do câmpus Goiânia"
+contem = []
+resposta = "Por enquanto eu tenho informações só do câmpus Inhumas."
+
+# Não são o resumo: perguntas específicas e a cidade.
+[[casos]]
+texto = "o que você sabe sobre os cursos do câmpus?"
+regra = "conhecimento"
+emocao = []
+contem = []
+max_frases = 2
+max_audio_s = 99
+[[casos]]
+texto = "me fala de Anápolis"
+regra = []
+nao_regra = "resumo_campus"
+emocao = []
+contem = []
+max_frases = 2
+max_audio_s = 99
+sem_ferramenta = false

@@ -43,7 +43,7 @@ from enum import StrEnum
 from app.conhecimento import assunto
 from app.ferramentas.atualidade import _normalizar
 from app.persona import bloqueio, feriados, identidade
-from app.pipeline import transparencia, visao
+from app.pipeline import resumo, transparencia, visao
 
 
 class Intencao(StrEnum):
@@ -66,6 +66,7 @@ class Intencao(StrEnum):
     PIADA = "piada"
     CURIOSIDADE = "curiosidade"
     TRANSPARENCIA = "transparencia"
+    RESUMO = "resumo_campus"
     CONHECIMENTO = "conhecimento"
     CONTA = "conta"
     CLIMA = "clima"
@@ -97,6 +98,7 @@ EMOCAO_FIXA = {
     Intencao.CONTA: "feliz",
     Intencao.CLIMA: "neutro",
     Intencao.TRANSPARENCIA: "neutro",
+    Intencao.RESUMO: "feliz",
 }
 # Respostas fixas do servidor, sem o LLM (texto em persona/bloqueio.toml).
 FRASE_FIXA = {
@@ -126,6 +128,7 @@ RESPOSTA_FIXA = frozenset(
         Intencao.PRIVACIDADE,
         Intencao.RECONHECER,
         Intencao.TRANSPARENCIA,
+        Intencao.RESUMO,
     }
 )
 # A fala e a resposta destas intenções não entram na memória da sessão. Os valores da
@@ -137,6 +140,7 @@ NAO_LEMBRAR = frozenset(
         Intencao.BLOQUEIO_PALAVRAO,
         Intencao.BLOQUEIO_TEMA,
         Intencao.TRANSPARENCIA,
+        Intencao.RESUMO,  # tem o gasto do ano
     }
 )
 # Acessibilidade: não mudam a última resposta (repetir depois de "fala devagar" repete
@@ -306,6 +310,8 @@ def classificar(
         return Intencao.CURIOSIDADE
     if transparencia.problema_de_bolsa(simples):
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
+    if resumo.pede(simples):
+        return Intencao.RESUMO  # "o que você sabe do câmpus?": resumo do servidor
     if transparencia.pedido(simples, regra_anterior, anterior, tipo_anterior):
         return Intencao.TRANSPARENCIA
     if assunto.e_do_campus(texto):

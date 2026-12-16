@@ -37,6 +37,7 @@ class Fato:
     url: str = ""
     data_coleta: str = ""
     revisado: bool = False
+    resumo: bool = False  # entra no resumo do câmpus ("o que você sabe do câmpus?")
 
 
 def _ler_arquivo(caminho: Path, fonte: str) -> tuple[list[Fato], set[str]]:
@@ -54,6 +55,8 @@ def _ler_arquivo(caminho: Path, fonte: str) -> tuple[list[Fato], set[str]]:
             raise BaseInvalida(f"{caminho}: {item['id']}: texto de até {LIMITE_TEXTO}")
         if not isinstance(item.get("revisado", False), bool):
             raise BaseInvalida(f"{caminho}: {item['id']}: revisado deve ser true ou false")
+        if not isinstance(item.get("resumo", False), bool):
+            raise BaseInvalida(f"{caminho}: {item['id']}: resumo deve ser true ou false")
         data = item.get("data_coleta", "")
         fatos.append(
             Fato(
@@ -64,6 +67,7 @@ def _ler_arquivo(caminho: Path, fonte: str) -> tuple[list[Fato], set[str]]:
                 url=str(item.get("url", "")),
                 data_coleta=data.isoformat() if isinstance(data, date) else str(data),
                 revisado=item.get("revisado", False),
+                resumo=item.get("resumo", False),
             )
         )
     return fatos, descartados
