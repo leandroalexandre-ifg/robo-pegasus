@@ -164,9 +164,9 @@ revisado = false
 
 [[fornecedores]]
 id = "29237694000167"
-texto = "W.A Terceirizados Ltda"
+texto = "W.A Terceirizados"
 razao_social = "W.A TERCEIRIZADOS LTDA"
-revisado = false
+revisado = true
 
 [[fornecedores]]
 id = "31403111000172"
