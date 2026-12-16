@@ -144,6 +144,14 @@ termos = [
     "guerra de bexiga*", "guerra de balao", "guerra de bolinha*", "guerra de comida",
     "ceu azul",
 ]
+# Os 14 câmpus do IFG: o nome do lugar não é o tema ("Senador Canedo" não é política,
+# "Aparecida de Goiânia" não é religião). Também usados pela transparência para
+# reconhecer pergunta sobre outro câmpus.
+campus_ifg = [
+    "aguas lindas", "anapolis", "aparecida de goiania", "cidade de goias", "formosa",
+    "goiania", "goiania oeste", "inhumas", "itumbiara", "jatai", "luziania",
+    "senador canedo", "uruacu", "valparaiso",
+]
 
 # Filtro de saída: além dos palavrões e de todos os temas, estes termos derrubam uma
 # frase do LLM antes da voz.

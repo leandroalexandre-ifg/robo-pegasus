@@ -89,6 +89,20 @@ def _termos(dados: dict, secao: str, caminho: Path) -> list[str]:
     return termos
 
 
+def _campus(dados: dict, caminho: Path) -> list[str]:
+    nomes = dados.get("excecoes", {}).get("campus_ifg", [])
+    if not isinstance(nomes, list) or not all(isinstance(t, str) for t in nomes):
+        raise ListaInvalida(f"{caminho}: [excecoes] campus_ifg deve ser uma lista de textos")
+    return nomes
+
+
+@cache
+def campus_ifg(caminho: Path = ARQUIVO) -> tuple[str, ...]:
+    """Os nomes dos câmpus do IFG, normalizados ([excecoes] campus_ifg)."""
+    dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
+    return tuple(normalizar(n) for n in _campus(dados, caminho))
+
+
 def ler(caminho: Path = ARQUIVO) -> Listas:
     try:
         dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
@@ -130,7 +144,7 @@ def ler(caminho: Path = ARQUIVO) -> Listas:
         saude=_compilar(_termos(dados, "saude", caminho)),
         abuso=_compilar(_termos(dados, "abuso", caminho)),
         crise=_compilar(_termos(dados, "crise", caminho)),
-        excecoes=_compilar(_termos(dados, "excecoes", caminho)),
+        excecoes=_compilar(_termos(dados, "excecoes", caminho) + _campus(dados, caminho)),
         saida=_compilar(saida),
         dados=_compilar(saida + _termos(dados, "dados", caminho)),
     )
