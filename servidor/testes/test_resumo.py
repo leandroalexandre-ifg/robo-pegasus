@@ -151,6 +151,17 @@ def test_ordem_e_limite_de_4_frases(tmp_path):
     assert len(voz.para_voz(texto)) <= resumo.MAX_CARACTERES_VOZ
 
 
+def test_frase_aprovada_com_o_gasto_cabe_e_a_biblioteca_sai():
+    aprovada = (
+        "É o câmpus do IFG em Inhumas, com cursos técnicos e superiores gratuitos, "
+        "como Engenharia de Software e Química."
+    )
+    biblioteca = "A biblioteca tem sala de estudos e computadores com internet."
+    texto = resumo.montar({0: aprovada, 2: biblioteca, 3: GASTO})
+    assert texto == f"{aprovada} {GASTO} {CONVITE}"
+    assert len(voz.para_voz(texto)) <= resumo.MAX_CARACTERES_VOZ
+
+
 def test_sem_gasto_entra_o_fato_pratico(tmp_path):
     texto = resumo.montar(resumo.fatos_do_resumo(_base(tmp_path)))
     assert texto.endswith(f"computadores com internet. {CONVITE}")

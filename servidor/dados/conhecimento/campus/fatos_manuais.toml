@@ -23,26 +23,17 @@ revisado = false
 
 # Resumo do câmpus ("o que você sabe do câmpus?", "me fala do câmpus"): o servidor
 # monta até 4 frases curtas com um fato de cada parte, nesta ordem: apresentação (tema
-# "apresentação"), cursos (tema "cursos") e um fato prático (outro tema), mais o gasto do
-# ano pela transparência e o convite. Só entram os com resumo = true e revisado = true.
-# Frases curtas: o resumo inteiro deve caber em ~15 s de áudio (o servidor tira o fato
-# prático, depois os cursos, se passar). Revisar: python -m scripts.revisar fatos --fonte campus
+# "apresentação"; aqui já com os cursos), cursos (tema "cursos") e um fato prático (outro
+# tema), mais o gasto do ano pela transparência e o convite. Só entram os com resumo = true
+# e revisado = true. O resumo inteiro deve caber em ~16,5 s de áudio (o servidor tira o
+# fato prático, depois os cursos, se passar). Revisar: python -m scripts.revisar fatos --fonte campus
 [[fatos]]
 id = "resumo-apresentacao"
-tema = "apresentação"
-texto = "É o câmpus do Instituto Federal de Goiás em Inhumas."
+tema = "apresentação e cursos"
+texto = "É o câmpus do IFG em Inhumas, com cursos técnicos e superiores gratuitos, como Engenharia de Software e Química."
 url = ""
 data_coleta = 2026-12-16
-revisado = false
-resumo = true
-
-[[fatos]]
-id = "resumo-cursos"
-tema = "cursos"
-texto = "Tem cursos técnicos e superiores."
-url = ""
-data_coleta = 2026-12-16
-revisado = false
+revisado = true
 resumo = true
 
 [[fatos]]
@@ -51,5 +42,5 @@ tema = "biblioteca"
 texto = "A biblioteca tem sala de estudos e computadores com internet."
 url = ""
 data_coleta = 2026-12-16
-revisado = false
+revisado = true
 resumo = true

@@ -1,7 +1,7 @@
 """Resumo do câmpus: "o que você sabe do câmpus Inhumas?", "me fala do câmpus".
 
 Exceção ao limite de 2 frases: até 4 frases curtas, montadas pelo servidor, sem o
-LLM (meta: até 15 s de áudio). Na ordem:
+LLM (meta: até 16,5 s de áudio). Na ordem:
 
 1. o que é o câmpus e onde fica (fato com tema "apresentação");
 2. os cursos, em resumo (tema "cursos");
@@ -36,10 +36,11 @@ from app.pipeline.voz import para_voz
 MAX_FRASES = 4
 CONVITE = "Pode me perguntar sobre cursos, setores ou gastos."
 SEM_FATO = "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
-# Teto de caracteres do texto falado (já com números por extenso) para caber em ~15 s:
-# no turno, com a voz faber-medium no ritmo normal e o silêncio do Piper em cada frase,
-# sai ~16 caracteres por segundo (medido em 2026-12-16: 251 caracteres, 15,5 a 15,8 s).
-MAX_CARACTERES_VOZ = 240
+# Teto de caracteres do texto falado (já com números por extenso) para caber em ~16,5 s
+# (meta do resumo desde 2026-12-16): no turno, com a voz faber-medium no ritmo normal e o
+# silêncio do Piper em cada frase, sai ~16 caracteres por segundo (251 caracteres: 15,5 a
+# 15,8 s; 261: 16,0 a 16,3 s).
+MAX_CARACTERES_VOZ = 265
 
 # Ordem de prioridade quando falta espaço (a ordem da fala é a dos números acima).
 _APRESENTACAO, _CURSOS, _PRATICO, _GASTO = range(4)

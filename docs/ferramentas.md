@@ -15,15 +15,16 @@ Uma melhora ("quem te programou?", antes ouvida como "que a gente programou.") e
 
 ## Resumo do câmpus (2026-12-16)
 
-"O que você sabe do câmpus?" tem resposta montada pelo servidor (`pipeline/resumo.py`), em até 4 frases e 15 s de áudio. A duração foi medida com a voz faber-medium no ritmo normal, pela bateria (`max_audio_s`, que soma o PCM de cada frase):
+"O que você sabe do câmpus?" tem resposta montada pelo servidor (`pipeline/resumo.py`), em até 4 frases e 16,5 s de áudio (a meta era 15 s; subiu no mesmo dia). A duração foi medida com a voz faber-medium no ritmo normal, pela bateria (`max_audio_s`, que soma o PCM de cada frase):
 
 | Resposta | Caracteres falados | Áudio |
 | --- | --- | --- |
 | gasto + convite (fatos ainda pendentes) | 146 | 9,4 a 9,6 s |
 | apresentação + cursos ("…como Informática.") + gasto + convite | 251 | 15,5 a 15,8 s |
 | apresentação + cursos ("Tem cursos técnicos e superiores.") + gasto + convite | 233 | 14,7 a 14,9 s |
+| frase aprovada ("É o câmpus do IFG em Inhumas, com cursos técnicos e superiores gratuitos, como Engenharia de Software e Química.") + gasto + convite | 261 | 16,0 a 16,3 s |
 
-No turno, cada frase é sintetizada à parte e o Piper põe silêncio nas pontas de cada uma: sai ~16 caracteres por segundo, contra 15,5 a 18 numa frase isolada. Por isso o teto é de 240 caracteres do texto falado (`voz.para_voz`, números por extenso); passando dele, o servidor tira o fato prático, depois os cursos, depois o gasto.
+No turno, cada frase é sintetizada à parte e o Piper põe silêncio nas pontas de cada uma: sai ~16 caracteres por segundo, contra 15,5 a 18 numa frase isolada. Por isso o teto era de 240 caracteres do texto falado (15 s). Com a frase aprovada, que junta a apresentação e os cursos, o resumo com o gasto tem 261 caracteres: a meta passou a 16,5 s e o teto a 265 (`voz.para_voz`, números por extenso); passando dele, o servidor tira o fato prático, depois os cursos, depois o gasto.
 
 ## Habilidades de resposta (2026-12-07)
 
