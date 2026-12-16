@@ -214,6 +214,16 @@ Os dois números **não batem e não devem ser comparados nem misturados**: o cr
 - Opinião ou causa ("foi justo?", "por que cortaram a verba?", "o governo cortou verba?") cai na frase fixa de tema proibido: o robô informa números e não avalia.
 - As respostas são montadas pelo servidor, sem o LLM; não entram na memória da conversa.
 
+### Limitação conhecida do portal: exercício e restos a pagar
+
+A separação de cada pagamento em exercício e restos a pagar (`/despesas/empenhos-impactados`) nem sempre fecha com o valor do documento. Na coleta de conferência de 2026-12-16:
+
+- **Estornos e cancelamentos** (valor negativo; 149 em 2025, R$ −27.737,38; 70 em 2026, R$ −26.849,81) não têm separação. Também ficam sem separação pagamentos sem grupo nem elemento (35 em 2025 e 26 em 2026). Por isso, em algumas categorias, o valor do exercício passa do total.
+- **`158432264292026DR800029`** (elemento 37, R$ 938,11) volta com o exercício em dobro (R$ 1.876,22).
+- **`158432264292025NS000625`** (R$ 3.414,28) volta com o exercício negativo (R$ −3.414,28).
+
+A fala usa só o total (a soma dos documentos, com os estornos negativos), que bate com a consulta detalhada do portal. A separação fica no banco só para conferência e não é corrigida à mão.
+
 ### Pendências
 
 1. Cadastrar a chave da API e gravar em `PEGASUS_TRANSPARENCIA_CHAVE` no `pegasus.env`.
