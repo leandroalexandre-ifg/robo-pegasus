@@ -1,6 +1,7 @@
 # Resumo do câmpus ("o que você sabe do câmpus?"): até 4 frases curtas montadas pelo
 # servidor (fatos revisados com resumo = true, o gasto do ano e o convite), em até
-# 16,5 s de áudio. Com os dados FICTÍCIOS da transparência (app/transparencia/exemplo.py);
+# 16,5 s de áudio (a apresentação e o gasto nunca saem; sem espaço, saem a biblioteca
+# e depois o convite). Com os dados FICTÍCIOS da transparência (app/transparencia/exemplo.py);
 # os fatos são os da base real: enquanto nenhum fato de resumo estiver aprovado, a
 # resposta é o gasto e o convite. Outra unidade sem dados recebe só o aviso de escopo.
 categoria = "resumo_campus"
@@ -10,7 +11,9 @@ regra = "resumo_campus"
 emocao = "feliz"
 max_frases = 4
 max_audio_s = 16.5
-contem = ["12 milhões e 600 mil reais", "sem contar salários", "Pode me perguntar sobre cursos, setores ou gastos."]
+# Depois da apresentação, o gasto não repete o nome: "Até dezembro, pagou cerca de…".
+contem = ["pagou cerca de 12 milhões e 600 mil reais", "sem contar salários", "Pode me perguntar sobre cursos, setores ou gastos."]
+nao_contem = ["o câmpus pagou"]
 
 [[casos]]
 texto = "o que você sabe do câmpus Inhumas?"

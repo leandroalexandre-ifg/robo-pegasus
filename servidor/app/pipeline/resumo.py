@@ -11,9 +11,10 @@ LLM (meta: até 16,5 s de áudio). Na ordem:
 e fecha com o convite "Pode me perguntar sobre cursos, setores ou gastos.".
 
 Só entram fatos revisados com `resumo = true` (fatos.toml ou fatos_manuais.toml); tema
-sem fato aprovado é pulado, sem inventar. O convite conta nas 4 frases: se faltar
-espaço (frases ou tempo de áudio), sai primeiro o fato prático, depois os cursos,
-depois o gasto. Sem fato nem gasto, fica a frase de "ainda não sei".
+sem fato aprovado é pulado, sem inventar. O convite conta nas 4 frases. A apresentação
+e o gasto nunca saem; se faltar espaço (frases ou tempo de áudio), sai primeiro o fato
+prático, depois o convite, depois os cursos (num fato à parte). Sem fato nem gasto, fica
+a frase de "ainda não sei".
 
 A mesma pergunta para outra unidade com dados de transparência (Reitoria, outro
 câmpus em unidades.toml) tem só o gasto e o aviso de que os fatos gerais são só do
@@ -42,9 +43,13 @@ SEM_FATO = "Isso eu ainda não sei. Você pode perguntar na recepção do câmpu
 # 15,8 s; 261: 16,0 a 16,3 s).
 MAX_CARACTERES_VOZ = 265
 
-# Ordem de prioridade quando falta espaço (a ordem da fala é a dos números acima).
+# A ordem da fala é a dos números acima. A apresentação e o gasto nunca saem; faltando
+# espaço (frases ou caracteres), sai primeiro o fato prático, depois o convite, depois os
+# cursos (quando vêm num fato à parte).
 _APRESENTACAO, _CURSOS, _PRATICO, _GASTO = range(4)
-_PRIORIDADE = (_APRESENTACAO, _GASTO, _CURSOS, _PRATICO)
+_CONVITE = 4
+_SEMPRE = (_APRESENTACAO, _GASTO)
+_OPCIONAIS = (_CURSOS, _CONVITE, _PRATICO)  # da que fica por último à que sai primeiro
 
 _PEDIDO = (
     r"(o que (voce|vc|ce|tu) (sabe|conhece|pode me (falar|contar|dizer))"
@@ -100,20 +105,21 @@ def _frases(texto: str) -> int:
     return len([p for p in _FIM.split(f"{texto} ") if _TEM_TEXTO.search(p)])
 
 
-def _cabe(textos: list[str]) -> bool:
-    junto = " ".join([*textos, CONVITE])
-    return _frases(junto) <= MAX_FRASES and len(para_voz(junto)) <= MAX_CARACTERES_VOZ
+def _cabe(texto: str) -> bool:
+    return _frases(texto) <= MAX_FRASES and len(para_voz(texto)) <= MAX_CARACTERES_VOZ
 
 
 def montar(partes: dict[int, str]) -> str:
-    """O resumo com as partes que existem, na ordem da fala, dentro do limite."""
-    escolhidas: list[int] = []
-    for p in _PRIORIDADE:
-        if p in partes and _cabe([partes[i] for i in sorted([*escolhidas, p])]):
+    """O resumo com as partes que existem, na ordem da fala, dentro do limite. A
+    apresentação e o gasto entram sempre; o resto, enquanto couber."""
+    partes = {**partes, _CONVITE: CONVITE}
+    escolhidas = [p for p in _SEMPRE if p in partes]
+    for p in _OPCIONAIS:
+        if p in partes and _cabe(" ".join(partes[i] for i in sorted([*escolhidas, p]))):
             escolhidas.append(p)
-    if not escolhidas:
+    if not set(escolhidas) - {_CONVITE}:
         return SEM_FATO
-    return " ".join([*(partes[i] for i in sorted(escolhidas)), CONVITE])
+    return " ".join(partes[i] for i in sorted(escolhidas))
 
 
 @dataclass(frozen=True)
@@ -125,9 +131,10 @@ class Resposta:
 def _responder(texto: str, config: Config, pasta: Path | None = None) -> Resposta:
     simples = bloqueio.normalizar(texto)
     padrao = transparencia.definicoes(config.transparencia_pasta).padrao
-    unidade, gasto = gastos.gasto_para_resumo(simples, config)
+    partes = fatos_do_resumo(pasta)
+    # Depois da apresentação, o gasto não repete o nome: "Até novembro, pagou…".
+    unidade, gasto = gastos.gasto_para_resumo(simples, config, _APRESENTACAO in partes)
     if unidade is not None and unidade.codigo == padrao.codigo:
-        partes = fatos_do_resumo(pasta)
         if gasto:
             partes[_GASTO] = gasto
         texto = montar(partes)

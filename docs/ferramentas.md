@@ -26,6 +26,16 @@ Uma melhora ("quem te programou?", antes ouvida como "que a gente programou.") e
 
 No turno, cada frase é sintetizada à parte e o Piper põe silêncio nas pontas de cada uma: sai ~16 caracteres por segundo, contra 15,5 a 18 numa frase isolada. Por isso o teto era de 240 caracteres do texto falado (15 s). Com a frase aprovada, que junta a apresentação e os cursos, o resumo com o gasto tem 261 caracteres: a meta passou a 16,5 s e o teto a 265 (`voz.para_voz`, números por extenso); passando dele, o servidor tira o fato prático, depois os cursos, depois o gasto.
 
+Com o valor real de Inhumas ("cerca de 2 milhões 990 mil reais", por extenso mais longo que o fictício), o resumo passava de 265 caracteres e o gasto saía. Ajuste (mesmo dia): depois da apresentação, a frase do gasto não repete o nome ("Até dezembro, pagou cerca de X, sem contar salários.", 9 caracteres a menos), a apresentação e o gasto nunca saem e, faltando espaço, saem a biblioteca e depois o convite. Medição (frase aprovada + gasto + convite; a biblioteca sai nos três):
+
+| Gasto | Caracteres | Áudio |
+| --- | --- | --- |
+| real: 2 milhões 990 mil, até dezembro | 260 | 16,1 a 16,2 s |
+| exemplo: 27 milhões 900 mil, até novembro | 258 | 16,1 a 16,2 s |
+| exemplo: 7 milhões 770 mil, até setembro | 260 | 16,6 a 16,7 s |
+
+O teto em caracteres é uma estimativa: números por extenso ("setecentos e setenta") saem mais devagar que o resto, e o terceiro caso passa a meta por 0,1 a 0,2 s dentro do teto.
+
 ## Habilidades de resposta (2026-12-07)
 
 Princípio: tudo o que é fixo, sensível ou factual vem do servidor; o LLM só conversa livre. Toda resposta tem no máximo 2 frases curtas (o servidor corta o resto e interrompe o LLM). Resumo das regras em `CLAUDE.md`.

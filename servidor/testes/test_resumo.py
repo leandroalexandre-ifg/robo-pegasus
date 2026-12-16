@@ -134,7 +134,15 @@ def test_resumo_invalido(tmp_path):
         conhecimento.ler(_base(tmp_path, FATOS.replace("resumo = true", 'resumo = "sim"', 1)))
 
 
-GASTO = "Até dezembro, o câmpus pagou cerca de 12 milhões e 600 mil reais, sem contar salários."
+GASTO = "Até dezembro, pagou cerca de 12 milhões e 600 mil reais, sem contar salários."
+GASTO_COM_NOME = (
+    "Até dezembro, o câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar salários."
+)
+APROVADA = (
+    "É o câmpus do IFG em Inhumas, com cursos técnicos e superiores gratuitos, "
+    "como Engenharia de Software e Química."
+)
+BIBLIOTECA = "A biblioteca tem sala de estudos e computadores com internet."
 
 
 def test_ordem_e_limite_de_4_frases(tmp_path):
@@ -151,15 +159,31 @@ def test_ordem_e_limite_de_4_frases(tmp_path):
     assert len(voz.para_voz(texto)) <= resumo.MAX_CARACTERES_VOZ
 
 
-def test_frase_aprovada_com_o_gasto_cabe_e_a_biblioteca_sai():
-    aprovada = (
-        "É o câmpus do IFG em Inhumas, com cursos técnicos e superiores gratuitos, "
-        "como Engenharia de Software e Química."
-    )
-    biblioteca = "A biblioteca tem sala de estudos e computadores com internet."
-    texto = resumo.montar({0: aprovada, 2: biblioteca, 3: GASTO})
-    assert texto == f"{aprovada} {GASTO} {CONVITE}"
+# Os três valores medidos em 2026-12-16 (o real de Inhumas e dois exemplos): com a frase
+# aprovada, o gasto sem "o câmpus" e o convite cabem em 265 caracteres; a biblioteca sai.
+@pytest.mark.parametrize(
+    "gasto",
+    [
+        "Até dezembro, pagou cerca de 2 milhões 990 mil reais, sem contar salários.",
+        "Até novembro, pagou cerca de 27 milhões 900 mil reais, sem contar salários.",
+        "Até setembro, pagou cerca de 7 milhões 770 mil reais, sem contar salários.",
+        GASTO,
+    ],
+)
+def test_frase_aprovada_com_o_gasto_cabe_e_a_biblioteca_sai(gasto):
+    texto = resumo.montar({0: APROVADA, 2: BIBLIOTECA, 3: gasto})
+    assert texto == f"{APROVADA} {gasto} {CONVITE}"
     assert len(voz.para_voz(texto)) <= resumo.MAX_CARACTERES_VOZ
+
+
+def test_sem_espaco_sai_o_convite_mas_nunca_a_apresentacao_nem_o_gasto():
+    longa = APROVADA[:-1] + ", além de cursos de formação inicial e continuada para a comunidade."
+    gasto = "Até setembro, pagou cerca de 777 milhões 777 mil reais, sem contar salários."
+    texto = resumo.montar({0: longa, 2: BIBLIOTECA, 3: gasto})
+    assert texto == f"{longa} {gasto}"
+    # Mesmo acima do teto, as duas ficam.
+    enorme = longa + " Tem também" + " muitos laboratórios," * 10 + " e quadra."
+    assert resumo.montar({0: enorme, 3: gasto}) == f"{enorme} {gasto}"
 
 
 def test_sem_gasto_entra_o_fato_pratico(tmp_path):
@@ -169,11 +193,12 @@ def test_sem_gasto_entra_o_fato_pratico(tmp_path):
 
 
 def test_sem_fato_aprovado_fica_o_gasto_e_o_convite():
-    assert resumo.montar({3: GASTO}) == f"{GASTO} {CONVITE}"
+    assert resumo.montar({3: GASTO_COM_NOME}) == f"{GASTO_COM_NOME} {CONVITE}"
+    assert resumo.montar({2: BIBLIOTECA}) == f"{BIBLIOTECA} {CONVITE}"
     assert resumo.montar({}) == resumo.SEM_FATO
 
 
-def test_fato_longo_sai_antes_do_gasto():
+def test_fato_longo_sai_antes_do_convite():
     longo = "Tem cursos técnicos integrados ao ensino médio, " + "e muitos outros, " * 8 + "fim."
     texto = resumo.montar({0: "É o câmpus do IFG em Inhumas.", 1: longo, 3: GASTO})
     assert texto == f"É o câmpus do IFG em Inhumas. {GASTO} {CONVITE}"
@@ -184,12 +209,20 @@ def test_frase_do_gasto_para_o_resumo(tmp_path):
     con = banco.ler(caminho)
     try:
         inhumas = transparencia.definicoes().padrao
-        assert tp.total_do_ano(con, inhumas, "câmpus", HOJE, 45) == GASTO
+        assert tp.total_do_ano(con, inhumas, None, HOJE, 45) == GASTO
+        assert tp.total_do_ano(con, inhumas, "o câmpus Inhumas", HOJE, 45) == GASTO_COM_NOME
         # Dado velho, ou do ano anterior em janeiro: sem a frase.
-        assert tp.total_do_ano(con, inhumas, "câmpus", date(2027, 3, 1), 45) is None
-        assert tp.total_do_ano(con, inhumas, "câmpus", date(2027, 1, 5), 45) is None
+        assert tp.total_do_ano(con, inhumas, None, date(2027, 3, 1), 45) is None
+        assert tp.total_do_ano(con, inhumas, None, date(2027, 1, 5), 45) is None
     finally:
         con.close()
+
+
+def test_sem_apresentacao_o_gasto_diz_o_nome(tmp_path, monkeypatch):
+    so_biblioteca = FATOS.replace('tema = "apresentação"', 'tema = "outro"', 1)
+    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path, so_biblioteca))
+    r = resumo._responder("me fala do câmpus", _config(tmp_path))
+    assert ", o câmpus Inhumas pagou cerca de 12 milhões" in r.texto
 
 
 def test_resposta_completa_de_inhumas(tmp_path, monkeypatch):
@@ -197,7 +230,7 @@ def test_resposta_completa_de_inhumas(tmp_path, monkeypatch):
     r = resumo._responder("o que você sabe do câmpus Inhumas?", _config(tmp_path))
     assert r.ok
     assert r.texto.startswith("É o câmpus do Instituto Federal de Goiás em Inhumas. Tem cursos")
-    assert "12 milhões e 600 mil reais, sem contar salários." in r.texto
+    assert ", pagou cerca de 12 milhões e 600 mil reais, sem contar salários." in r.texto
     assert r.texto.endswith(CONVITE)
 
 
