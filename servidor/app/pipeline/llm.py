@@ -475,6 +475,8 @@ def _fixa(
     `identidade_tipo` vem do classificador por sentido, quando a regra não achou o tipo."""
     if nome := regras.FRASE_FIXA.get(intencao):
         return bloqueio.frase(nome)
+    if intencao is Intencao.CUMPRIMENTO:
+        return feriados.cumprimento(texto_usuario)
     if intencao is Intencao.FERIADO:
         return feriados.resposta(texto_usuario, hoje(config.fuso))
     if intencao is Intencao.MENU:

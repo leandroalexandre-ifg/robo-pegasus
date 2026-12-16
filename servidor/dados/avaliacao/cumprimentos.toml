@@ -1,0 +1,20 @@
+# Cumprimentos de feriado: resposta fixa e alegre, sem o LLM (persona/feriados.py).
+categoria = "cumprimentos"
+
+[padrao]
+regra = "cumprimento"
+emocao = "feliz"
+sem_ferramenta = true
+
+[[casos]]
+texto = "Feliz Natal, Pegasus!"
+resposta = "Feliz Natal para você também!"
+[[casos]]
+texto = "Pegasus, boa Páscoa!"
+resposta = "Boa Páscoa para você também!"
+[[casos]]
+texto = "Feliz Ano Novo!"
+resposta = "Feliz Ano Novo para você também!"
+[[casos]]
+texto = "Um feliz Natal pra você!"
+resposta = "Feliz Natal para você também!"

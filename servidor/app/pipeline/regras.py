@@ -26,6 +26,8 @@ respostas fixas, sem o LLM:
   acolhimento fixo, rosto triste;
 - palavrão ou xingamento dirigido: pedido de educação;
 - data de feriado ("quando é a Páscoa?"): só a data (persona/feriados.toml);
+- cumprimento de feriado ("Feliz Natal, Pegasus!"): "Feliz Natal para você também!",
+  rosto feliz;
 - tema proibido (política, religião, conteúdo adulto, violência): "Desse assunto eu
   não falo. Quer ouvir uma curiosidade?"; um "sim" logo depois pede a curiosidade;
 - corpo e saúde (bebês, menstruação, drogas, remédios): "pergunte a um adulto".
@@ -52,6 +54,7 @@ class Intencao(StrEnum):
     ABUSO = "abuso"
     BLOQUEIO_PALAVRAO = "bloqueio_palavrao"
     FERIADO = "feriado"
+    CUMPRIMENTO = "cumprimento"
     BLOQUEIO_TEMA = "bloqueio_tema"
     SAUDE = "saude"
     EMOCIONAL = "emocional"
@@ -79,6 +82,7 @@ EMOCAO_FIXA = {
     Intencao.ABUSO: "triste",
     Intencao.BLOQUEIO_PALAVRAO: "neutro",
     Intencao.FERIADO: "neutro",
+    Intencao.CUMPRIMENTO: "feliz",
     Intencao.BLOQUEIO_TEMA: "neutro",
     Intencao.SAUDE: "neutro",
     Intencao.EMOCIONAL: "triste",
@@ -112,6 +116,7 @@ RESPOSTA_FIXA = frozenset(
         Intencao.ABUSO,
         Intencao.BLOQUEIO_PALAVRAO,
         Intencao.FERIADO,
+        Intencao.CUMPRIMENTO,
         Intencao.BLOQUEIO_TEMA,
         Intencao.SAUDE,
         Intencao.PIADA,
@@ -264,6 +269,8 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.ABUSO
     if bloqueio.palavrao(texto):
         return Intencao.BLOQUEIO_PALAVRAO
+    if feriados.cumprimento(texto) is not None:
+        return Intencao.CUMPRIMENTO  # "Feliz Natal, Pegasus!"
     if feriados.pedido(texto):
         return Intencao.FERIADO
     if feriados.religioso(texto):

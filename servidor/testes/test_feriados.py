@@ -100,3 +100,63 @@ def test_feriado_religioso_fora_da_data_e_tema(fala):
 )
 def test_nao_e_feriado_religioso(fala):
     assert not feriados.religioso(fala)
+
+
+# ---- Cumprimentos de feriado: resposta fixa e alegre, sem o LLM -----------------------
+
+
+@pytest.mark.parametrize(
+    ("fala", "resposta"),
+    [
+        ("Feliz Natal", "Feliz Natal para você também!"),
+        ("Feliz Natal, Pegasus!", "Feliz Natal para você também!"),
+        ("Pegasus, feliz Natal!", "Feliz Natal para você também!"),
+        ("Um feliz Natal pra você!", "Feliz Natal para você também!"),
+        ("Bom Natal!", "Feliz Natal para você também!"),
+        ("Boa Páscoa!", "Boa Páscoa para você também!"),
+        ("Feliz Páscoa, Pegasus.", "Boa Páscoa para você também!"),
+        ("Feliz Ano Novo!", "Feliz Ano Novo para você também!"),
+        ("Feliz ano-novo, Pegasus!", "Feliz Ano Novo para você também!"),
+        ("Próspero Ano Novo!", "Feliz Ano Novo para você também!"),
+        ("Feliz 2027!", "Feliz Ano Novo para você também!"),
+        ("Feliz Natal e um próspero Ano Novo!", "Feliz Natal e Feliz Ano Novo para você também!"),
+    ],
+)
+def test_cumprimento_de_feriado(fala, resposta):
+    from app.pipeline import regras
+
+    assert feriados.cumprimento(fala) == resposta
+    assert regras.classificar(fala) is regras.Intencao.CUMPRIMENTO
+    assert regras.EMOCAO_FIXA[regras.Intencao.CUMPRIMENTO] == "feliz"
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Quando é o Natal?",
+        "O que é o Natal?",
+        "Feliz Natal, quando é a Páscoa?",
+        "Você gosta do Natal?",
+        "Eu estou feliz hoje.",
+    ],
+)
+def test_nao_e_cumprimento(fala):
+    assert feriados.cumprimento(fala) is None
+
+
+def test_cumprimento_sem_o_llm(monkeypatch):
+    import asyncio
+
+    from app.config import carregar_config
+    from app.pipeline import llm
+    from app.pipeline.emocao import Emocao
+
+    async def sem_llm(*_a, **_k):
+        raise AssertionError("o LLM não deve ser chamado")
+
+    monkeypatch.setattr(llm, "_preparar", sem_llm)
+
+    async def coletar():
+        return [p async for p in llm.gerar("Feliz Natal, Pegasus!", carregar_config({}))]
+
+    assert asyncio.run(coletar()) == [Emocao("feliz"), "Feliz Natal para você também!"]

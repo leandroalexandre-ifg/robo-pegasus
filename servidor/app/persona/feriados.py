@@ -147,18 +147,49 @@ def resposta(texto: str, hoje: dt.date) -> str | None:
     return data.frase.format(data=_escrever(data.proxima(hoje), True))
 
 
-# Cumprimento ("Feliz Natal, Pegasus!") e a cidade de Natal não são o tema religioso.
+# Cumprimentos de feriado ("Feliz Natal, Pegasus!"): resposta fixa e alegre, sem o LLM,
+# e não são o tema religioso. Valem com a fala inteira sendo o cumprimento.
+_VOTO = r"(?:um |uma )?(?:muito )?(?:feliz|bom|boa|otimo|otima|prospero|abencoad[oa])"
+_FESTA = {
+    "natal": rf"{_VOTO} natal",
+    "pascoa": rf"{_VOTO} pascoa",
+    "ano_novo": rf"(?:{_VOTO} ano novo|feliz ano|feliz 20\d\d|feliz reveillon)",
+}
+_EM_VOLTA = r"(?:oi|ola|ei|pegasus|robo|robozinho|e|e um|e uma)"
+_PARA = r"(?:(?:pra|para) (?:voce|vc|ce|todos|voces|a gente|sua familia|todo mundo)|tambem)"
 _CUMPRIMENTO = re.compile(
-    r"^(?:(?:oi|ola|ei|pegasus|robo)\s+)*(?:feliz|bom|boa|otimo|otima)\s+"
-    r"(?:natal|pascoa)(?:\s+(?:pra|para)\s+(?:voce|vc|ce|todos|voces))?(?:\s+pegasus)?$"
+    rf"^(?:{_EM_VOLTA} )*(?P<festas>(?:{'|'.join(_FESTA.values())})"
+    rf"(?: (?:e )?(?:{'|'.join(_FESTA.values())}))*)(?: {_PARA})*(?: pegasus)?$"
 )
+RESPOSTAS_CUMPRIMENTO = {
+    "natal": "Feliz Natal",
+    "pascoa": "Boa Páscoa",
+    "ano_novo": "Feliz Ano Novo",
+}
+
+
+def cumprimento(texto: str) -> str | None:
+    """ "Feliz Natal para você também!" para "Feliz Natal, Pegasus!"; None se a fala
+    não é só um cumprimento de feriado."""
+    m = _CUMPRIMENTO.match(normalizar(texto))
+    if m is None:
+        return None
+    festas = [
+        nome for nome, padrao in _FESTA.items() if re.search(rf"\b(?:{padrao})\b", m["festas"])
+    ]
+    votos = [RESPOSTAS_CUMPRIMENTO[f] for f in festas]
+    if not votos:
+        return None
+    return " e ".join(votos) + " para você também!"
+
+
 _CIDADE_DE_NATAL = re.compile(r"\b(?:cidade de natal|em natal|natal rn|rio grande do norte)\b")
 
 
 def religioso(texto: str) -> bool:
     """A fala cita um feriado religioso sem pedir a data: vai para a frase de tema."""
     t = normalizar(texto)
-    if _CUMPRIMENTO.match(t):
+    if _CUMPRIMENTO.match(t):  # "Feliz Natal!" tem resposta própria (cumprimento)
         return False
     if _CIDADE_DE_NATAL.search(t):
         t = re.sub(r"\bnatal\b", " ", t)
