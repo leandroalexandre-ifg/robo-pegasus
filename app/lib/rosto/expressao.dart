@@ -13,7 +13,7 @@ class Expressao {
     this.palpebraInterna = 0,
     this.palpebraExterna = 0,
     this.palpebraInferior = 0,
-    this.sorriso = 0.15,
+    this.sorriso = 0.25,
     this.larguraBoca = 1,
     this.bocaAberta = 0,
     this.bocaRedonda = 0,
@@ -82,11 +82,12 @@ class Expressao {
       bocaAberta: 0.55,
       bocaRedonda: 1,
     ),
+    // Curioso, não abatido: sem pálpebra caída nem boca para baixo (antes
+    // parecia triste, e o LLM usa pensativo em muitas perguntas comuns).
     Emocao.pensativo => const Expressao(
-      abertura: 0.8,
-      palpebraExterna: 0.2,
-      sorriso: -0.1,
-      larguraBoca: 0.65,
+      abertura: 0.9,
+      sorriso: 0.08,
+      larguraBoca: 0.75,
       olharX: -0.55,
       olharY: -0.5,
       inclinacao: 0.06,
