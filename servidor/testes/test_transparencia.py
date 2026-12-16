@@ -55,6 +55,7 @@ def test_valor_em_formato_brasileiro_ou_numero():
     assert portal.valor("R$ 10,00") == 10.0
     assert portal.valor(None) == 0.0
     assert portal.valor(7) == 7.0
+    assert portal.valor("-") == 0.0
 
 
 def test_favorecido_so_guarda_empresa():

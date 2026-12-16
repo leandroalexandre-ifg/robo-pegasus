@@ -215,7 +215,13 @@ def coletar(api: Portal, caminho: Path, pasta: Path, anos: list[int], recentes: 
                             if codigo in (401, 403):
                                 raise SystemExit(f"chave recusada pelo portal (HTTP {codigo})")
                             continue
-                        docs = [portal.documento(i, unidade.codigo, fase) for i in itens]
+                        try:
+                            docs = [portal.documento(i, unidade.codigo, fase) for i in itens]
+                        except (KeyError, ValueError) as e:
+                            # O dia fica sem registro e é tentado de novo na próxima coleta.
+                            print(f"{dia} {portal.FASES[fase]}: documento ilegível ({e!r})")
+                            falhas += 1
+                            continue
                         banco.gravar(con, unidade.codigo, fase, dia, docs)
                         novos += len(docs)
                     print(

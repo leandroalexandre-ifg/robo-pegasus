@@ -90,13 +90,14 @@ def elemento(texto: str | None) -> str | None:
 
 
 def valor(texto: str | float | int | None) -> float:
-    """ "1.234,56", "1234.56", "-10,00" ou número → float (0.0 se vazio)."""
+    """ "1.234,56", "1234.56", "-10,00" ou número → float (0.0 se vazio ou sem número,
+    como o "-" que o portal usa em alguns documentos)."""
     if texto is None:
         return 0.0
     if isinstance(texto, int | float):
         return float(texto)
     t = texto.strip().replace("R$", "").replace(" ", "")
-    if not t:
+    if not re.search(r"\d", t):
         return 0.0
     if "," in t:
         t = t.replace(".", "").replace(",", ".")
