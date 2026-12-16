@@ -35,7 +35,14 @@ def pipeline(monkeypatch, tmp_path):
         return estado["transcricao"]
 
     async def gerar(
-        texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None, camera=None
+        texto,
+        config,
+        historico=(),
+        intencao=None,
+        evitar=(),
+        identidade_tipo=None,
+        camera=None,
+        anterior="",
     ):
         estado.setdefault("historicos", []).append(list(historico))
         estado["camera"] = camera

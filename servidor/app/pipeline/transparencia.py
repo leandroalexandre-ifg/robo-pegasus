@@ -8,8 +8,10 @@ mil reais até novembro de 2026." Os números vêm do banco local da transparên
   ficam no banco;
 - custeio = grupo 3, investimento = grupo 4; terceirizados, bolsas e auxílio
   estudantil pelos elementos de unidades.toml, só totais;
-- fornecedores: só empresas aprovadas em fornecedores.toml são citadas; as demais,
-  MEI e pessoas físicas somam em "outros fornecedores";
+- fornecedores: dos 3 maiores (fora auxílios, bolsas e bancos intermediários), só os
+  aprovados em fornecedores.toml são citados, pelo nome e sem valores ("Em 2026, os
+  maiores fornecedores do câmpus Inhumas foram X, Y e Z."); "quanto?" logo depois dá
+  os valores de cada um; nenhum aprovado entre os 3: só o total a fornecedores;
 - pergunta sobre o IFG inteiro, a reitoria ou outro câmpus: "Por enquanto eu tenho os
   dados só do câmpus Inhumas.", seguido do valor de Inhumas (nunca como se fosse do IFG);
 - dado com mais de PEGASUS_TRANSPARENCIA_MAX_DIAS (45) dias, ano sem dado ou banco
@@ -36,8 +38,9 @@ from app.transparencia import Definicoes, Unidade, banco
 log = logging.getLogger("pegasus.transparencia")
 
 SEM_DADO = "Ainda não tenho esse dado. Você pode consultar no Portal da Transparência."
-FORNECEDORES_N = 5  # o ranking considerado; até 3 aprovados são citados
-CITADOS_N = 3
+# Os maiores fornecedores de verdade; deles, só os aprovados são citados (nunca o 4º
+# colocado no lugar de um não aprovado).
+FORNECEDORES_N = 3
 
 _MESES = (
     "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
@@ -159,8 +162,32 @@ def opiniao(simples: str, regra_anterior: str = "") -> bool:
     return bool(_POR_QUE.search(simples) and not _PESSOAL.search(simples))
 
 
-def pedido(simples: str, regra_anterior: str = "") -> bool:
+# A fala do ranking ("Em 2026, os maiores fornecedores do câmpus Inhumas foram …"): o
+# ano e a unidade de que a pergunta "quanto?" logo depois fala.
+_RANKING = re.compile(
+    r"^Em (\d{4}), (?:os maiores fornecedores|o maior fornecedor|"
+    r"entre os maiores fornecedores) do (.+?) (?:foram|foi|estão|está) "
+)
+_VALORES = re.compile(r"\b(quanto|quanta|quantos reais|valor|valores)\b")
+
+
+def valores_do_ranking(simples: str, regra_anterior: str = "", anterior: str = "") -> bool:
+    """ "Quanto?", "quanto cada um recebeu?" logo depois do ranking dos fornecedores."""
+    if regra_anterior != "transparencia" or not _RANKING.match(anterior):
+        return False
+    if len(simples.split()) > 7 or not _VALORES.search(simples):
+        return False
+    if _QUANTO_TEMPO.search(simples) or re.search(r"\btotal\b", simples):
+        return False
+    if _ANO.search(simples) or _ANO_PASSADO.search(simples) or _ANO_RETRASADO.search(simples):
+        return False
+    return tipo(simples) in ("total", "fornecedores") and not _de_alguma_unidade(simples)
+
+
+def pedido(simples: str, regra_anterior: str = "", anterior: str = "") -> bool:
     """A fala pede um valor gasto, pago ou investido (ou os fornecedores)."""
+    if valores_do_ranking(simples, regra_anterior, anterior):
+        return True
     if _EXPLICACAO.search(simples) or _QUANTO_TEMPO.search(simples):
         return False
     if regra_anterior == "transparencia" and _CONTINUACAO.match(simples):
@@ -306,8 +333,12 @@ def montar(
     aprovados: dict[str, str],
     dia: date,
     max_dias: int,
+    anterior: str = "",
 ) -> Resposta:
-    """A resposta para a fala já normalizada, com o banco aberto (ou None)."""
+    """A resposta para a fala já normalizada, com o banco aberto (ou None). `anterior`
+    é a última resposta do robô (para o "quanto?" depois do ranking)."""
+    if (m := _RANKING.match(anterior)) and valores_do_ranking(simples, "transparencia", anterior):
+        return _valores(con, definicoes, aprovados, int(m[1]), m[2], dia, max_dias)
     t = tipo(simples)
     pedida = escopo(simples, definicoes)
     unidade = pedida or definicoes.padrao
@@ -361,39 +392,83 @@ def _auxilios(con, unidade: Unidade, a: int, periodo: str, d: Definicoes) -> str
     return f"O {unidade.nome} pagou {_lista(partes)} {periodo}."
 
 
-def _fornecedores(
-    con, unidade: Unidade, a: int, periodo: str, d: Definicoes, aprovados: dict[str, str]
-) -> str:
-    # Fornecedor é quem vende ao câmpus: auxílios e bolsas (elementos das modalidades)
-    # não contam, nem os bancos, que só recebem em nome de outros (intermediarios.toml).
+def _nao_fornecedores(con, d: Definicoes) -> tuple[list[str], list[str]]:
+    """(elementos, CNPJ) que não contam como fornecedor. Fornecedor é quem vende ao
+    câmpus: auxílios e bolsas (elementos das modalidades) não contam, nem os bancos, que
+    só recebem em nome de outros (intermediarios.toml)."""
     sem_elementos = [e for m in d.modalidades for e in m.elementos]
     sem_cnpj = [c for c, razao in banco.empresas(con) if d.intermediarios.contem(c, razao)]
+    return sem_elementos, sem_cnpj
+
+
+def _citados(
+    con, unidade: Unidade, a: int, d: Definicoes, aprovados: dict[str, str]
+) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+    """(os maiores fornecedores, os aprovados entre eles com o nome falado e o valor)."""
+    sem_elementos, sem_cnpj = _nao_fornecedores(con, d)
     maiores = banco.maiores_empresas(
         con, unidade.codigo, a, FORNECEDORES_N, sem_elementos, sem_cnpj
-    )
-    total = banco.pago_a_fornecedores(
-        con, unidade.codigo, a, d.pessoa_fisica, sem_elementos, sem_cnpj
     )
     citados = [
         (aprovados[cnpj], v)
         for cnpj, v in maiores
         # Defesa extra: um nome aprovado que caia no filtro de saída não é dito.
         if cnpj in aprovados and not bloqueio.saida(aprovados[cnpj])
-    ][:CITADOS_N]
-    inicio = periodo[0].upper() + periodo[1:]
+    ]
+    return maiores, citados
+
+
+def _fornecedores(
+    con, unidade: Unidade, a: int, periodo: str, d: Definicoes, aprovados: dict[str, str]
+) -> str:
+    """Só os nomes, sem valores (cabe em poucos segundos de fala); os valores vêm se a
+    pessoa perguntar "quanto?" logo depois."""
+    maiores, citados = _citados(con, unidade, a, d, aprovados)
     if not citados:
+        sem_elementos, sem_cnpj = _nao_fornecedores(con, d)
+        total = banco.pago_a_fornecedores(
+            con, unidade.codigo, a, d.pessoa_fisica, sem_elementos, sem_cnpj
+        )
+        inicio = periodo[0].upper() + periodo[1:]
         if total < 1:
             return _nada(unidade.nome, periodo, "a fornecedores")
         return f"{inicio}, o {unidade.nome} pagou {valor_falado(total)} a fornecedores."
-    nomes = _lista([f"{n}, com {valor_falado(v)}" for n, v in citados])
-    outros = total - sum(v for _, v in citados)
-    frase = f"{inicio}, entre os maiores fornecedores do {unidade.nome} estão {nomes}."
-    if outros >= 1:
-        frase += f" Os outros fornecedores somaram {valor_falado(outros)}."
-    return frase
+    nomes = _lista([n for n, _ in citados])
+    if len(citados) < len(maiores):
+        # Algum dos maiores não foi aprovado: os citados são parte dos maiores.
+        verbo = "está" if len(citados) == 1 else "estão"
+        return f"Em {a}, entre os maiores fornecedores do {unidade.nome} {verbo} {nomes}."
+    if len(citados) == 1:
+        return f"Em {a}, o maior fornecedor do {unidade.nome} foi {nomes}."
+    return f"Em {a}, os maiores fornecedores do {unidade.nome} foram {nomes}."
 
 
-def _responder(texto: str, config: Config) -> Resposta:
+def _valores(
+    con,
+    d: Definicoes,
+    aprovados: dict[str, str],
+    a: int,
+    nome: str,
+    dia: date,
+    max_dias: int,
+) -> Resposta:
+    """ "Quanto?" depois do ranking: o valor pago a cada fornecedor citado."""
+    unidade = next((u for u in d.unidades if u.nome == nome), d.padrao)
+    ref = banco.referencia(con, unidade.codigo) if con is not None else None
+    if ref is None or (dia - ref).days > max_dias:
+        return Resposta(SEM_DADO, "fornecedores_valores", False)
+    _, citados = _citados(con, unidade, a, d, aprovados)
+    if not citados:
+        return Resposta(SEM_DADO, "fornecedores_valores", False)
+    periodo = _periodo(a, ref)
+    inicio = periodo[0].upper() + periodo[1:]
+    (primeiro, v1), *resto = citados
+    partes = [f"{primeiro} recebeu {valor_falado(v1)}"]
+    partes += [f"{n}, {valor_falado(v)}" for n, v in resto]
+    return Resposta(f"{inicio}, {_lista(partes)}.", "fornecedores_valores", True)
+
+
+def _responder(texto: str, config: Config, anterior: str = "") -> Resposta:
     simples = bloqueio.normalizar(texto)
     if not config.transparencia:
         # Desligada (PEGASUS_TRANSPARENCIA) até a conferência dos dados reais.
@@ -407,6 +482,7 @@ def _responder(texto: str, config: Config) -> Resposta:
             transparencia.fornecedores_aprovados(config.transparencia_pasta),
             hoje(config.fuso),
             config.transparencia_max_dias,
+            anterior,
         )
     except sqlite3.Error as e:
         log.warning("banco da transparência: %s", type(e).__name__)
@@ -416,6 +492,7 @@ def _responder(texto: str, config: Config) -> Resposta:
             con.close()
 
 
-async def responder(texto: str, config: Config) -> Resposta:
-    """A resposta, com a consulta ao SQLite fora do loop de eventos."""
-    return await asyncio.to_thread(_responder, texto, config)
+async def responder(texto: str, config: Config, anterior: str = "") -> Resposta:
+    """A resposta, com a consulta ao SQLite fora do loop de eventos. `anterior` é a
+    última resposta do robô."""
+    return await asyncio.to_thread(_responder, texto, config, anterior)

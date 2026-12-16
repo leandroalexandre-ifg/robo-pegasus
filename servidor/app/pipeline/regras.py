@@ -304,7 +304,7 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.CURIOSIDADE
     if transparencia.problema_de_bolsa(simples):
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
-    if transparencia.pedido(simples, regra_anterior):
+    if transparencia.pedido(simples, regra_anterior, anterior):
         return Intencao.TRANSPARENCIA
     if assunto.e_do_campus(texto):
         return Intencao.CONHECIMENTO

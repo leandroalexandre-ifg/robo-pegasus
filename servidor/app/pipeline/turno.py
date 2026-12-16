@@ -65,6 +65,9 @@ class Turno:
     )
     confianca: float | None = None  # confiança média da transcrição (avg_logprob do Whisper)
     lento: bool = False  # voz mais devagar ("fala mais devagar")
+    # A última resposta do robô na conversa (o "quanto?" depois do ranking dos
+    # fornecedores). Não vai ao registro.
+    anterior: str = field(default="", repr=False)
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -161,7 +164,14 @@ async def _pedacos_medidos(
     intencao = regras.Intencao(turno.regra)
     tipo = turno.sentido.tipo if turno.sentido else None
     async for pedaco in llm.gerar(
-        texto, config, historico, intencao, evitar=evitar, identidade_tipo=tipo, camera=turno.camera
+        texto,
+        config,
+        historico,
+        intencao,
+        evitar=evitar,
+        identidade_tipo=tipo,
+        camera=turno.camera,
+        anterior=turno.anterior,
     ):
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde
@@ -370,6 +380,7 @@ async def falar(
         evitar = tuple(conversa.ditas)
         historico = tuple(conversa.historico)
         anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
+    turno.anterior = anterior
     turno.regra = regras.classificar(texto, anterior, regra_anterior)
     confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
     if turno.regra == regras.Intencao.LIVRE and not confianca_baixa:

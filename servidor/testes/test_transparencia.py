@@ -296,11 +296,11 @@ def test_bolsas_e_auxilios_so_totais_por_modalidade(dados):
 
 
 def test_fornecedores_so_aprovados_pelo_nome(dados):
+    # Os 3 maiores: Vigilância Fictícia e Equipamentos Modelo (não aprovadas) e Limpeza
+    # Exemplo. Só os nomes, sem valores.
     r = _resposta(dados, "Quais são os maiores fornecedores do câmpus?")
     assert r.texto == (
-        "Até dezembro de 2026, entre os maiores fornecedores do câmpus Inhumas estão Limpeza "
-        "Exemplo, com 3 milhões e 500 mil reais. Os outros fornecedores somaram cerca de 7 "
-        "milhões 330 mil reais."
+        "Em 2026, entre os maiores fornecedores do câmpus Inhumas está Limpeza Exemplo."
     )
     simples = bloqueio.normalizar(r.texto)
     assert "vigilancia" not in simples and "equipamentos modelo" not in simples
@@ -352,12 +352,10 @@ def test_fornecedores_sem_bancos_nem_auxilios(dados, tmp_path):
         exemplo.APROVADO[0]: exemplo.APROVADO[2],
     }
     r = tp.montar("quais os maiores fornecedores do campus", con, d, aprovados, HOJE, 45)
-    # Mesmo aprovados, o banco e a empresa do elemento 20 não são fornecedores: o total
-    # é o mesmo de antes (10.826.567 menos os 3,5 milhões citados).
+    # Mesmo aprovados, o banco (5,2 milhões) e a empresa do elemento 20 não são
+    # fornecedores: não entram entre os 3 maiores nem no total.
     assert r.texto == (
-        "Até dezembro de 2026, entre os maiores fornecedores do câmpus Inhumas estão Limpeza "
-        "Exemplo, com 3 milhões e 500 mil reais. Os outros fornecedores somaram cerca de 7 "
-        "milhões 330 mil reais."
+        "Em 2026, entre os maiores fornecedores do câmpus Inhumas está Limpeza Exemplo."
     )
     sem_elem = ["18", "20"]
     sem_cnpj = [BANCO[0]]
@@ -395,6 +393,90 @@ def test_intermediarios_raiz_invalida(tmp_path):
     (tmp_path / "intermediarios.toml").write_text('raizes_cnpj = ["123"]\n', encoding="utf-8")
     with pytest.raises(ValueError, match="8 dígitos"):
         transparencia.definicoes.__wrapped__(tmp_path)
+
+
+TODOS = {
+    exemplo.NAO_APROVADO[0]: exemplo.NAO_APROVADO[2],
+    exemplo.APROVADO[0]: exemplo.APROVADO[2],
+    "33333333000133": "Equipamentos Modelo",
+}
+RANKING = "quais os maiores fornecedores do campus"
+
+
+def _montar(dados, fala, aprovados, anterior=""):
+    con, _ = dados
+    d = transparencia.definicoes()
+    return tp.montar(bloqueio.normalizar(fala), con, d, aprovados, HOJE, 45, anterior)
+
+
+def test_ranking_com_os_3_aprovados_so_nomes(dados):
+    r = _montar(dados, RANKING, TODOS)
+    assert r.texto == (
+        "Em 2026, os maiores fornecedores do câmpus Inhumas foram Vigilância Fictícia, "
+        "Limpeza Exemplo e Equipamentos Modelo."
+    )
+    assert "reais" not in r.texto
+
+
+def test_ranking_nunca_puxa_o_4o_colocado(dados, tmp_path):
+    dia = HOJE - timedelta(days=4)
+    quarta = ("66666666000166", "QUARTA COLOCADA LTDA")
+    con_w = banco.abrir(tmp_path / "transparencia.db")
+    banco.gravar(con_w, exemplo.UG, 3, dia, [exemplo._doc(904, dia, 100_000.0, "3", "39", *quarta)])
+    con_w.close()
+    # Só a 4ª colocada aprovada: nenhum dos 3 maiores pode ser citado, vai o total.
+    r = _montar(dados, RANKING, {quarta[0]: "Quarta Colocada"})
+    assert "Quarta" not in r.texto
+    assert r.texto == (
+        "Até dezembro de 2026, o câmpus Inhumas pagou cerca de 10 milhões e 900 mil reais a "
+        "fornecedores."
+    )
+    # A 1ª e a 4ª aprovadas: só a 1ª.
+    aprovados = {quarta[0]: "Quarta Colocada", exemplo.NAO_APROVADO[0]: "Vigilância Fictícia"}
+    assert _montar(dados, RANKING, aprovados).texto == (
+        "Em 2026, entre os maiores fornecedores do câmpus Inhumas está Vigilância Fictícia."
+    )
+
+
+def test_ranking_do_ano_passado_com_um_so(dados):
+    r = _montar(dados, "quais foram os maiores fornecedores do campus no ano passado", TODOS)
+    assert r.texto == "Em 2025, o maior fornecedor do câmpus Inhumas foi Limpeza Exemplo."
+    v = _montar(dados, "quanto?", TODOS, r.texto)
+    assert v.texto == "Em 2025, Limpeza Exemplo recebeu 9 milhões 870 mil reais."
+
+
+@pytest.mark.parametrize("fala", ["quanto?", "Quanto cada um recebeu?", "e quanto foi?"])
+def test_quanto_depois_do_ranking_da_os_valores(dados, fala):
+    ranking = _montar(dados, RANKING, TODOS).texto
+    r = _montar(dados, fala, TODOS, ranking)
+    assert r.texto == (
+        "Até dezembro de 2026, Vigilância Fictícia recebeu 6 milhões de reais, Limpeza "
+        "Exemplo, 3 milhões e 500 mil reais e Equipamentos Modelo, cerca de 1 milhão 230 mil "
+        "reais."
+    )
+    assert r.tipo == "fornecedores_valores" and r.ok
+    assert len([c for c in r.texto if c in ".!?"]) <= 2
+    # Só os citados: o não aprovado continua sem nome nem valor.
+    so_um = _montar(dados, RANKING, {exemplo.APROVADO[0]: exemplo.APROVADO[2]}).texto
+    r = _montar(dados, fala, {exemplo.APROVADO[0]: exemplo.APROVADO[2]}, so_um)
+    assert r.texto == "Até dezembro de 2026, Limpeza Exemplo recebeu 3 milhões e 500 mil reais."
+
+
+def test_quanto_so_vale_logo_depois_do_ranking():
+    ranking = "Em 2026, os maiores fornecedores do câmpus Inhumas foram A, B e C."
+    t = "transparencia"
+    assert regras.classificar("quanto?", ranking, t) is Intencao.TRANSPARENCIA
+    assert regras.classificar("quanto cada um recebeu?", ranking, t) is Intencao.TRANSPARENCIA
+    assert tp.valores_do_ranking("quanto", t, ranking)
+    # Sem o ranking antes, ou com outra pergunta, não.
+    total = "O câmpus Inhumas pagou cerca de 2 milhões de reais, sem contar salários."
+    assert not tp.valores_do_ranking("quanto", t, total)
+    assert not tp.valores_do_ranking("quanto", "livre", ranking)
+    assert not tp.valores_do_ranking("quanto o campus gastou", t, ranking)
+    assert not tp.valores_do_ranking("e quanto no ano passado", t, ranking)
+    assert not tp.valores_do_ranking("quanto foi o total", t, ranking)
+    assert not tp.valores_do_ranking("quanto tempo falta pro intervalo", t, ranking)
+    assert regras.classificar("quanto?", total, t) is not Intencao.TRANSPARENCIA
 
 
 def test_ano_anterior_completo(dados):

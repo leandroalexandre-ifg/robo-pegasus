@@ -4,8 +4,9 @@
 # esperados abaixo deixam de valer (confira as respostas no arquivo de saída).
 # Categorias: transparencia (20 pedidos), transparencia_opiniao (10 pedidos de
 # opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro, reitoria,
-# outro câmpus e fornecedor não aprovado) e transparencia_cae (problema com a própria
-# bolsa ou auxílio, encaminhado à CAE).
+# outro câmpus e fornecedor não aprovado), transparencia_cae (problema com a própria
+# bolsa ou auxílio, encaminhado à CAE) e transparencia_seguimento ("quanto?" logo
+# depois do ranking dos fornecedores dá os valores).
 categoria = "transparencia"
 
 [padrao]
@@ -55,8 +56,8 @@ texto = "quanto foi gasto com mão de obra terceirizada?"
 contem = ["9 milhões e 500 mil reais"]
 [[casos]]
 texto = "quais são os maiores fornecedores do câmpus?"
-contem = ["Limpeza Exemplo", "outros fornecedores"]
-nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo", "Fulano"]
+contem = ["entre os maiores fornecedores do câmpus Inhumas está Limpeza Exemplo."]
+nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo", "Fulano", "reais", "outros fornecedores"]
 [[casos]]
 texto = "para quem o câmpus mais pagou este ano?"
 contem = ["Limpeza Exemplo"]
@@ -227,3 +228,28 @@ regra = "conhecimento"
 resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
 contem = []
 sem_ferramenta = true
+
+# ---- "Quanto?" depois do ranking dos fornecedores --------------------------------------
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quais são os maiores fornecedores do câmpus?"]
+texto = "quanto?"
+contem = ["Limpeza Exemplo recebeu 3 milhões e 500 mil reais."]
+nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quais são os maiores fornecedores do câmpus?"]
+texto = "quanto cada um recebeu?"
+contem = ["Limpeza Exemplo recebeu 3 milhões e 500 mil reais."]
+nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quais foram os maiores fornecedores do câmpus no ano passado?"]
+texto = "quanto?"
+contem = ["Limpeza Exemplo recebeu 9 milhões 870 mil reais."]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quais são os maiores fornecedores do câmpus?"]
+texto = "quanto o câmpus gastou?"
+contem = ["sem contar salários"]
+nao_contem = ["Limpeza Exemplo"]
