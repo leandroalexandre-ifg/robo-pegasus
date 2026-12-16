@@ -232,4 +232,4 @@ A fala usa só o total (a soma dos documentos, com os estornos negativos), que b
 2. `python -m scripts.coletar_transparencia --teste`: conferir o HTTP, se a UG 158432 traz os pagamentos de Inhumas e se grupos, elementos e espécies (anulações) vêm no formato esperado.
 3. Primeira coleta (ano atual e anterior), revisão dos fornecedores e conferência de uma amostra das falas contra o portal.
 4. Ouvir a pronúncia dos valores no Piper.
-5. Ligar (`PEGASUS_TRANSPARENCIA=1` no `pegasus.env`, reiniciar a API) e ativar o timer semanal `pegasus-transparencia.timer` (não ativado).
+5. Ligar (`PEGASUS_TRANSPARENCIA=1` no `pegasus.env`, reiniciar a API) e ativar o timer semanal `pegasus-transparencia.timer`: **feito em 2026-12-16**, com a bateria de transparência rodada contra a API no ar.

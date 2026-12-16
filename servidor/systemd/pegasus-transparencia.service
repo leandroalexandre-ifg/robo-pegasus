@@ -1,5 +1,5 @@
 # Robô Pegasus: coleta semanal da transparência (scripts/coletar_transparencia.py).
-# Unidade do systemd --user. NÃO instalada nem ativada: só depois da aprovação.
+# Unidade do systemd --user. Instalada e com o timer ativado desde 2026-12-16.
 # Instalação: cp servidor/systemd/pegasus-transparencia.{service,timer} ~/.config/systemd/user/
 #             systemctl --user daemon-reload
 #             systemctl --user enable --now pegasus-transparencia.timer
