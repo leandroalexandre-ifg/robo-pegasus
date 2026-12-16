@@ -1,0 +1,18 @@
+# Robô Pegasus: coleta semanal da transparência (scripts/coletar_transparencia.py).
+# Unidade do systemd --user. NÃO instalada nem ativada: só depois da aprovação.
+# Instalação: cp servidor/systemd/pegasus-transparencia.{service,timer} ~/.config/systemd/user/
+#             systemctl --user daemon-reload
+#             systemctl --user enable --now pegasus-transparencia.timer
+# A chave do Portal da Transparência (PEGASUS_TRANSPARENCIA_CHAVE) vem do pegasus.env.
+# Empresas novas entram em fornecedores.toml com revisado = false; o resumo fica no
+# journal: journalctl --user -u pegasus-transparencia
+[Unit]
+Description=Robô Pegasus - coleta da transparência orçamentária
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/robo-pegasus/pegasus.env
+WorkingDirectory=/data/projects/leandro/robo-pegasus/servidor
+ExecStart=/data/projects/leandro/robo-pegasus/.venv/bin/python -m scripts.coletar_transparencia
+Nice=10
+TimeoutStartSec=3h

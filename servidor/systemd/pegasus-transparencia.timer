@@ -1,0 +1,12 @@
+# Robô Pegasus: dispara a coleta da transparência uma vez por semana, de madrugada.
+# NÃO ativado: ver pegasus-transparencia.service.
+[Unit]
+Description=Robô Pegasus - coleta semanal da transparência orçamentária
+
+[Timer]
+OnCalendar=Tue *-*-* 02:30:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

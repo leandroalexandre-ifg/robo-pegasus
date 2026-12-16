@@ -1,0 +1,7 @@
+# Fornecedores que o Pegasus pode citar pelo nome, por CNPJ (id). O coletor
+# (scripts/coletar_transparencia.py) acrescenta cada empresa nova com revisado = false;
+# só as aprovadas (python -m scripts.revisar fornecedores) são ditas. `texto` é o nome
+# falado (edite para tirar "LTDA", siglas difíceis etc.). Enquanto não aprovada, a
+# empresa soma em "outros fornecedores". MEI, empresário individual e pessoa física
+# nunca entram aqui. Um CNPJ descartado vai para `descartados` e não volta.
+descartados = []

@@ -1,0 +1,35 @@
+# Transparência orçamentária: unidades gestoras (UG) e categorias da despesa.
+#
+# Os dados são a despesa executada da UG no Portal da Transparência (CGU), coletada
+# por scripts/coletar_transparencia.py. Outro câmpus entra acrescentando uma tabela
+# [[unidades]] com o código SIAFI da UG; a coleta e as respostas já são por UG.
+# `apelidos` são as palavras (sem acento, minúsculas) que, ditas na pergunta,
+# escolhem a unidade; `padrao = true` é a unidade das perguntas sem nome ("o câmpus").
+
+gestao = "26429"  # IFG
+
+[[unidades]]
+codigo = "158432"
+nome = "câmpus Inhumas"
+apelidos = ["inhumas"]
+padrao = true
+
+# Grupos de natureza de despesa: 3 = custeio (outras despesas correntes), 4 = investimento.
+[grupos]
+custeio = ["3"]
+investimento = ["4"]
+
+# Elementos de despesa de cada categoria (a confirmar com os dados reais da UG).
+[elementos]
+terceirizados = ["37"]  # locação de mão de obra
+# Fornecedor pessoa física (outros serviços de terceiros - PF): entra em "outros fornecedores".
+pessoa_fisica = ["36"]
+
+# Bolsas e auxílio estudantil: só totais por modalidade, nunca beneficiários.
+[[modalidades]]
+nome = "auxílio estudantil"
+elementos = ["18"]  # auxílio financeiro a estudantes
+
+[[modalidades]]
+nome = "bolsas de pesquisa e extensão"
+elementos = ["20"]  # auxílio financeiro a pesquisadores

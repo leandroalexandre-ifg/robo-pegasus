@@ -94,6 +94,12 @@ class Config:
     # Vazio (o padrão) desliga a camada.
     sentido_modelo: str = ""
     sentido_threads: int = 4
+    # Transparência orçamentária: banco local (scripts/coletar_transparencia.py), pasta
+    # com unidades.toml e fornecedores.toml, e idade máxima do dado (dias entre o
+    # pagamento mais recente no portal e hoje) antes de virar "ainda não tenho esse dado"
+    transparencia_banco: Path = _PASTA_ESTADO / "robo-pegasus" / "transparencia.db"
+    transparencia_pasta: Path = SERVIDOR / "dados" / "transparencia"
+    transparencia_max_dias: int = 45
 
 
 # Vocabulário que o Whisper deve esperar (initial_prompt). Medido em 2026-12-09 com o
@@ -198,6 +204,16 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         conhecimento_minimo=float(env.get("PEGASUS_CONHECIMENTO_MIN", "0.5")),
         sentido_modelo=env.get("PEGASUS_SENTIDO_MODELO", "").strip(),
         sentido_threads=int(env.get("PEGASUS_SENTIDO_THREADS", "4")),
+        transparencia_banco=Path(
+            env.get(
+                "PEGASUS_TRANSPARENCIA_BANCO",
+                str(_PASTA_ESTADO / "robo-pegasus" / "transparencia.db"),
+            )
+        ),
+        transparencia_pasta=Path(
+            env.get("PEGASUS_TRANSPARENCIA_PASTA", str(SERVIDOR / "dados" / "transparencia"))
+        ),
+        transparencia_max_dias=int(env.get("PEGASUS_TRANSPARENCIA_MAX_DIAS", "45")),
     )
 
 
