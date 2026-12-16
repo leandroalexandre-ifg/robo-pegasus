@@ -5,11 +5,14 @@
     python -m scripts.revisar fatos               # todas as fontes
     python -m scripts.revisar fatos --fonte campus
     python -m scripts.revisar fatos --listar      # só mostra as pendências
+    python -m scripts.revisar fornecedores        # empresas que o robô pode citar
 
 Para cada entrada com revisado = false: [a]provar, [e]ditar (o texto novo já fica
 aprovado), [d]escartar, [p]ular ou [s]air. O arquivo é salvo depois de cada decisão.
 Um fato descartado vai para `descartados` no topo do fatos.toml e o coletor não o
-traz de volta; uma piada descartada sai do arquivo.
+traz de volta; uma piada descartada sai do arquivo. Nos fornecedores
+(dados/transparencia/fornecedores.toml), o texto é o nome falado: edite para tirar
+"LTDA" e siglas difíceis; um CNPJ descartado nunca é citado nem volta à lista.
 
 Roda onde estiver o arquivo (no Mac, antes do commit; no servidor, depois da coleta
 semanal). Depois de revisar, faça o commit e reinicie a API para valer.
@@ -27,8 +30,11 @@ from app import toml_simples
 SERVIDOR = Path(__file__).resolve().parent.parent
 PIADAS = SERVIDOR / "app" / "persona" / "piadas.toml"
 CONHECIMENTO = SERVIDOR / "dados" / "conhecimento"
+FORNECEDORES = SERVIDOR / "dados" / "transparencia" / "fornecedores.toml"
 # Campos que o revisor vê, além do texto.
-DETALHES = ("tema", "url", "data_coleta", "id")
+DETALHES = ("tema", "url", "data_coleta", "id", "razao_social", "alerta")
+# Listas em que o descartado vai para `descartados` (o coletor não o traz de volta).
+COM_DESCARTADOS = ("fatos", "fornecedores")
 
 
 @dataclass
@@ -59,6 +65,8 @@ def _e_tabela(valor) -> bool:
 def listas(alvo: str, fonte: str | None = None) -> list[Lista]:
     if alvo in ("piadas", "curiosidades"):
         return [Lista(PIADAS, alvo)]
+    if alvo == "fornecedores":
+        return [Lista(FORNECEDORES, "fornecedores")] if FORNECEDORES.exists() else []
     pastas = (
         [CONHECIMENTO / fonte] if fonte else sorted(p for p in CONHECIMENTO.iterdir() if p.is_dir())
     )
@@ -111,15 +119,17 @@ def revisar(lista: Lista, perguntar: Callable[[str], str] = input, mostrar=print
         elif escolha == "d":
             del dados[lista.tabela][i - removidos]
             removidos += 1
-            if lista.tabela == "fatos" and item.get("id"):
+            if lista.tabela in COM_DESCARTADOS and item.get("id"):
                 dados["descartados"] = [*dados.get("descartados", []), item["id"]]
         lista.salvar(dados)
     return True
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Revisa piadas, curiosidades e fatos pendentes.")
-    p.add_argument("alvo", choices=("piadas", "curiosidades", "fatos"))
+    p = argparse.ArgumentParser(
+        description="Revisa piadas, curiosidades, fatos e fornecedores pendentes."
+    )
+    p.add_argument("alvo", choices=("piadas", "curiosidades", "fatos", "fornecedores"))
     p.add_argument("--fonte", help="só esta fonte (pasta em dados/conhecimento/)")
     p.add_argument("--listar", action="store_true", help="só lista as pendências")
     args = p.parse_args()
