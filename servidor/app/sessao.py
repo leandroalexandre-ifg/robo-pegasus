@@ -636,6 +636,8 @@ class Sessao:
             log.info("sessão %s: despedida; volta a esperar o nome", self.id)
             resposta = self._despedir(turno, texto)
         elif texto:
+            # Dentro da janela de conversa, "e no ano passado?" continua a resposta anterior.
+            turno.na_conversa = self._conversando
             resposta = falar(texto, self.config, turno, memoria, self.conversa)
         primeiro = asyncio.ensure_future(anext(resposta, None)) if resposta else None
         try:

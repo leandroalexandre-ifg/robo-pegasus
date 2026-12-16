@@ -6,7 +6,8 @@
 # opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro, reitoria,
 # outro câmpus e fornecedor não aprovado), transparencia_cae (problema com a própria
 # bolsa ou auxílio, encaminhado à CAE) e transparencia_seguimento ("quanto?" logo
-# depois do ranking dos fornecedores dá os valores).
+# depois do ranking dos fornecedores dá os valores; "e no ano passado?" na janela de
+# conversa repete o tipo da resposta anterior).
 categoria = "transparencia"
 
 [padrao]
@@ -253,3 +254,40 @@ antes = ["quais são os maiores fornecedores do câmpus?"]
 texto = "quanto o câmpus gastou?"
 contem = ["sem contar salários"]
 nao_contem = ["Limpeza Exemplo"]
+
+# Continuação: o mesmo tipo da resposta anterior, para o novo ano.
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus gastou este ano?"]
+texto = "e no ano passado?"
+contem = ["9 milhões 870 mil reais, sem contar salários."]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus gastou com custeio este ano?"]
+texto = "e no ano passado?"
+contem = ["9 milhões 870 mil reais em custeio"]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus investiu este ano?"]
+texto = "e no ano passado?"
+contem = ["o câmpus não pagou investimentos diretamente."]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus gastou com terceirizados este ano?"]
+texto = "e no ano passado?"
+contem = ["não encontrei pagamentos de terceirizados"]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus pagou em bolsas este ano?"]
+texto = "e no ano passado?"
+contem = ["não encontrei pagamentos de bolsas e auxílios a estudantes"]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quais são os maiores fornecedores do câmpus?"]
+texto = "e no ano passado?"
+contem = ["o maior fornecedor do câmpus Inhumas foi Limpeza Exemplo."]
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus gastou com terceirizados no ano passado?"]
+texto = "e este ano?"
+contem = ["9 milhões e 500 mil reais em terceirizados"]

@@ -479,6 +479,104 @@ def test_quanto_so_vale_logo_depois_do_ranking():
     assert regras.classificar("quanto?", total, t) is not Intencao.TRANSPARENCIA
 
 
+# ---- Continuação na janela de conversa ("e no ano passado?") --------------------------
+
+
+@pytest.mark.parametrize(
+    ("tipo_anterior", "esperado"),
+    [
+        ("total", "Em 2025, o câmpus Inhumas pagou 9 milhões 870 mil reais, sem contar salários."),
+        (
+            "custeio",
+            "Em 2025, o câmpus Inhumas pagou 9 milhões 870 mil reais em custeio, que são as "
+            "despesas do dia a dia.",
+        ),
+        (
+            "investimento",
+            "Em 2025, o câmpus não pagou investimentos diretamente. Obras e equipamentos podem "
+            "ser pagos pela Reitoria.",
+        ),
+        ("terceirizados", "Em 2025, não encontrei pagamentos de terceirizados do câmpus Inhumas."),
+        (
+            "auxilios",
+            "Em 2025, não encontrei pagamentos de bolsas e auxílios a estudantes do câmpus "
+            "Inhumas.",
+        ),
+        ("fornecedores", "Em 2025, o maior fornecedor do câmpus Inhumas foi Limpeza Exemplo."),
+        # Depois do "quanto?", a continuação volta ao ranking.
+        (
+            "fornecedores_valores",
+            "Em 2025, o maior fornecedor do câmpus Inhumas foi Limpeza Exemplo.",
+        ),
+    ],
+)
+def test_continuacao_herda_o_tipo(dados, tipo_anterior, esperado):
+    con, pasta = dados
+    aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta)
+    d = transparencia.definicoes()
+    for fala in ("e no ano passado", "e em 2025"):
+        r = tp.montar(fala, con, d, aprovados, HOJE, 45, "", tipo_anterior)
+        assert r.texto == esperado
+
+
+def test_continuacao_e_este_ano(dados):
+    con, pasta = dados
+    d = transparencia.definicoes()
+    r = tp.montar("e este ano", con, d, {}, HOJE, 45, "", "terceirizados")
+    assert r.texto == (
+        "O câmpus Inhumas pagou 9 milhões e 500 mil reais em terceirizados até dezembro de 2026."
+    )
+
+
+def test_continuacao_fora_da_janela_e_a_de_antes(dados):
+    con, _ = dados
+    d = transparencia.definicoes()
+    # Sem o tipo anterior (fora da janela de conversa): o total, como antes.
+    r = tp.montar("e no ano passado", con, d, {}, HOJE, 45)
+    assert r.texto.endswith("sem contar salários.")
+    # A fala que diz o tipo vale mais que o anterior.
+    assert tp.tipo_da_continuacao("e com terceirizados no ano passado", "auxilios") is None
+    assert tp.tipo_da_continuacao("e no ano passado", "") is None
+    assert tp.tipo_da_continuacao("quanto o campus gastou no ano passado", "custeio") is None
+    assert tp.tipo_da_continuacao("e voce", "custeio") is None
+
+
+def test_janela_de_conversa_passa_o_tipo_anterior(monkeypatch):
+    from app.pipeline import tts
+    from app.pipeline import turno as turno_mod
+
+    recebidos = []
+
+    async def gerar(texto, config, historico=(), intencao=None, **kw):
+        recebidos.append(kw.get("tipo_anterior"))
+        yield Consulta("transparencia_terceirizados", True, "", None, 1)
+        yield "O câmpus Inhumas pagou 1 real em terceirizados."
+
+    async def sintetizar(texto, config, lento=False):
+        return texto.encode(), 22_050
+
+    monkeypatch.setattr(llm, "gerar", gerar)
+    monkeypatch.setattr(tts, "sintetizar", sintetizar)
+    config = carregar_config({"PEGASUS_EMOCAO_MODO": "paralelo", "PEGASUS_SENTIDO_MODELO": ""})
+    conversa = turno_mod.Conversa()
+
+    async def turno(fala, na_conversa):
+        t = turno_mod.Turno(texto_usuario=fala, na_conversa=na_conversa)
+        async for _ in turno_mod.falar(fala, config, t, conversa=conversa):
+            pass
+        conversa.lembrar(t)
+        return t
+
+    async def rodar():
+        await turno("Quanto o câmpus gastou com terceirizados?", False)
+        assert conversa.ultimo_tipo == "terceirizados"
+        await turno("e no ano passado?", True)
+        await turno("e no ano passado?", False)
+
+    asyncio.run(rodar())
+    assert recebidos == ["", "terceirizados", ""]
+
+
 def test_ano_anterior_completo(dados):
     assert _resposta(dados, "Quanto o câmpus gastou no ano passado?").texto == (
         "Em 2025, o câmpus Inhumas pagou 9 milhões 870 mil reais, sem contar salários."

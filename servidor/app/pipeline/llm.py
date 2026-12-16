@@ -563,6 +563,7 @@ async def gerar(
     identidade_tipo: str | None = None,
     camera: visao.Camera | None = None,
     anterior: str = "",
+    tipo_anterior: str = "",
 ) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia | bloqueio.Bloqueio]:
     """Devolve a fala em pedaços de texto, à medida que o LLM gera.
 
@@ -603,7 +604,7 @@ async def gerar(
         # Fala montada no servidor com os totais do banco; o tipo da pergunta vai ao
         # registro como a consulta "transparencia_<tipo>" (sem valores).
         inicio = time.perf_counter()
-        resposta = await transparencia.responder(texto_usuario, config, anterior)
+        resposta = await transparencia.responder(texto_usuario, config, anterior, tipo_anterior)
         ms = round((time.perf_counter() - inicio) * 1000)
         yield Consulta(f"transparencia_{resposta.tipo}", resposta.ok, "", None, ms)
         yield resposta.texto

@@ -43,6 +43,7 @@ def pipeline(monkeypatch, tmp_path):
         identidade_tipo=None,
         camera=None,
         anterior="",
+        tipo_anterior="",
     ):
         estado.setdefault("historicos", []).append(list(historico))
         estado["camera"] = camera

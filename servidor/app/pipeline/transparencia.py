@@ -217,6 +217,23 @@ def tipo(simples: str) -> str:
     return "total"
 
 
+def tipo_da_continuacao(simples: str, tipo_anterior: str) -> str | None:
+    """ "E no ano passado?", "e em 2025?", "e este ano?" logo depois de uma resposta de
+    transparência (na janela de conversa): o mesmo tipo da anterior, para o novo ano.
+    None se a fala não é essa continuação ou já diz o tipo ("e com terceirizados?")."""
+    if not tipo_anterior or not _CONTINUACAO.match(simples) or tipo(simples) != "total":
+        return None
+    if not (
+        _ANO.search(simples)
+        or _ANO_PASSADO.search(simples)
+        or _ANO_RETRASADO.search(simples)
+        or _ESTE_ANO.search(simples)
+    ):
+        return None
+    tipo_base = tipo_anterior.removesuffix("_valores")  # depois do "quanto?": o ranking
+    return tipo_base if tipo_base in TIPOS else None
+
+
 def ano(simples: str, atual: int) -> int:
     if m := _ANO.search(simples):
         return int(m[1])
@@ -334,12 +351,14 @@ def montar(
     dia: date,
     max_dias: int,
     anterior: str = "",
+    tipo_anterior: str = "",
 ) -> Resposta:
     """A resposta para a fala já normalizada, com o banco aberto (ou None). `anterior`
-    é a última resposta do robô (para o "quanto?" depois do ranking)."""
+    é a última resposta do robô (para o "quanto?" depois do ranking); `tipo_anterior`, o
+    tipo da última resposta de transparência, se a fala veio na janela de conversa."""
     if (m := _RANKING.match(anterior)) and valores_do_ranking(simples, "transparencia", anterior):
         return _valores(con, definicoes, aprovados, int(m[1]), m[2], dia, max_dias)
-    t = tipo(simples)
+    t = tipo_da_continuacao(simples, tipo_anterior) or tipo(simples)
     pedida = escopo(simples, definicoes)
     unidade = pedida or definicoes.padrao
     aviso = "" if pedida else f"Por enquanto eu tenho os dados só do {definicoes.padrao.nome}."
@@ -468,7 +487,7 @@ def _valores(
     return Resposta(f"{inicio}, {_lista(partes)}.", "fornecedores_valores", True)
 
 
-def _responder(texto: str, config: Config, anterior: str = "") -> Resposta:
+def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: str = "") -> Resposta:
     simples = bloqueio.normalizar(texto)
     if not config.transparencia:
         # Desligada (PEGASUS_TRANSPARENCIA) até a conferência dos dados reais.
@@ -483,6 +502,7 @@ def _responder(texto: str, config: Config, anterior: str = "") -> Resposta:
             hoje(config.fuso),
             config.transparencia_max_dias,
             anterior,
+            tipo_anterior,
         )
     except sqlite3.Error as e:
         log.warning("banco da transparência: %s", type(e).__name__)
@@ -492,7 +512,10 @@ def _responder(texto: str, config: Config, anterior: str = "") -> Resposta:
             con.close()
 
 
-async def responder(texto: str, config: Config, anterior: str = "") -> Resposta:
+async def responder(
+    texto: str, config: Config, anterior: str = "", tipo_anterior: str = ""
+) -> Resposta:
     """A resposta, com a consulta ao SQLite fora do loop de eventos. `anterior` é a
-    última resposta do robô."""
-    return await asyncio.to_thread(_responder, texto, config, anterior)
+    última resposta do robô; `tipo_anterior`, o tipo da última resposta de
+    transparência na janela de conversa."""
+    return await asyncio.to_thread(_responder, texto, config, anterior, tipo_anterior)

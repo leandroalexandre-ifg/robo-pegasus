@@ -68,6 +68,11 @@ class Turno:
     # A última resposta do robô na conversa (o "quanto?" depois do ranking dos
     # fornecedores). Não vai ao registro.
     anterior: str = field(default="", repr=False)
+    # A fala chegou dentro da janela de conversa (PEGASUS_CONVERSA_S, posta pela sessão).
+    na_conversa: bool = False
+    # Na janela de conversa, o tipo da última resposta de transparência ("terceirizados",
+    # "fornecedores"…): "e no ano passado?" repete o mesmo tipo.
+    tipo_anterior: str = field(default="", repr=False)
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -94,6 +99,8 @@ class Conversa:
     historico: collections.deque = field(init=False)
     ultima_resposta: str = ""
     ultima_regra: str = ""
+    # O tipo da última resposta de transparência ("" se a última não foi de transparência).
+    ultimo_tipo: str = ""
     # Piadas e curiosidades já contadas nesta conexão: não se repetem enquanto houver
     # outras (a memória é zerada na despedida; esta lista, não).
     ditas: collections.deque = field(init=False)
@@ -112,6 +119,11 @@ class Conversa:
             return
         self.ultima_resposta = turno.resposta
         self.ultima_regra = str(turno.regra)
+        self.ultimo_tipo = ""
+        if turno.regra == regras.Intencao.TRANSPARENCIA:
+            consultas = [c.nome for c in turno.consultas if c.nome.startswith("transparencia_")]
+            if consultas:
+                self.ultimo_tipo = consultas[-1].removeprefix("transparencia_")
         if turno.regra in (regras.Intencao.PIADA, regras.Intencao.CURIOSIDADE):
             self.ditas.append(turno.resposta)
         if turno.texto_usuario and turno.regra not in regras.NAO_LEMBRAR:
@@ -119,7 +131,7 @@ class Conversa:
 
     def esquecer(self) -> None:
         self.historico.clear()
-        self.ultima_resposta = self.ultima_regra = ""
+        self.ultima_resposta = self.ultima_regra = self.ultimo_tipo = ""
         self.lento = False
 
 
@@ -172,6 +184,7 @@ async def _pedacos_medidos(
         identidade_tipo=tipo,
         camera=turno.camera,
         anterior=turno.anterior,
+        tipo_anterior=turno.tipo_anterior,
     ):
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde
@@ -381,6 +394,8 @@ async def falar(
         historico = tuple(conversa.historico)
         anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
     turno.anterior = anterior
+    if conversa is not None and turno.na_conversa:
+        turno.tipo_anterior = conversa.ultimo_tipo
     turno.regra = regras.classificar(texto, anterior, regra_anterior)
     confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
     if turno.regra == regras.Intencao.LIVRE and not confianca_baixa:

@@ -201,6 +201,8 @@ async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
             ouvido = await ouvir(fala, config)
             fala = str(ouvido)
         turno = turno_mod.Turno(texto_usuario=fala)
+        # As falas seguidas de um caso vêm na janela de conversa (como no modo palavra).
+        turno.na_conversa = i > 0
         if ultimo and "confianca" in caso.esperado:
             turno.confianca = caso.esperado["confianca"]
         elif ouvido is not None:
