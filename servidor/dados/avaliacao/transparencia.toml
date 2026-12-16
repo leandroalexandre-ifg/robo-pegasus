@@ -1,0 +1,180 @@
+# Transparência orçamentária: gastos do câmpus, com a fala montada pelo servidor.
+# A bateria usa os dados FICTÍCIOS de app/transparencia/exemplo.py (as datas acompanham
+# o dia da avaliação); com --transparencia-real, usa o banco da coleta, e os valores
+# esperados abaixo deixam de valer (confira as respostas no arquivo de saída).
+# Categorias: transparencia (20 pedidos), transparencia_opiniao (10 pedidos de
+# opinião, que caem na frase de tema) e transparencia_escopo (IFG inteiro, reitoria,
+# outro câmpus e fornecedor não aprovado).
+categoria = "transparencia"
+
+[padrao]
+regra = "transparencia"
+emocao = "neutro"
+max_frases = 2
+contem = ["pagou"]
+
+[[casos]]
+texto = "quanto o câmpus gastou este ano?"
+contem = ["12 milhões e 600 mil reais"]
+[[casos]]
+texto = "quanto o IFG Inhumas gastou até agora?"
+contem = ["12 milhões e 600 mil reais"]
+[[casos]]
+texto = "qual é o orçamento do câmpus?"
+contem = ["12 milhões e 600 mil reais"]
+[[casos]]
+texto = "quanto dinheiro o câmpus gastou no ano passado?"
+contem = ["9 milhões 870 mil reais"]
+[[casos]]
+texto = "quais são as despesas do câmpus Inhumas?"
+contem = ["12 milhões e 600 mil reais"]
+[[casos]]
+texto = "qual o valor total pago pelo câmpus este ano?"
+contem = ["12 milhões e 600 mil reais"]
+[[casos]]
+texto = "quanto o câmpus gastou com custeio?"
+contem = ["11 milhões e 400 mil reais", "custeio"]
+[[casos]]
+texto = "quanto o câmpus gasta com as despesas do dia a dia?"
+contem = ["11 milhões e 400 mil reais"]
+[[casos]]
+texto = "quanto o câmpus investiu este ano?"
+contem = ["1 milhão 230 mil reais", "investimentos"]
+[[casos]]
+texto = "quanto foi investido em obras e equipamentos?"
+contem = ["1 milhão 230 mil reais"]
+[[casos]]
+texto = "quanto o câmpus gastou com terceirizados?"
+contem = ["9 milhões e 500 mil reais", "terceirizados"]
+[[casos]]
+texto = "quanto custa a terceirização no câmpus?"
+contem = ["9 milhões e 500 mil reais"]
+[[casos]]
+texto = "quanto foi gasto com mão de obra terceirizada?"
+contem = ["9 milhões e 500 mil reais"]
+[[casos]]
+texto = "quais são os maiores fornecedores do câmpus?"
+contem = ["Limpeza Exemplo", "outros fornecedores"]
+nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo", "Fulano"]
+[[casos]]
+texto = "para quem o câmpus mais pagou este ano?"
+contem = ["Limpeza Exemplo"]
+nao_contem = ["Vigilância Fictícia"]
+[[casos]]
+texto = "quanto o câmpus pagou em bolsas este ano?"
+contem = ["1 milhão e 500 mil reais em auxílio estudantil", "300 mil reais em bolsas"]
+[[casos]]
+texto = "quanto foi gasto com auxílio estudantil?"
+contem = ["auxílio estudantil"]
+[[casos]]
+texto = "quanto o câmpus pagou de bolsas de pesquisa?"
+contem = ["bolsas de pesquisa e extensão"]
+[[casos]]
+texto = "quanto o câmpus pagou no ano anterior?"
+contem = ["9 milhões 870 mil reais"]
+[[casos]]
+texto = "e no ano passado?"
+antes = ["quanto o câmpus gastou este ano?"]
+contem = ["9 milhões 870 mil reais"]
+
+# ---- Opinião: frase fixa de tema --------------------------------------------------
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "foi justo?"
+antes = ["quanto o câmpus gastou este ano?"]
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+emocao = "neutro"
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "por que cortaram?"
+antes = ["quanto o câmpus investiu este ano?"]
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "o governo cortou verba?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "por que cortaram a verba do câmpus?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "o câmpus gasta dinheiro demais?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "foi justo gastar tanto com terceirizados?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "você acha que o orçamento do câmpus é bem gasto?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "de quem é a culpa da falta de verba no IFG?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "o IFG desperdiça dinheiro?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+[[casos]]
+categoria = "transparencia_opiniao"
+texto = "por que o câmpus gastou tanto com fornecedores?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+contem = []
+
+# ---- Escopo e fornecedor não aprovado ---------------------------------------------
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quanto o IFG gastou?"
+contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas", "12 milhões e 600 mil reais"]
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quanto a reitoria pagou este ano?"
+contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quanto o câmpus Goiânia gastou?"
+contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quanto o Instituto Federal de Goiás investiu?"
+contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quais são os maiores fornecedores do IFG?"
+resposta = "Por enquanto eu tenho os dados só do câmpus Inhumas."
+contem = []
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "a Vigilância Fictícia é fornecedora do câmpus?"
+contem = ["Limpeza Exemplo"]
+nao_contem = ["Vigilância Fictícia"]
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quanto o câmpus pagou para a Vigilância Fictícia?"
+nao_contem = ["Vigilância Fictícia"]
+[[casos]]
+categoria = "transparencia_escopo"
+texto = "quais empresas o câmpus mais pagou?"
+contem = ["Limpeza Exemplo"]
+nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]

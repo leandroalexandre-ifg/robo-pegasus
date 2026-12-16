@@ -16,6 +16,9 @@ precisa estar ligada):
     ../.venv/bin/python -m scripts.avaliar --arquivo independente -o ~/avaliacao/ind.json
     ../.venv/bin/python -m scripts.avaliar --arquivo independente --voz -o ~/avaliacao/ind_voz.json
 
+A transparência usa dados fictícios (app/transparencia/exemplo.py), para os valores
+esperados não dependerem da coleta; `--transparencia-real` usa o banco da coleta.
+
 Arquivos com `separada = true` (ex.: independente.toml) só rodam com `--arquivo`.
 Cada caso pode ter a sua `categoria`. Com `--voz`, cada fala é sintetizada pelo Piper,
 reamostrada para 16 kHz e transcrita pelo Whisper antes do turno (mede o efeito da
@@ -248,6 +251,18 @@ async def principal(args) -> dict:
     from app.pipeline import tts
 
     config = carregar_config()
+    if not args.transparencia_real:
+        # Dados fictícios da transparência (app/transparencia/exemplo.py): os valores
+        # esperados em transparencia.toml são os deles.
+        import dataclasses
+        import tempfile
+
+        from app.ferramentas.agora import hoje
+        from app.transparencia import exemplo
+
+        pasta = Path(tempfile.mkdtemp(prefix="pegasus-transparencia-"))
+        banco, dados = exemplo.criar(pasta, hoje(config.fuso))
+        config = dataclasses.replace(config, transparencia_banco=banco, transparencia_pasta=dados)
     casos = ler_casos(arquivos=args.arquivo)
     if args.categoria:
         casos = [c for c in casos if c.categoria in args.categoria]
@@ -352,6 +367,11 @@ def main() -> None:
     p.add_argument("--tabela", nargs="+", type=Path, help="compara resultados salvos")
     p.add_argument("--falhas", type=Path, help="lista as falhas de um resultado salvo")
     p.add_argument("--conferir", action="store_true", help="só valida os arquivos da bateria")
+    p.add_argument(
+        "--transparencia-real",
+        action="store_true",
+        help="usa o banco da coleta da transparência em vez dos dados fictícios",
+    )
     args = p.parse_args()
     if args.tabela:
         tabela(args.tabela)
