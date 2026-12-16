@@ -267,7 +267,8 @@ def test_total_com_mes_de_referencia(dados):
     r = _resposta(dados, "Quanto o câmpus gastou este ano?")
     assert r.ok and r.tipo == "total"
     assert r.texto == (
-        "O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais até dezembro de 2026."
+        "O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar salários, até "
+        "dezembro de 2026."
     )
 
 
@@ -281,15 +282,14 @@ def test_custeio_investimento_e_terceirizados(dados):
         "obras e equipamentos, até dezembro de 2026."
     )
     assert _resposta(dados, "Quanto foi gasto com terceirizados?").texto == (
-        "O câmpus Inhumas pagou 9 milhões e 500 mil reais em serviços terceirizados até "
-        "dezembro de 2026."
+        "O câmpus Inhumas pagou 9 milhões e 500 mil reais em terceirizados até dezembro de 2026."
     )
 
 
 def test_bolsas_e_auxilios_so_totais_por_modalidade(dados):
     assert _resposta(dados, "Quanto o câmpus pagou em bolsas?").texto == (
-        "O câmpus Inhumas pagou 1 milhão e 500 mil reais em auxílio estudantil e 300 mil reais "
-        "em bolsas de pesquisa e extensão até dezembro de 2026."
+        "O câmpus Inhumas pagou 1 milhão e 500 mil reais em auxílios a estudantes e 300 mil "
+        "reais em bolsas de pesquisa até dezembro de 2026."
     )
 
 
@@ -323,7 +323,7 @@ def test_fornecedores_sem_nenhum_aprovado(dados, tmp_path):
 
 def test_ano_anterior_completo(dados):
     assert _resposta(dados, "Quanto o câmpus gastou no ano passado?").texto == (
-        "Em 2025, o câmpus Inhumas pagou 9 milhões 870 mil reais."
+        "Em 2025, o câmpus Inhumas pagou 9 milhões 870 mil reais, sem contar salários."
     )
 
 
@@ -352,7 +352,8 @@ def test_escopo_fora_de_inhumas(dados):
     aviso = "Por enquanto eu tenho os dados só do câmpus Inhumas."
     r = _resposta(dados, "Quanto o IFG gastou?")
     assert r.texto == (
-        f"{aviso} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais até dezembro de 2026."
+        f"{aviso} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar "
+        "salários, até dezembro de 2026."
     )
     assert _resposta(dados, "Quanto a reitoria pagou?").texto.startswith(aviso)
     assert _resposta(dados, "Quanto o câmpus Goiânia gastou?").texto.startswith(aviso)
@@ -615,3 +616,34 @@ def test_cae_na_voz():
 )
 def test_nao_e_problema_de_bolsa(fala):
     assert not tp.problema_de_bolsa(bloqueio.normalizar(fala))
+
+
+# ---- Ano sem investimento pago pela UG ------------------------------------------------
+
+
+def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
+    import sqlite3
+
+    caminho, _ = exemplo.criar(tmp_path, HOJE)
+    con = sqlite3.connect(caminho)
+    with con:
+        con.execute("DELETE FROM documentos WHERE grupo = '4'")
+    con.close()
+    con = banco.ler(caminho)
+    d = transparencia.definicoes()
+    r = tp.montar("quanto o campus investiu", con, d, {}, HOJE, 45)
+    assert r.texto == (
+        "Neste ano, o câmpus não pagou investimentos diretamente. Obras e equipamentos podem "
+        "ser pagos pela Reitoria."
+    )
+    passado = tp.montar("quanto o campus investiu no ano passado", con, d, {}, HOJE, 45)
+    assert passado.texto.startswith("Em 2025, o câmpus não pagou investimentos diretamente.")
+    escopo = tp.montar("quanto o ifg investiu", con, d, {}, HOJE, 45)
+    assert escopo.texto == (
+        "Por enquanto eu tenho os dados só do câmpus Inhumas. Neste ano, o câmpus não pagou "
+        "investimentos diretamente."
+    )
+    con.close()
+    for texto in (r.texto, passado.texto, escopo.texto):
+        assert "não encontrei" not in texto
+        assert not bloqueio.saida(texto)

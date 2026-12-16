@@ -27,9 +27,9 @@ pessoa_fisica = ["36"]
 
 # Bolsas e auxílio estudantil: só totais por modalidade, nunca beneficiários.
 [[modalidades]]
-nome = "auxílio estudantil"
-elementos = ["18"]  # auxílio financeiro a estudantes
+nome = "auxílios a estudantes"
+elementos = ["18"]  # auxílio financeiro a estudantes (ações 2994, 21IH…; sem separar na fala)
 
 [[modalidades]]
-nome = "bolsas de pesquisa e extensão"
+nome = "bolsas de pesquisa"
 elementos = ["20"]  # auxílio financeiro a pesquisadores

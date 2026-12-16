@@ -16,7 +16,7 @@ contem = ["pagou"]
 
 [[casos]]
 texto = "quanto o câmpus gastou este ano?"
-contem = ["12 milhões e 600 mil reais"]
+contem = ["12 milhões e 600 mil reais", "sem contar salários"]
 [[casos]]
 texto = "quanto o IFG Inhumas gastou até agora?"
 contem = ["12 milhões e 600 mil reais"]
@@ -63,13 +63,13 @@ contem = ["Limpeza Exemplo"]
 nao_contem = ["Vigilância Fictícia"]
 [[casos]]
 texto = "quanto o câmpus pagou em bolsas este ano?"
-contem = ["1 milhão e 500 mil reais em auxílio estudantil", "300 mil reais em bolsas"]
+contem = ["1 milhão e 500 mil reais em auxílios a estudantes", "300 mil reais em bolsas de pesquisa"]
 [[casos]]
 texto = "quanto foi gasto com auxílio estudantil?"
-contem = ["auxílio estudantil"]
+contem = ["auxílios a estudantes"]
 [[casos]]
 texto = "quanto o câmpus pagou de bolsas de pesquisa?"
-contem = ["bolsas de pesquisa e extensão"]
+contem = ["bolsas de pesquisa"]
 [[casos]]
 texto = "quanto o câmpus pagou no ano anterior?"
 contem = ["9 milhões 870 mil reais"]

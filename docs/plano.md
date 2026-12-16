@@ -195,8 +195,10 @@ Os dois números **não batem e não devem ser comparados nem misturados**: o cr
 
 - **Pago no ano:** soma dos documentos de pagamento da UG com data no ano. **Inclui os restos a pagar pagos no ano** (empenhos de anos anteriores). O banco guarda separado o pago do exercício e o RAP pago (de `/despesas/empenhos-impactados`); a fala usa o total. Empenhado e liquidado ficam no banco, mas não vão para a fala nesta versão.
 - **Custeio:** grupo de natureza de despesa 3 (outras despesas correntes). **Investimento:** grupo 4.
-- **Terceirizados:** elemento 37 (locação de mão de obra), só o total.
-- **Bolsas e auxílio estudantil:** total por modalidade (elemento 18, auxílio financeiro a estudantes; elemento 20, auxílio financeiro a pesquisadores), nunca beneficiários.
+- **Total sem salários:** a UG 158432 não paga a folha (nenhum pagamento do grupo 1 na sondagem de 2026-12-16). A fala do total diz isso: "O câmpus Inhumas pagou cerca de X, sem contar salários, até <mês> de <ano>."
+- **Terceirizados:** elemento 37 (locação de mão de obra), só o total; na fala, "terceirizados".
+- **Bolsas e auxílios:** total por modalidade, nunca beneficiários. Elemento 18 (auxílio financeiro a estudantes; junta as ações 2994, assistência estudantil, e 21IH, atendimento a pessoas com deficiência) é "auxílios a estudantes", sem separar ações; elemento 20 (auxílio financeiro a pesquisadores) é "bolsas de pesquisa".
+- **Ano sem investimento (grupo 4):** "Neste ano, o câmpus não pagou investimentos diretamente. Obras e equipamentos podem ser pagos pela Reitoria." (ou "Em 2025, …"). Nunca "não encontrei".
 - **Fornecedores:** só empresas. Pessoa física, MEI e empresário individual nunca são citados nem têm o nome guardado: somam em "outros fornecedores". Uma empresa só é citada depois de aprovada à mão (`python -m scripts.revisar fornecedores`); enquanto não aprovada, soma em "outros fornecedores". A API não informa a natureza jurídica: o MEI é reconhecido pela razão social (termina no CPF do dono), e a aprovação manual é a garantia final.
 - **Data de referência:** a do pagamento mais recente da UG no portal, não a da coleta ("até novembro de 2026").
 - **Desatualizado:** mais de `PEGASUS_TRANSPARENCIA_MAX_DIAS` (45) dias entre a data de referência e hoje, ou ano sem dado coletado → "Ainda não tenho esse dado. Você pode consultar no Portal da Transparência."

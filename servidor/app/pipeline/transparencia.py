@@ -261,9 +261,9 @@ def _periodo(pedido_ano: int, ref: date) -> str:
     return f"em {pedido_ano}"
 
 
-def _frase_valor(nome: str, periodo: str, v: float, oque: str) -> str:
-    """ "O câmpus Inhumas pagou cerca de X em custeio até novembro de 2026." """
-    meio = f" {oque}" if oque else ""
+def _frase_valor(nome: str, periodo: str, v: float, meio: str) -> str:
+    """ "O câmpus Inhumas pagou cerca de X em custeio até novembro de 2026." `meio` vem
+    logo depois do valor, já com o espaço ou a vírgula do começo."""
     if periodo.startswith("em "):
         return f"Em {periodo[3:]}, o {nome} pagou {valor_falado(v)}{meio.rstrip(',')}."
     return f"O {nome} pagou {valor_falado(v)}{meio} {periodo}."
@@ -275,11 +275,17 @@ def _nada(nome: str, periodo: str, oque: str) -> str:
     return " ".join(f"{inicio}, não encontrei pagamentos {oque} do {nome}.".split())
 
 
+# (o que vem depois do valor, o que vem em "não encontrei pagamentos …")
 _OQUE = {
-    "custeio": ("em custeio, que são as despesas do dia a dia,", "de custeio"),
-    "investimento": ("em investimentos, como obras e equipamentos,", "de investimentos"),
-    "terceirizados": ("em serviços terceirizados", "de serviços terceirizados"),
+    # A UG não paga a folha: o total é a despesa executada pelo câmpus, sem salários.
+    "total": (", sem contar salários,", ""),
+    "custeio": (" em custeio, que são as despesas do dia a dia,", "de custeio"),
+    "investimento": (" em investimentos, como obras e equipamentos,", "de investimentos"),
+    "terceirizados": (" em terceirizados", "de terceirizados"),
 }
+# Ano sem pagamento do grupo 4: o câmpus pode ter obras e equipamentos pagos pela reitoria.
+SEM_INVESTIMENTO = "o câmpus não pagou investimentos diretamente."
+INVESTIMENTO_REITORIA = "Obras e equipamentos podem ser pagos pela Reitoria."
 
 
 def _lista(itens: list[str]) -> str:
@@ -330,10 +336,15 @@ def montar(
         elif t == "terceirizados":
             elementos = definicoes.terceirizados
         v = banco.pago(con, unidade.codigo, a, grupos, elementos).total
-        if v < 1:
-            corpo = _nada(nome, periodo, _OQUE[t][1] if t in _OQUE else "")
+        if v < 1 and t == "investimento":
+            quando = "Neste ano" if a == dia.year else f"Em {a}"
+            corpo = f"{quando}, {SEM_INVESTIMENTO}"
+            if not aviso:  # com o aviso de escopo, a resposta já tem duas frases
+                corpo += f" {INVESTIMENTO_REITORIA}"
+        elif v < 1:
+            corpo = _nada(nome, periodo, _OQUE[t][1])
         else:
-            corpo = _frase_valor(nome, periodo, v, _OQUE[t][0] if t in _OQUE else "")
+            corpo = _frase_valor(nome, periodo, v, _OQUE[t][0])
     return Resposta(f"{aviso} {corpo}".strip(), t, True)
 
 
