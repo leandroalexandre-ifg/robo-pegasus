@@ -57,5 +57,6 @@ Modelos, vozes e bibliotecas usados pelo Robô Pegasus. Confira a licença antes
 | web_socket_channel | 3.0.3 | BSD-3-Clause | Cliente WebSocket. |
 | record | 7.2.0 | BSD-3-Clause | Captura do microfone em PCM 16 kHz. |
 | flutter_pcm_sound | 3.3.3 | Unlicense | Reprodução do PCM da resposta em fluxo. |
+| camera | 0.12.2 | BSD-3-Clause | Visão sob demanda: câmera frontal ligada só quando o servidor pede fotos (`camera_android_camerax` 0.7.6, também BSD-3-Clause). |
 | wakelock_plus | 1.8.2 | BSD-3-Clause | Tela sempre ligada. |
 | shared_preferences | 2.5.6 | BSD-3-Clause | Guarda o endereço do servidor e o token. |

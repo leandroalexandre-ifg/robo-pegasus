@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 /// Mensagens do protocolo tablet ↔ servidor, versão 1.
 ///
@@ -44,23 +45,41 @@ enum Ativacao { toque, palavra }
 /// - [conversando]: a próxima fala vira pergunta sem precisar do nome.
 enum EstadoConversa { esperandoNome, conversando }
 
-String helloTablet({required String token, required String deviceId}) =>
-    jsonEncode({
-      'type': 'hello',
-      'version': versaoProtocolo,
-      'token': token,
-      'device_id': deviceId,
-      'audio': {
-        'format': 'pcm_s16le',
-        'sample_rate': taxaEntrada,
-        'channels': 1,
-        'frame_ms': msPorBloco,
-      },
-    });
+String helloTablet({
+  required String token,
+  required String deviceId,
+  bool camera = false,
+}) => jsonEncode({
+  'type': 'hello',
+  'version': versaoProtocolo,
+  'token': token,
+  'device_id': deviceId,
+  'audio': {
+    'format': 'pcm_s16le',
+    'sample_rate': taxaEntrada,
+    'channels': 1,
+    'frame_ms': msPorBloco,
+  },
+  // Atende camera_request (visão sob demanda); só vai quando há câmera.
+  if (camera) 'camera': true,
+});
 
 String listenStart() => jsonEncode({'type': 'listen_start'});
 String listenStop() => jsonEncode({'type': 'listen_stop'});
 String abort() => jsonEncode({'type': 'abort'});
+
+/// Fotos (JPEG) pedidas num `camera_request`, em base64, na ordem.
+String cameraFrames(String id, List<Uint8List> fotos) => jsonEncode({
+  'type': 'camera_frames',
+  'id': id,
+  'frames': [for (final f in fotos) base64Encode(f)],
+});
+
+/// O pedido de fotos não pôde ser atendido: `sem_permissao`, `sem_camera` ou
+/// `falha`.
+String cameraError(String id, String motivo) =>
+    jsonEncode({'type': 'camera_error', 'id': id, 'reason': motivo});
+
 String ping() =>
     jsonEncode({'type': 'ping', 't': DateTime.now().millisecondsSinceEpoch});
 
@@ -112,6 +131,18 @@ sealed class MensagemServidor {
         return null;
       case 'error':
         return Erro('${json['message'] ?? 'Erro no servidor.'}');
+      case 'camera_request':
+        final id = json['id'];
+        final quadros = json['frames'];
+        final intervalo = json['interval_ms'];
+        if (id is! String || quadros is! int) return null;
+        return PedidoCamera(
+          id: id,
+          quadros: quadros.clamp(1, 4),
+          intervalo: Duration(
+            milliseconds: intervalo is int ? intervalo.clamp(0, 2000) : 300,
+          ),
+        );
       case 'conversation':
         final prazo = json['timeout_ms'];
         return switch (json['state']) {
@@ -182,4 +213,17 @@ class Conversa extends MensagemServidor {
   /// Prazo sem fala na conversa, contado depois que o tablet termina de
   /// tocar a resposta. Só em `conversando`.
   final Duration? prazo;
+}
+
+/// O servidor pede fotos da câmera frontal (visão sob demanda): a pessoa
+/// perguntou algo como "o que eu estou fazendo?".
+class PedidoCamera extends MensagemServidor {
+  const PedidoCamera({
+    required this.id,
+    required this.quadros,
+    required this.intervalo,
+  });
+  final String id;
+  final int quadros;
+  final Duration intervalo;
 }

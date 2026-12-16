@@ -22,7 +22,9 @@ void main() {
 
   test('fala forte e contínua interrompe depois de blocosFala', () {
     final d = DetectorInterrupcao(blocosFala: 12);
-    final resultados = [for (var i = 0; i < 12; i++) d.processar(bloco(0.3), 0)];
+    final resultados = [
+      for (var i = 0; i < 12; i++) d.processar(bloco(0.3), 0),
+    ];
     expect(resultados.last, isTrue);
     expect(resultados.take(11), everyElement(isFalse));
   });

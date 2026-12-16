@@ -16,6 +16,9 @@ class Cliente {
   Cliente(this._config);
 
   Config _config;
+
+  /// O tablet tem câmera frontal: vai no `hello` e o servidor pode pedir fotos.
+  bool temCamera = false;
   IOWebSocketChannel? _canal;
   Timer? _timerPing;
   bool _parado = true;
@@ -171,7 +174,11 @@ class Cliente {
     );
 
     canal.sink.add(
-      helloTablet(token: _config.token, deviceId: _config.deviceId),
+      helloTablet(
+        token: _config.token,
+        deviceId: _config.deviceId,
+        camera: temCamera,
+      ),
     );
     await fim.future;
 

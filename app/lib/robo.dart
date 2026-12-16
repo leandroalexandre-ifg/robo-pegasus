@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'audio/captura.dart';
 import 'audio/interrupcao.dart';
 import 'audio/reproducao.dart';
+import 'camera/olhos.dart';
 import 'config/config.dart';
 import 'conexao/cliente.dart';
 import 'conexao/protocolo.dart';
@@ -34,6 +35,7 @@ class Robo {
   final Cliente _cliente;
   final _captura = Captura();
   final _reproducao = Reproducao();
+  final _olhos = Olhos();
   final _assinaturas = <StreamSubscription<Object>>[];
 
   EstadoServidor _servidor = EstadoServidor.ocioso;
@@ -89,6 +91,7 @@ class Robo {
     _assinaturas
       ..add(_cliente.mensagens.listen(_aoMensagem))
       ..add(_cliente.audio.listen(_aoAudio));
+    _cliente.temCamera = await _olhos.procurar();
     _cliente.iniciar();
     await _captura.pedirPermissao();
   }
@@ -213,6 +216,8 @@ class Robo {
           '[Robo] conversa: ${c.name}'
           '${prazo == null ? '' : ' (${prazo.inMilliseconds} ms)'}',
         );
+      case PedidoCamera():
+        unawaited(_fotografar(msg));
       case HelloServidor() || TtsEnd() || Pong():
         break;
     }
@@ -275,6 +280,25 @@ class Robo {
       _detector.limpar();
       unawaited(_abrirMicrofone());
     });
+  }
+
+  static const _olhando = 'Olhando…';
+
+  /// Visão sob demanda: a pessoa pediu para o robô olhar. A câmera liga só
+  /// agora, tira as fotos pedidas e desliga; o rodapé avisa enquanto isso.
+  Future<void> _fotografar(PedidoCamera pedido) async {
+    legenda.value = _olhando;
+    try {
+      final fotos = await _olhos.fotografar(pedido.quadros, pedido.intervalo);
+      _cliente.enviarTexto(cameraFrames(pedido.id, fotos));
+    } on FalhaCamera catch (e) {
+      _cliente.enviarTexto(cameraError(pedido.id, e.motivo));
+    } on Object catch (e) {
+      debugPrint('[Robo] falha na câmera: $e');
+      _cliente.enviarTexto(cameraError(pedido.id, 'falha'));
+    } finally {
+      if (legenda.value == _olhando) legenda.value = null;
+    }
   }
 
   /// Cada bloco de 20 ms do microfone: vai ao servidor, ou, com a voz do robô
