@@ -41,7 +41,8 @@ VIGIA_GUARDA_S = 1.0
 _VIGIA_LIMITE_BYTES = round(2 * VIGIA_GUARDA_S * TAXA_ENTRADA) * 2
 SAUDACAO = "Oi?"  # resposta a uma fala que é só a palavra de ativação
 DESPEDIDA = "Tchau! Até a próxima."  # resposta a "tchau, Pegasus" no modo palavra
-DESPEDIDA_AGRADECIDA = "De nada! Até a próxima."  # resposta a "obrigado, Pegasus"
+# Resposta a "obrigado" (com ou sem o nome): responde a gentileza e diz como chamar.
+DESPEDIDA_AGRADECIDA = "De nada! Quando precisar, é só me chamar."
 # Uma fala da escuta contínua mais longa que isso não é um chamado (ruído ou conversa
 # da sala) e é descartada sem transcrever: o Whisper fica lento e inventa texto com
 # ruído longo.

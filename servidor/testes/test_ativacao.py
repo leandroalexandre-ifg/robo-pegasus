@@ -82,6 +82,9 @@ def test_palavras_comuns_nao_ativam(palavra):
         "Valeu, Pégasus.",
         "Até mais, Pegasus.",
         "Ok Pegasus, obrigado.",
+        "Obrigado.",
+        "Muito obrigada!",
+        "Valeu!",
     ],
 )
 def test_despedidas_encerram(texto):
@@ -92,12 +95,12 @@ def test_despedidas_encerram(texto):
     "texto",
     [
         "Tchau, mas antes me diz uma coisa.",
-        "Obrigado.",
         "Obrigado pela resposta, e o sol?",
         "Só isso mesmo?",
         "Como se diz tchau em inglês?",
         "Pegasus",
         "ok",
+        "Beleza.",
         "Oi, Pegasus.",
         "Ok, Pegasus, qual é a capital da França?",
         "Obrigado, Pegasus, e amanhã vai chover?",

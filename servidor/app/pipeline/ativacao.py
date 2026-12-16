@@ -82,7 +82,8 @@ _DESPEDIDAS = frozenset(
         "fim da conversa",
     }
 )
-# Só agradecer ("obrigado") não encerra: a pessoa pode seguir perguntando.
+# "Ok" ou "beleza" sozinhos não encerram (a pessoa pode seguir perguntando); com o
+# nome ("ok, Pegasus") ou um agradecimento ("obrigado", "muito obrigada"), encerram.
 _CORTESIA = frozenset(
     {"ok", "ta", "bom", "entao", "beleza", "certo", "obrigado", "obrigada", "muito", "valeu"}
 )
@@ -96,12 +97,14 @@ _AGRADECIMENTOS = frozenset({"obrigado", "obrigada", "valeu"})
 def encerra(texto: str) -> bool:
     """A fala inteira é uma despedida ("tchau, Pegasus", "obrigado, é só isso").
 
-    Com o nome, cortesia sozinha também encerra: "ok, Pegasus", "obrigado, Pegasus".
-    Sem o nome, "obrigado" não encerra: a pessoa pode seguir perguntando."""
+    Cortesia sozinha também encerra com o nome ("ok, Pegasus") ou com um agradecimento
+    ("obrigado", "muito obrigada"): o robô responde a gentileza e volta a esperar o nome.
+    "Ok" sozinho e "obrigado pela resposta, e o sol?" não encerram."""
     palavras = [_normalizar(p) for p in _PALAVRAS.findall(texto)]
     com_nome = any(e_ativacao(p) for p in palavras)
     palavras = [p for p in palavras if not e_ativacao(p)]
-    if com_nome and palavras and all(p in _CORTESIA_FINAL for p in palavras):
+    agradeceu = any(p in _AGRADECIMENTOS for p in palavras)
+    if (com_nome or agradeceu) and palavras and all(p in _CORTESIA_FINAL for p in palavras):
         return True
     while palavras:
         if " ".join(palavras) in _DESPEDIDAS:
