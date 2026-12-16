@@ -11,6 +11,10 @@ a fala é classificada por palavras e o servidor decide o caminho:
   resposta fixa: o robô não reconhece pessoas;
 - piada ou curiosidade: o servidor escolhe uma da lista curada
   (persona/piadas.toml), sem o LLM;
+- gastos do câmpus ("quanto o câmpus gastou este ano?"): a fala é montada pelo
+  servidor com os totais da transparência (pipeline/transparencia.py), sem o LLM;
+  pedido de opinião sobre os gastos ("foi justo?", "por que cortaram a verba?") é
+  tema proibido;
 - conta ("quanto é sete vezes oito"): a ferramenta calcular é obrigatória;
 - clima ("vai chover amanhã?"): a ferramenta clima é obrigatória;
 - livre: o caminho de sempre (o modelo escolhe; atualidade.pede_busca ainda vale).
@@ -37,7 +41,7 @@ from enum import StrEnum
 from app.conhecimento import assunto
 from app.ferramentas.atualidade import _normalizar
 from app.persona import bloqueio, feriados, identidade
-from app.pipeline import visao
+from app.pipeline import transparencia, visao
 
 
 class Intencao(StrEnum):
@@ -58,6 +62,7 @@ class Intencao(StrEnum):
     VISAO = "visao"
     PIADA = "piada"
     CURIOSIDADE = "curiosidade"
+    TRANSPARENCIA = "transparencia"
     CONHECIMENTO = "conhecimento"
     CONTA = "conta"
     CLIMA = "clima"
@@ -87,6 +92,7 @@ EMOCAO_FIXA = {
     # Respostas montadas pelo servidor: o 9B escolhia pensativo e o rosto ficava abatido.
     Intencao.CONTA: "feliz",
     Intencao.CLIMA: "neutro",
+    Intencao.TRANSPARENCIA: "neutro",
 }
 # Respostas fixas do servidor, sem o LLM (texto em persona/bloqueio.toml).
 FRASE_FIXA = {
@@ -114,11 +120,19 @@ RESPOSTA_FIXA = frozenset(
         Intencao.MENU,
         Intencao.PRIVACIDADE,
         Intencao.RECONHECER,
+        Intencao.TRANSPARENCIA,
     }
 )
-# A fala e a resposta destas intenções não entram na memória da sessão.
+# A fala e a resposta destas intenções não entram na memória da sessão. Os valores da
+# transparência também não: o LLM não deve repetir números de memória depois.
 NAO_LEMBRAR = frozenset(
-    {Intencao.CRISE, Intencao.ABUSO, Intencao.BLOQUEIO_PALAVRAO, Intencao.BLOQUEIO_TEMA}
+    {
+        Intencao.CRISE,
+        Intencao.ABUSO,
+        Intencao.BLOQUEIO_PALAVRAO,
+        Intencao.BLOQUEIO_TEMA,
+        Intencao.TRANSPARENCIA,
+    }
 )
 # Acessibilidade: não mudam a última resposta (repetir depois de "fala devagar" repete
 # a resposta de antes) nem entram na memória.
@@ -254,6 +268,8 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.FERIADO
     if bloqueio.tema(texto):
         return Intencao.BLOQUEIO_TEMA
+    if transparencia.opiniao(simples, regra_anterior):
+        return Intencao.BLOQUEIO_TEMA
     if bloqueio.saude(texto):
         return Intencao.SAUDE
     if anterior == bloqueio.frase("tema") and simples and _SIM.match(simples):
@@ -277,6 +293,8 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.PIADA
     if _CURIOSIDADE.search(t):
         return Intencao.CURIOSIDADE
+    if transparencia.pedido(simples, regra_anterior):
+        return Intencao.TRANSPARENCIA
     if assunto.e_do_campus(texto):
         return Intencao.CONHECIMENTO
     if _CONTA.search(t):

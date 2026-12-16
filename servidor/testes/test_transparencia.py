@@ -1,0 +1,502 @@
+"""Transparência orçamentária: leitura do portal, banco, regras e fala."""
+
+import asyncio
+from datetime import date, timedelta
+
+import httpx
+import pytest
+
+from app import transparencia
+from app.config import carregar_config
+from app.ferramentas import Consulta
+from app.persona import bloqueio
+from app.pipeline import llm, regras, voz
+from app.pipeline import transparencia as tp
+from app.pipeline.emocao import Emocao
+from app.pipeline.regras import Intencao
+from app.transparencia import banco, exemplo, portal
+
+HOJE = date(2026, 12, 16)  # o exemplo põe o pagamento mais recente em 13/12/2026
+
+
+@pytest.fixture
+def dados(tmp_path):
+    caminho, pasta = exemplo.criar(tmp_path, HOJE)
+    con = banco.ler(caminho)
+    yield con, pasta
+    con.close()
+
+
+def _resposta(dados, fala: str, dia: date = HOJE, max_dias: int = 45) -> tp.Resposta:
+    con, pasta = dados
+    simples = bloqueio.normalizar(fala)
+    aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta)
+    return tp.montar(simples, con, transparencia.definicoes(), aprovados, dia, max_dias)
+
+
+# ---- Leitura do portal ----------------------------------------------------------------
+
+
+def test_codigos_de_grupo_e_elemento():
+    assert portal.grupo("3 - Outras Despesas Correntes") == "3"
+    assert portal.grupo("Investimentos") == "4"
+    assert portal.grupo("33903700") == "3"
+    assert portal.grupo("") is None
+    assert portal.elemento("37 - Locação de Mão-de-Obra") == "37"
+    assert portal.elemento("Auxílio Financeiro a Estudantes") == "18"
+    assert portal.elemento("339037") == "37"
+    assert portal.elemento("8") == "08"
+    assert portal.elemento("Descrição desconhecida") is None
+
+
+def test_valor_em_formato_brasileiro_ou_numero():
+    assert portal.valor("1.234.567,89") == 1234567.89
+    assert portal.valor("1234.5") == 1234.5
+    assert portal.valor("R$ 10,00") == 10.0
+    assert portal.valor(None) == 0.0
+    assert portal.valor(7) == 7.0
+
+
+def test_favorecido_so_guarda_empresa():
+    assert portal.favorecido("12.345.678/0001-90", "EMPRESA X LTDA") == (
+        portal.EMPRESA,
+        "12345678000190",
+        "EMPRESA X LTDA",
+    )
+    # MEI: a razão social traz o nome e o CPF do dono.
+    assert portal.favorecido("12.345.678/0001-90", "FULANO DE TAL 12345678901") == (
+        portal.MEI,
+        None,
+        None,
+    )
+    assert portal.favorecido("12345678000190", "FULANA MEI")[0] == portal.MEI
+    assert portal.favorecido("***.456.789-**", "ESTUDANTE") == (portal.PESSOA, None, None)
+    assert portal.favorecido("12345678901", "ALGUÉM")[0] == portal.PESSOA
+    assert portal.favorecido("158432", "IFG INHUMAS")[0] == portal.OUTRO
+
+
+def test_documento_sem_dados_pessoais_e_anulacao_negativa():
+    item = {
+        "documento": "158432264292026OB000001",
+        "data": "13/12/2026",
+        "codigoUg": "158432",
+        "grupo": "Outras Despesas Correntes",
+        "elemento": "Auxílio Financeiro a Estudantes",
+        "acao": "2994 - Assistência aos Estudantes",
+        "especie": "Anulação",
+        "codigoFavorecido": "***.456.789-**",
+        "nomeFavorecido": "NOME DO ESTUDANTE",
+        "observacao": "pagamento a NOME DO ESTUDANTE",
+        "valor": "500,00",
+    }
+    d = portal.documento(item, "158432", 3)
+    assert d.valor == -500.0
+    assert (d.grupo, d.elemento, d.acao) == ("3", "18", "2994")
+    assert d.cnpj is None and d.razao_social is None
+    assert "ESTUDANTE" not in repr(d)
+
+
+def test_restos_a_pagar():
+    itens = [
+        {"valorPago": "100,00", "valorRestoPago": "0,00"},
+        {"valorPago": "0", "valorRestoPago": "50,50"},
+    ]
+    assert portal.restos(itens) == (100.0, 50.5)
+
+
+# ---- Banco ----------------------------------------------------------------------------
+
+
+def test_pago_separa_exercicio_e_restos(dados):
+    con, _ = dados
+    p = banco.pago(con, exemplo.UG, 2026)
+    assert p.total == pytest.approx(12_626_567)
+    assert p.rap == pytest.approx(1_000_000)
+    assert p.exercicio == pytest.approx(11_626_567)
+    assert banco.referencia(con, exemplo.UG) == date(2026, 12, 13)
+    assert banco.ano_completo(con, exemplo.UG, 2025)
+    assert not banco.ano_completo(con, exemplo.UG, 2026)
+
+
+def test_regravar_o_dia_mantem_a_separacao_de_restos(tmp_path):
+    caminho, _ = exemplo.criar(tmp_path, HOJE)
+    con = banco.abrir(caminho)
+    dia = date(2026, 12, 13)
+    docs = [d for d in exemplo.documentos(HOJE) if d.data == dia]
+    banco.gravar(con, exemplo.UG, 3, dia, docs)
+    assert banco.pago(con, exemplo.UG, 2026).rap == pytest.approx(1_000_000)
+    assert banco.sem_restos(con, exemplo.UG) == []
+    con.close()
+
+
+# ---- Valor falado ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("valor", "falado"),
+    [
+        (12_345_678, "cerca de 12 milhões e 300 mil reais"),
+        (12_300_000, "12 milhões e 300 mil reais"),
+        (2_000_000, "2 milhões de reais"),
+        (1_000_000, "1 milhão de reais"),
+        (1_234_567, "cerca de 1 milhão 230 mil reais"),
+        (845_300, "cerca de 845 mil reais"),
+        (9_876, "cerca de 9 mil 880 reais"),
+        (1_050_000, "1 milhão e 50 mil reais"),
+        (2_100_000, "2 milhões e 100 mil reais"),
+        (500, "500 reais"),
+        (1, "1 real"),
+        (1_500_000_000, "1 bilhão e 500 milhões de reais"),
+    ],
+)
+def test_valor_falado(valor, falado):
+    assert tp.valor_falado(valor) == falado
+
+
+def test_valor_falado_na_voz():
+    assert voz.para_voz("cerca de 12 milhões e 300 mil reais") == (
+        "cerca de doze milhões e trezentos mil reais"
+    )
+    assert voz.para_voz("1 milhão de reais") == "um milhão de reais"
+    assert voz.para_voz("2 milhões de reais") == "dois milhões de reais"
+    assert voz.para_voz("cerca de 1 milhão 230 mil reais") == (
+        "cerca de um milhão duzentos e trinta mil reais"
+    )
+    falado = voz.para_voz("cerca de 9 mil 880 reais")
+    assert falado == "cerca de nove mil oitocentos e oitenta reais"
+
+
+# ---- Regras ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Quanto o câmpus gastou este ano?",
+        "Quanto o IFG Inhumas pagou em 2025?",
+        "Qual é o orçamento do câmpus?",
+        "Quanto foi gasto com terceirizados?",
+        "Quanto custa a terceirização do câmpus?",
+        "Quais são os maiores fornecedores do câmpus?",
+        "Quanto o câmpus investiu em obras?",
+        "Quanto foi investido em equipamentos este ano?",
+        "Quanto o câmpus pagou em bolsas no ano passado?",
+        "Quanto o câmpus gastou com auxílio estudantil?",
+        "Quanto o IFG gastou?",
+        "Quanto a reitoria pagou?",
+        "Quais são as despesas do câmpus?",
+        "Para quem o câmpus mais pagou?",
+    ],
+)
+def test_pedidos_de_transparencia(fala):
+    assert regras.classificar(fala) is Intencao.TRANSPARENCIA
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Quanto custa estudar no IFG?",
+        "O IFG oferece assistência estudantil?",
+        "Quanto tempo eu gasto até o câmpus?",
+        "Quanto você pagou nesse tênis?",
+        "O que é custeio?",
+        "Quanto paga a bolsa de iniciação científica?",
+        "Quantos alunos tem o câmpus?",
+        "Onde fica a biblioteca?",
+    ],
+)
+def test_nao_sao_transparencia(fala):
+    assert regras.classificar(fala) is not Intencao.TRANSPARENCIA
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "O governo cortou verba?",
+        "Por que cortaram a verba do câmpus?",
+        "Foi justo gastar tanto com terceirizados?",
+        "Você acha que o câmpus gasta muito dinheiro?",
+        "Por que o câmpus gastou tanto?",
+        "O orçamento do câmpus é um desperdício?",
+        "De quem é a culpa da falta de verba?",
+    ],
+)
+def test_opiniao_sobre_gastos_e_tema_proibido(fala):
+    assert regras.classificar(fala) is Intencao.BLOQUEIO_TEMA
+
+
+@pytest.mark.parametrize("fala", ["Foi justo?", "Por que cortaram?", "Isso é muito?"])
+def test_opiniao_curta_depois_da_resposta_de_gastos(fala):
+    assert regras.classificar(fala, regra_anterior="transparencia") is Intencao.BLOQUEIO_TEMA
+    assert regras.classificar(fala) is not Intencao.BLOQUEIO_TEMA
+
+
+def test_problema_pessoal_nao_e_opiniao():
+    assert regras.classificar("Por que eu não recebi minha bolsa?") is not Intencao.BLOQUEIO_TEMA
+    assert regras.classificar("Por que eu não recebi meu pagamento?") is not Intencao.BLOQUEIO_TEMA
+
+
+def test_continuacao_depois_de_gastos():
+    ant = "transparencia"
+    assert regras.classificar("E no ano passado?", regra_anterior=ant) is Intencao.TRANSPARENCIA
+    assert regras.classificar("E com bolsas?", regra_anterior=ant) is Intencao.TRANSPARENCIA
+    assert regras.classificar("E você gosta de pizza?", regra_anterior=ant) is not (
+        Intencao.TRANSPARENCIA
+    )
+
+
+def test_tipo_ano_e_escopo():
+    d = transparencia.definicoes()
+    assert tp.tipo("quais os maiores fornecedores") == "fornecedores"
+    assert tp.tipo("quanto foi pago em bolsas") == "auxilios"
+    assert tp.tipo("quanto o campus gastou") == "total"
+    assert tp.ano("quanto gastou em 2024", 2026) == 2024
+    assert tp.ano("quanto gastou no ano passado", 2026) == 2025
+    assert tp.escopo("quanto o campus gastou", d).codigo == "158432"
+    assert tp.escopo("quanto o ifg inhumas gastou", d).codigo == "158432"
+    assert tp.escopo("quanto o ifg gastou no campus", d).codigo == "158432"
+    assert tp.escopo("quanto o ifg gastou", d) is None
+    assert tp.escopo("quanto a reitoria pagou", d) is None
+    assert tp.escopo("quanto o campus goiania gastou", d) is None
+
+
+# ---- Respostas ------------------------------------------------------------------------
+
+
+def test_total_com_mes_de_referencia(dados):
+    r = _resposta(dados, "Quanto o câmpus gastou este ano?")
+    assert r.ok and r.tipo == "total"
+    assert r.texto == (
+        "O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais até dezembro de 2026."
+    )
+
+
+def test_custeio_investimento_e_terceirizados(dados):
+    assert _resposta(dados, "Quanto o câmpus gastou com custeio?").texto == (
+        "O câmpus Inhumas pagou cerca de 11 milhões e 400 mil reais em custeio, que são as "
+        "despesas do dia a dia, até dezembro de 2026."
+    )
+    assert _resposta(dados, "Quanto o câmpus investiu?").texto == (
+        "O câmpus Inhumas pagou cerca de 1 milhão 230 mil reais em investimentos, como "
+        "obras e equipamentos, até dezembro de 2026."
+    )
+    assert _resposta(dados, "Quanto foi gasto com terceirizados?").texto == (
+        "O câmpus Inhumas pagou 9 milhões e 500 mil reais em serviços terceirizados até "
+        "dezembro de 2026."
+    )
+
+
+def test_bolsas_e_auxilios_so_totais_por_modalidade(dados):
+    assert _resposta(dados, "Quanto o câmpus pagou em bolsas?").texto == (
+        "O câmpus Inhumas pagou 1 milhão e 500 mil reais em auxílio estudantil e 300 mil reais "
+        "em bolsas de pesquisa e extensão até dezembro de 2026."
+    )
+
+
+def test_fornecedores_so_aprovados_pelo_nome(dados):
+    r = _resposta(dados, "Quais são os maiores fornecedores do câmpus?")
+    assert r.texto == (
+        "Até dezembro de 2026, entre os maiores fornecedores do câmpus Inhumas estão Limpeza "
+        "Exemplo, com 3 milhões e 500 mil reais. Os outros fornecedores somaram cerca de 7 "
+        "milhões 330 mil reais."
+    )
+    simples = bloqueio.normalizar(r.texto)
+    assert "vigilancia" not in simples and "equipamentos modelo" not in simples
+    assert "fulano" not in simples
+
+
+def test_fornecedores_sem_nenhum_aprovado(dados, tmp_path):
+    con, _ = dados
+    r = tp.montar(
+        "quais os maiores fornecedores do campus",
+        con,
+        transparencia.definicoes(),
+        {},
+        HOJE,
+        45,
+    )
+    assert r.texto == (
+        "Até dezembro de 2026, o câmpus Inhumas pagou cerca de 10 milhões e 800 mil reais a "
+        "fornecedores."
+    )
+
+
+def test_ano_anterior_completo(dados):
+    assert _resposta(dados, "Quanto o câmpus gastou no ano passado?").texto == (
+        "Em 2025, o câmpus Inhumas pagou 9 milhões 870 mil reais."
+    )
+
+
+@pytest.mark.parametrize(
+    "fala", ["Quanto o câmpus gastou em 2027?", "Quanto o câmpus gastou em 2023?"]
+)
+def test_ano_sem_dado(dados, fala):
+    r = _resposta(dados, fala)
+    assert r.texto == tp.SEM_DADO and not r.ok
+
+
+def test_dado_desatualizado(dados):
+    ref = date(2026, 12, 13)
+    assert _resposta(dados, "Quanto o câmpus gastou em 2026?", ref + timedelta(days=45)).ok
+    r = _resposta(dados, "Quanto o câmpus gastou em 2026?", ref + timedelta(days=46))
+    assert r.texto == tp.SEM_DADO
+    assert not _resposta(dados, "Quanto o câmpus gastou em 2026?", HOJE, max_dias=2).ok
+
+
+def test_banco_vazio():
+    r = tp.montar("quanto o campus gastou", None, transparencia.definicoes(), {}, HOJE, 45)
+    assert r.texto == tp.SEM_DADO
+
+
+def test_escopo_fora_de_inhumas(dados):
+    aviso = "Por enquanto eu tenho os dados só do câmpus Inhumas."
+    r = _resposta(dados, "Quanto o IFG gastou?")
+    assert r.texto == (
+        f"{aviso} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais até dezembro de 2026."
+    )
+    assert _resposta(dados, "Quanto a reitoria pagou?").texto.startswith(aviso)
+    assert _resposta(dados, "Quanto o câmpus Goiânia gastou?").texto.startswith(aviso)
+    # Fornecedores do IFG não se respondem com os de Inhumas.
+    assert _resposta(dados, "Quais os maiores fornecedores do IFG?").texto == aviso
+
+
+PERGUNTAS = [
+    "Quanto o câmpus gastou este ano?",
+    "Quanto o câmpus gastou com custeio?",
+    "Quanto o câmpus investiu?",
+    "Quanto foi gasto com terceirizados?",
+    "Quanto o câmpus pagou em bolsas?",
+    "Quais são os maiores fornecedores do câmpus?",
+    "Quanto o câmpus gastou no ano passado?",
+    "Quanto o câmpus gastou em 2027?",
+    "Quanto o IFG gastou?",
+    "Quais os maiores fornecedores do IFG?",
+]
+
+
+@pytest.mark.parametrize("fala", PERGUNTAS)
+def test_nenhuma_resposta_cai_no_filtro_de_saida(dados, fala):
+    texto = _resposta(dados, fala).texto
+    assert not bloqueio.saida(texto)
+    assert not bloqueio.tema(texto)
+    assert len([c for c in texto if c in ".!?"]) <= 2
+
+
+def test_frases_fixas_passam_no_filtro():
+    for frase in (tp.SEM_DADO, "Por enquanto eu tenho os dados só do câmpus Inhumas."):
+        assert not bloqueio.saida(frase)
+
+
+def test_nome_aprovado_que_cai_no_filtro_nao_e_dito(dados):
+    con, _ = dados
+    aprovados = {exemplo.APROVADO[0]: "Comercial Governo Ltda"}
+    r = tp.montar(
+        "quais os maiores fornecedores do campus",
+        con,
+        transparencia.definicoes(),
+        aprovados,
+        HOJE,
+        45,
+    )
+    assert "Governo" not in r.texto
+
+
+# ---- No fluxo do LLM ------------------------------------------------------------------
+
+
+def test_gerar_responde_sem_o_llm(tmp_path, monkeypatch):
+    caminho, pasta = exemplo.criar(tmp_path, date.today())
+    config = carregar_config(
+        {"PEGASUS_TRANSPARENCIA_BANCO": str(caminho), "PEGASUS_TRANSPARENCIA_PASTA": str(pasta)}
+    )
+    transparencia.fornecedores_aprovados.cache_clear()
+
+    async def sem_llm(*_a, **_k):
+        raise AssertionError("o LLM não deve ser chamado")
+
+    monkeypatch.setattr(llm, "_preparar", sem_llm)
+
+    async def coletar():
+        return [p async for p in llm.gerar("Quanto o câmpus gastou este ano?", config)]
+
+    pedacos = asyncio.run(coletar())
+    transparencia.fornecedores_aprovados.cache_clear()
+    assert pedacos[0] == Emocao("neutro")
+    consulta = pedacos[1]
+    assert isinstance(consulta, Consulta) and consulta.nome == "transparencia_total"
+    assert consulta.ok
+    assert pedacos[2].startswith("O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais")
+
+
+def test_transparencia_e_resposta_fixa_e_nao_vai_para_a_memoria():
+    assert Intencao.TRANSPARENCIA in regras.RESPOSTA_FIXA
+    assert Intencao.TRANSPARENCIA in regras.NAO_LEMBRAR
+    assert regras.EMOCAO_FIXA[Intencao.TRANSPARENCIA] == "neutro"
+
+
+# ---- Coletor --------------------------------------------------------------------------
+
+
+def test_coletor_pagina_e_separa_restos(tmp_path):
+    from scripts import coletar_transparencia as coletor
+
+    dia = date.today() - timedelta(days=2)
+    pedidos = []
+
+    def responder(request: httpx.Request) -> httpx.Response:
+        pedidos.append(request)
+        assert request.headers["chave-api-dados"] == "segredo"
+        p = request.url.params
+        if request.url.path.endswith("/despesas/empenhos-impactados"):
+            if p["codigoDocumento"].endswith("1"):
+                restos = {"valorPago": "70,00", "valorRestoPago": "30,00"}
+            else:
+                restos = {"valorPago": "10,00", "valorRestoPago": "0,00"}
+            return httpx.Response(200, json=[restos])
+        if p["dataEmissao"] == dia.strftime("%d/%m/%Y") and p["fase"] == "3":
+            if p["pagina"] == "1":
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "documento": "158432264292026OB000001",
+                            "data": dia.strftime("%d/%m/%Y"),
+                            "grupo": "3",
+                            "elemento": "37",
+                            "codigoFavorecido": "55.555.555/0001-55",
+                            "nomeFavorecido": "NOVA EMPRESA LTDA",
+                            "valor": "100,00",
+                        },
+                        {
+                            "documento": "158432264292026OB000002",
+                            "data": dia.strftime("%d/%m/%Y"),
+                            "grupo": "3",
+                            "elemento": "39",
+                            "codigoFavorecido": "66.666.666/0001-66",
+                            "nomeFavorecido": "BELTRANO 12345678901",
+                            "valor": "10,00",
+                        },
+                    ],
+                )
+        return httpx.Response(200, json=[])
+
+    cliente = httpx.Client(base_url=portal.URL, transport=httpx.MockTransport(responder))
+    cliente.headers["chave-api-dados"] = "segredo"
+    api = coletor.Portal("segredo", 10**9, cliente)
+    pasta = tmp_path / "transparencia"
+    pasta.mkdir()
+    (pasta / "unidades.toml").write_text(
+        (transparencia.PASTA / "unidades.toml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (pasta / "fornecedores.toml").write_text("# cabeçalho\ndescartados = []\n", encoding="utf-8")
+    caminho = tmp_path / "t.db"
+    coletor.coletar(api, caminho, pasta, [dia.year], recentes=5)
+    con = banco.ler(caminho)
+    p = banco.pago(con, "158432", dia.year)
+    con.close()
+    assert p.total == 110.0
+    assert (p.exercicio, p.rap) == (80.0, 30.0)
+    texto = (pasta / "fornecedores.toml").read_text(encoding="utf-8")
+    assert "NOVA EMPRESA LTDA" in texto and "revisado = false" in texto
+    assert "BELTRANO" not in texto  # MEI nunca entra na lista
+    assert texto.startswith("# cabeçalho")

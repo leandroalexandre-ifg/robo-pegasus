@@ -28,7 +28,7 @@ from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
 from app.ferramentas.limpeza import envolver
 from app.persona import bloqueio, feriados, identidade, piadas
-from app.pipeline import regras, visao
+from app.pipeline import regras, transparencia, visao
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
 from app.pipeline.regras import Intencao
 
@@ -594,6 +594,16 @@ async def gerar(
     if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):
         tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
         yield piadas.escolher(tipo, [*evitar, *(robo for _, robo in historico)])
+        return
+
+    if intencao is Intencao.TRANSPARENCIA:
+        # Fala montada no servidor com os totais do banco; o tipo da pergunta vai ao
+        # registro como a consulta "transparencia_<tipo>" (sem valores).
+        inicio = time.perf_counter()
+        resposta = await transparencia.responder(texto_usuario, config)
+        ms = round((time.perf_counter() - inicio) * 1000)
+        yield Consulta(f"transparencia_{resposta.tipo}", resposta.ok, "", None, ms)
+        yield resposta.texto
         return
 
     if intencao is Intencao.CONHECIMENTO:

@@ -1,0 +1,379 @@
+"""Perguntas sobre os gastos do câmpus: a resposta é montada pelo servidor, sem o LLM.
+
+"Quanto o câmpus gastou este ano?" → "O câmpus Inhumas pagou cerca de 12 milhões e 300
+mil reais até novembro de 2026." Os números vêm do banco local da transparência
+(app/transparencia), com a data do pagamento mais recente no portal. Regras:
+
+- só o valor PAGO (exercício + restos a pagar pagos no ano); empenhado e liquidado
+  ficam no banco;
+- custeio = grupo 3, investimento = grupo 4; terceirizados, bolsas e auxílio
+  estudantil pelos elementos de unidades.toml, só totais;
+- fornecedores: só empresas aprovadas em fornecedores.toml são citadas; as demais,
+  MEI e pessoas físicas somam em "outros fornecedores";
+- pergunta sobre o IFG inteiro, a reitoria ou outro câmpus: "Por enquanto eu tenho os
+  dados só do câmpus Inhumas.", seguido do valor de Inhumas (nunca como se fosse do IFG);
+- dado com mais de PEGASUS_TRANSPARENCIA_MAX_DIAS (45) dias, ano sem dado ou banco
+  vazio: frase de sem dado;
+- opinião ("foi justo?", "por que cortaram a verba?") é tema proibido (regras.py).
+"""
+
+import asyncio
+import logging
+import re
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+
+from app import transparencia
+from app.config import Config
+from app.ferramentas.agora import hoje
+from app.persona import bloqueio
+from app.transparencia import Definicoes, Unidade, banco
+
+log = logging.getLogger("pegasus.transparencia")
+
+SEM_DADO = "Ainda não tenho esse dado. Você pode consultar no Portal da Transparência."
+FORNECEDORES_N = 5  # o ranking considerado; até 3 aprovados são citados
+CITADOS_N = 3
+
+_MESES = (
+    "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"
+).split()
+
+# ---- Reconhecimento da pergunta (sobre a fala normalizada por bloqueio.normalizar) ----
+
+# Palavras de gasto (sem "bolsa" e "auxílio" sozinhos: "por que eu não recebi minha
+# bolsa?" é um problema da pessoa, para a CAE, não opinião sobre gastos).
+_GASTO = re.compile(
+    r"\b(verbas?|orcament\w*|dinheiro|recursos|gastos?|gastou|gastaram|gasta|gastar|"
+    r"investimentos?|investiu|investiram|despesas?|pagamentos?|pagou|pagaram|"
+    r"terceiriz\w*|fornecedor\w*|compras|comprou|compraram|custeio|contratos)\b"
+)
+# Opinião, avaliação ou acusação: com uma palavra de gasto, sempre é tema proibido.
+_OPINIAO = re.compile(
+    r"\b(justo|justa|injust\w*|culpa|culpad\w*|cortaram|cortou|cortar|cortes?|"
+    r"desperdic\w*|roub\w*|desvi\w*|corrup\w*|merec\w*|deveria|deveriam|vale a pena|"
+    r"bem gasto|mal gasto|muito dinheiro|pouco dinheiro|demais|absurdo|"
+    r"falta de (verba|dinheiro|recursos)|faltando (verba|dinheiro|recursos)|"
+    r"voce acha|o que voce acha|sua opiniao|na sua opiniao)\b"
+)
+# Depois de uma resposta de gastos, a opinião vem curta: "foi justo?", "por que cortaram?".
+_OPINIAO_CURTA = re.compile(
+    r"^(e |mas |entao |pegasus )*(isso )?(foi |e |ta |esta )?(justo|justa|injusto|injusta|"
+    r"certo|errado|muito|pouco|caro|demais|bom|ruim)\b"
+    r"|^(e |mas |pegasus )*(por que|porque|pq) (cortaram|cortou|diminuiu|diminuiram|"
+    r"reduziram|reduziu|caiu|gastaram|gastou|gasta|pagaram|pagou|tanto|tao)\b"
+    r"|\b(culpa de quem|quem e o culpado|voce acha|o que voce acha)\b"
+)
+_POR_QUE = re.compile(r"\b(por que|porque|pq)\b")
+# Problema da própria pessoa ("por que eu não recebi meu pagamento?"): não é opinião.
+_PESSOAL = re.compile(r"\b(eu|meu|minha|meus|minhas|mim|me)\b")
+_VOCE = re.compile(r"\b(voce|vc|ce|tu|te|seu|sua)\b")
+_FORTE = re.compile(
+    r"\b(orcamento|orcamentos|execucao orcamentaria|transparencia|fornecedor\w*|"
+    r"terceirizad\w*|terceirizac\w*|custeio|despesas)\b"
+)
+_QUANTO = re.compile(
+    r"\b(quanto|quanta|quantos reais|qual|quais|valor total|maiores?|"
+    r"quem (sao|foram|recebeu|mais recebeu)|para quem|com (o )?que|em que|o que)\b"
+)
+_VERBO = re.compile(
+    r"\b(gastou|gastaram|gasta|gastam|gastos|pagou|pagaram|foi pago|foram pagos|"
+    r"foi gasto|foram gastos|foi investido|foram investidos|valor pago|total pago|"
+    r"pagamentos?|investiu|investiram|investimentos?|comprou|compraram|desembols\w*|"
+    r"aplicou|aplicaram|receberam mais|mais receberam)\b"
+)
+# Explicação de conceito ("o que é custeio?") é conversa, não pedido de valor.
+_EXPLICACAO = re.compile(
+    r"^(pegasus )?(o que (e|sao|significa)|me explica|explica|o que quer dizer)\b"
+)
+_QUANTO_TEMPO = re.compile(r"\bquanto tempo\b")
+
+_TIPOS = (
+    ("fornecedores", re.compile(r"\b(fornecedor\w*|empresas?|para quem|quem (mais )?recebeu)\b")),
+    (
+        "terceirizados",
+        re.compile(r"\b(terceiriz\w*|mao de obra|limpeza|vigilancia|vigilantes|porteiros?)\b"),
+    ),
+    ("auxilios", re.compile(r"\b(bolsas?|auxilios?|assistencia estudantil|estudantes|alunos)\b")),
+    ("investimento", re.compile(r"\b(investi\w*|obras?|equipamentos?)\b")),
+    ("custeio", re.compile(r"\b(custeio|dia a dia|manutencao)\b")),
+)
+TIPOS = ("total", *(t for t, _ in _TIPOS))
+
+_CONTINUACAO = re.compile(r"^e\s+\w+")
+_ANO = re.compile(r"\b(20\d\d)\b")
+_ANO_PASSADO = re.compile(r"\bano (passado|anterior)\b")
+_ANO_RETRASADO = re.compile(r"\bano retrasado\b")
+_ESTE_ANO = re.compile(r"\b(este|esse|neste|nesse) ano\b|\bano (atual|todo)\b|\btotal\b")
+# Outro câmpus do IFG, a reitoria ou o instituto inteiro.
+_OUTRO_CAMPUS = re.compile(
+    r"\b(goiania|anapolis|aparecida|formosa|itumbiara|jatai|luziania|uruacu|valparaiso|"
+    r"cidade de goias|aguas lindas|senador canedo)\b"
+)
+_REITORIA = re.compile(r"\breitoria\b")
+_INSTITUTO = re.compile(r"\b(ifg|instituto federal|instituto|todos os campus|todos os campi)\b")
+_AQUI = re.compile(r"\b(campus|campi|aqui|daqui|nosso|nossa|escola)\b")
+
+
+def _de_alguma_unidade(simples: str) -> bool:
+    if _AQUI.search(simples) or _INSTITUTO.search(simples) or _REITORIA.search(simples):
+        return True
+    if _OUTRO_CAMPUS.search(simples):
+        return True
+    return any(
+        re.search(rf"\b{re.escape(a)}\b", simples)
+        for u in transparencia.definicoes().unidades
+        for a in u.apelidos
+    )
+
+
+def opiniao(simples: str, regra_anterior: str = "") -> bool:
+    """Pedido de opinião ou de causa sobre os gastos: vai para a frase de tema."""
+    if regra_anterior == "transparencia" and _OPINIAO_CURTA.search(simples):
+        return True
+    if not _GASTO.search(simples):
+        return False
+    if _OPINIAO.search(simples):
+        return True
+    return bool(_POR_QUE.search(simples) and not _PESSOAL.search(simples))
+
+
+def pedido(simples: str, regra_anterior: str = "") -> bool:
+    """A fala pede um valor gasto, pago ou investido (ou os fornecedores)."""
+    if _EXPLICACAO.search(simples) or _QUANTO_TEMPO.search(simples):
+        return False
+    if regra_anterior == "transparencia" and _CONTINUACAO.match(simples):
+        pista = (
+            _ANO.search(simples)
+            or _ANO_PASSADO.search(simples)
+            or _ANO_RETRASADO.search(simples)
+            or _ESTE_ANO.search(simples)
+            or tipo(simples) != "total"
+            or _FORTE.search(simples)
+            or _de_alguma_unidade(simples)
+        )
+        return bool(pista) and len(simples.split()) <= 7
+    unidade = _de_alguma_unidade(simples)
+    if _FORTE.search(simples) and (unidade or _QUANTO.search(simples)):
+        return True
+    if not (_QUANTO.search(simples) and _VERBO.search(simples)):
+        return False
+    # "Quanto você pagou nesse tênis?" é conversa; "quanto o câmpus pagou?" é pedido.
+    return unidade or not (_PESSOAL.search(simples) or _VOCE.search(simples))
+
+
+def tipo(simples: str) -> str:
+    for nome, padrao in _TIPOS:
+        if padrao.search(simples):
+            return nome
+    return "total"
+
+
+def ano(simples: str, atual: int) -> int:
+    if m := _ANO.search(simples):
+        return int(m[1])
+    if _ANO_RETRASADO.search(simples):
+        return atual - 2
+    if _ANO_PASSADO.search(simples):
+        return atual - 1
+    return atual
+
+
+def escopo(simples: str, definicoes: Definicoes) -> Unidade | None:
+    """A unidade da pergunta; None se ela fala de outra (IFG inteiro, reitoria, outro
+    câmpus) que ainda não tem dados."""
+    for unidade in definicoes.unidades:
+        if any(re.search(rf"\b{re.escape(a)}\b", simples) for a in unidade.apelidos):
+            return unidade
+    if _REITORIA.search(simples) or _OUTRO_CAMPUS.search(simples):
+        return None
+    if _INSTITUTO.search(simples) and not _AQUI.search(simples):
+        return None
+    return definicoes.padrao
+
+
+# ---- A fala -------------------------------------------------------------------------
+
+
+def _milhar(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def valor_falado(v: float) -> str:
+    """Valor arredondado para a fala, com 3 algarismos significativos: "cerca de 12
+    milhões e 300 mil reais", "845 mil reais", "1 milhão de reais"."""
+    v = max(0.0, v)
+    if v < 1:
+        return "nenhum real"
+    exato = round(v)
+    if exato < 1000:
+        arredondado = exato
+    else:
+        casas = len(str(exato)) - 3
+        arredondado = round(exato, -casas)
+    grupos: list[tuple[int, str]] = []  # (valor do grupo, como é escrito)
+    resto = arredondado
+    for escala, sing, plur in ((10**9, "bilhão", "bilhões"), (10**6, "milhão", "milhões")):
+        if resto >= escala:
+            n, resto = divmod(resto, escala)
+            grupos.append((n, f"{n} {sing if n == 1 else plur}"))
+    if resto >= 1000:
+        n, resto = divmod(resto, 1000)
+        grupos.append((n, f"{_milhar(n)} mil"))
+    if resto:
+        grupos.append((resto, str(resto)))
+    # "Doze milhões e trezentos mil", mas "um milhão duzentos e trinta mil": o "e" entre
+    # os grupos só vem antes de um grupo redondo (menor que 100 ou centena exata).
+    texto = grupos[0][1]
+    for n, escrito in grupos[1:]:
+        texto += f" e {escrito}" if n < 100 or n % 100 == 0 else f" {escrito}"
+    if resto == 0 and arredondado >= 10**6 and arredondado % 10**6 == 0:
+        texto += " de reais"
+    else:
+        texto += " real" if arredondado == 1 else " reais"
+    return texto if arredondado == v else f"cerca de {texto}"
+
+
+def _periodo(pedido_ano: int, ref: date) -> str:
+    if pedido_ano == ref.year:
+        return f"até {_MESES[ref.month - 1]} de {ref.year}"
+    return f"em {pedido_ano}"
+
+
+def _frase_valor(nome: str, periodo: str, v: float, oque: str) -> str:
+    """ "O câmpus Inhumas pagou cerca de X em custeio até novembro de 2026." """
+    meio = f" {oque}" if oque else ""
+    if periodo.startswith("em "):
+        return f"Em {periodo[3:]}, o {nome} pagou {valor_falado(v)}{meio.rstrip(',')}."
+    return f"O {nome} pagou {valor_falado(v)}{meio} {periodo}."
+
+
+def _nada(nome: str, periodo: str, oque: str) -> str:
+    """ "Até novembro de 2026, não encontrei pagamentos de custeio do câmpus Inhumas." """
+    inicio = periodo[0].upper() + periodo[1:]
+    return " ".join(f"{inicio}, não encontrei pagamentos {oque} do {nome}.".split())
+
+
+_OQUE = {
+    "custeio": ("em custeio, que são as despesas do dia a dia,", "de custeio"),
+    "investimento": ("em investimentos, como obras e equipamentos,", "de investimentos"),
+    "terceirizados": ("em serviços terceirizados", "de serviços terceirizados"),
+}
+
+
+def _lista(itens: list[str]) -> str:
+    return itens[0] if len(itens) == 1 else ", ".join(itens[:-1]) + " e " + itens[-1]
+
+
+@dataclass(frozen=True)
+class Resposta:
+    texto: str
+    tipo: str
+    ok: bool  # havia dado para responder
+
+
+def montar(
+    simples: str,
+    con: sqlite3.Connection | None,
+    definicoes: Definicoes,
+    aprovados: dict[str, str],
+    dia: date,
+    max_dias: int,
+) -> Resposta:
+    """A resposta para a fala já normalizada, com o banco aberto (ou None)."""
+    t = tipo(simples)
+    pedida = escopo(simples, definicoes)
+    unidade = pedida or definicoes.padrao
+    aviso = "" if pedida else f"Por enquanto eu tenho os dados só do {definicoes.padrao.nome}."
+    ref = banco.referencia(con, unidade.codigo) if con is not None else None
+    if ref is None or (dia - ref).days > max_dias:
+        return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
+    a = ano(simples, dia.year)
+    if a > ref.year or (a < ref.year and not banco.ano_completo(con, unidade.codigo, a)):
+        return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
+    if aviso and t == "fornecedores":
+        # Os fornecedores de Inhumas não respondem pelos do IFG: só o aviso.
+        return Resposta(aviso, t, True)
+    periodo = _periodo(a, ref)
+    nome = unidade.nome
+    if t == "fornecedores":
+        corpo = _fornecedores(con, unidade, a, periodo, definicoes, aprovados)
+    elif t == "auxilios":
+        corpo = _auxilios(con, unidade, a, periodo, definicoes)
+    else:
+        grupos = elementos = None
+        if t == "custeio":
+            grupos = definicoes.custeio
+        elif t == "investimento":
+            grupos = definicoes.investimento
+        elif t == "terceirizados":
+            elementos = definicoes.terceirizados
+        v = banco.pago(con, unidade.codigo, a, grupos, elementos).total
+        if v < 1:
+            corpo = _nada(nome, periodo, _OQUE[t][1] if t in _OQUE else "")
+        else:
+            corpo = _frase_valor(nome, periodo, v, _OQUE[t][0] if t in _OQUE else "")
+    return Resposta(f"{aviso} {corpo}".strip(), t, True)
+
+
+def _auxilios(con, unidade: Unidade, a: int, periodo: str, d: Definicoes) -> str:
+    partes = []
+    for m in d.modalidades:
+        v = banco.pago(con, unidade.codigo, a, None, m.elementos).total
+        if v >= 1:
+            partes.append(f"{valor_falado(v)} em {m.nome}")
+    if not partes:
+        return _nada(unidade.nome, periodo, "de bolsas e auxílios a estudantes")
+    if periodo.startswith("em "):
+        return f"Em {periodo[3:]}, o {unidade.nome} pagou {_lista(partes)}."
+    return f"O {unidade.nome} pagou {_lista(partes)} {periodo}."
+
+
+def _fornecedores(
+    con, unidade: Unidade, a: int, periodo: str, d: Definicoes, aprovados: dict[str, str]
+) -> str:
+    maiores = banco.maiores_empresas(con, unidade.codigo, a, FORNECEDORES_N)
+    total = banco.pago_a_fornecedores(con, unidade.codigo, a, d.pessoa_fisica)
+    citados = [
+        (aprovados[cnpj], v)
+        for cnpj, v in maiores
+        # Defesa extra: um nome aprovado que caia no filtro de saída não é dito.
+        if cnpj in aprovados and not bloqueio.saida(aprovados[cnpj])
+    ][:CITADOS_N]
+    inicio = periodo[0].upper() + periodo[1:]
+    if not citados:
+        if total < 1:
+            return _nada(unidade.nome, periodo, "a fornecedores")
+        return f"{inicio}, o {unidade.nome} pagou {valor_falado(total)} a fornecedores."
+    nomes = _lista([f"{n}, com {valor_falado(v)}" for n, v in citados])
+    outros = total - sum(v for _, v in citados)
+    frase = f"{inicio}, entre os maiores fornecedores do {unidade.nome} estão {nomes}."
+    if outros >= 1:
+        frase += f" Os outros fornecedores somaram {valor_falado(outros)}."
+    return frase
+
+
+def _responder(texto: str, config: Config) -> Resposta:
+    simples = bloqueio.normalizar(texto)
+    con = banco.ler(config.transparencia_banco)
+    try:
+        return montar(
+            simples,
+            con,
+            transparencia.definicoes(config.transparencia_pasta),
+            transparencia.fornecedores_aprovados(config.transparencia_pasta),
+            hoje(config.fuso),
+            config.transparencia_max_dias,
+        )
+    except sqlite3.Error as e:
+        log.warning("banco da transparência: %s", type(e).__name__)
+        return Resposta(SEM_DADO, tipo(simples), False)
+    finally:
+        if con is not None:
+            con.close()
+
+
+async def responder(texto: str, config: Config) -> Resposta:
+    """A resposta, com a consulta ao SQLite fora do loop de eventos."""
+    return await asyncio.to_thread(_responder, texto, config)
