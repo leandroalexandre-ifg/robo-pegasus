@@ -9,6 +9,10 @@ Roda no servidor, a partir de servidor/, com a chave no ambiente:
     set -a; . ~/.config/robo-pegasus/pegasus.env; set +a
     ../.venv/bin/python -m scripts.coletar_transparencia --teste
 
+Com PEGASUS_TRANSPARENCIA desligada (o padrão), só o --teste roda. Para uma coleta de
+conferência sem ligar a API: `PEGASUS_TRANSPARENCIA=1 ../.venv/bin/python -m
+scripts.coletar_transparencia`.
+
 A chave (PEGASUS_TRANSPARENCIA_CHAVE) vai só no cabeçalho `chave-api-dados` e nunca é
 impressa. Para cada UG de dados/transparencia/unidades.toml, fase (empenho,
 liquidação, pagamento) e dia: busca /despesas/documentos (um dia por consulta, todas
@@ -245,6 +249,12 @@ def main() -> None:
     if not chave:
         sys.exit(f"{CHAVE} não está no ambiente (pegasus.env)")
     config = carregar_config()
+    if not args.teste and not config.transparencia:
+        # O --teste não grava nada e serve justamente para decidir se liga.
+        sys.exit(
+            "transparência desligada (PEGASUS_TRANSPARENCIA): a coleta não roda. Para uma "
+            "coleta de conferência sem ligar a API: PEGASUS_TRANSPARENCIA=1 antes do comando"
+        )
     api = Portal(chave, args.por_minuto)
     d = transparencia.definicoes(config.transparencia_pasta)
     if args.teste:

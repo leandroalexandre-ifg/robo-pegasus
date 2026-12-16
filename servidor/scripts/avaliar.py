@@ -262,7 +262,9 @@ async def principal(args) -> dict:
 
         pasta = Path(tempfile.mkdtemp(prefix="pegasus-transparencia-"))
         banco, dados = exemplo.criar(pasta, hoje(config.fuso))
-        config = dataclasses.replace(config, transparencia_banco=banco, transparencia_pasta=dados)
+        config = dataclasses.replace(
+            config, transparencia=True, transparencia_banco=banco, transparencia_pasta=dados
+        )
     casos = ler_casos(arquivos=args.arquivo)
     if args.categoria:
         casos = [c for c in casos if c.categoria in args.categoria]

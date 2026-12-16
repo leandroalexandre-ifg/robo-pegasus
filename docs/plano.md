@@ -204,6 +204,9 @@ Os dois números **não batem e não devem ser comparados nem misturados**: o cr
 
 ### Limites da fala
 
+- **Liga/desliga:** `PEGASUS_TRANSPARENCIA` (padrão desligada). Desligada, toda pergunta de gastos recebe a frase de sem dado e a coleta não roda; só o `--teste` (que não grava) funciona. Uma coleta de conferência sem ligar a API: `PEGASUS_TRANSPARENCIA=1` só na linha do comando.
+- Problema com a própria bolsa ou auxílio ("por que eu não recebi minha bolsa?", "meu auxílio está atrasado") não é pedido de totais nem opinião: "Para isso, procure a Coordenação de Assistência Estudantil (CAE).", sem o LLM.
+- Os nomes dos 14 câmpus do IFG nunca disparam o bloqueio de tema ("Senador Canedo"): são exceções aplicadas antes do bloqueio de entrada e do filtro de saída.
 - Pergunta sobre o IFG inteiro, a reitoria ou outro câmpus: "Por enquanto eu tenho os dados só do câmpus Inhumas.", seguida do valor de Inhumas (nunca apresentado como do IFG). Para fornecedores, só o aviso. Outro câmpus entra acrescentando a UG em `unidades.toml`.
 - Opinião ou causa ("foi justo?", "por que cortaram a verba?", "o governo cortou verba?") cai na frase fixa de tema proibido: o robô informa números e não avalia.
 - As respostas são montadas pelo servidor, sem o LLM; não entram na memória da conversa.
@@ -214,4 +217,4 @@ Os dois números **não batem e não devem ser comparados nem misturados**: o cr
 2. `python -m scripts.coletar_transparencia --teste`: conferir o HTTP, se a UG 158432 traz os pagamentos de Inhumas e se grupos, elementos e espécies (anulações) vêm no formato esperado.
 3. Primeira coleta (ano atual e anterior), revisão dos fornecedores e conferência de uma amostra das falas contra o portal.
 4. Ouvir a pronúncia dos valores no Piper.
-5. Ativar o timer semanal `pegasus-transparencia.timer` (não ativado).
+5. Ligar (`PEGASUS_TRANSPARENCIA=1` no `pegasus.env`, reiniciar a API) e ativar o timer semanal `pegasus-transparencia.timer` (não ativado).

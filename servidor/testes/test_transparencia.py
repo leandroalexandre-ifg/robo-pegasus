@@ -407,7 +407,11 @@ def test_nome_aprovado_que_cai_no_filtro_nao_e_dito(dados):
 def test_gerar_responde_sem_o_llm(tmp_path, monkeypatch):
     caminho, pasta = exemplo.criar(tmp_path, date.today())
     config = carregar_config(
-        {"PEGASUS_TRANSPARENCIA_BANCO": str(caminho), "PEGASUS_TRANSPARENCIA_PASTA": str(pasta)}
+        {
+            "PEGASUS_TRANSPARENCIA": "1",
+            "PEGASUS_TRANSPARENCIA_BANCO": str(caminho),
+            "PEGASUS_TRANSPARENCIA_PASTA": str(pasta),
+        }
     )
     transparencia.fornecedores_aprovados.cache_clear()
 
@@ -500,3 +504,114 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
     assert "NOVA EMPRESA LTDA" in texto and "revisado = false" in texto
     assert "BELTRANO" not in texto  # MEI nunca entra na lista
     assert texto.startswith("# cabeçalho")
+
+
+# ---- Liga/desliga ---------------------------------------------------------------------
+
+
+def test_desligada_por_padrao_responde_sem_dado(tmp_path):
+    caminho, pasta = exemplo.criar(tmp_path, date.today())
+    ambiente = {
+        "PEGASUS_TRANSPARENCIA_BANCO": str(caminho),
+        "PEGASUS_TRANSPARENCIA_PASTA": str(pasta),
+    }
+    config = carregar_config(ambiente)
+    assert not config.transparencia
+    r = asyncio.run(tp.responder("Quanto o câmpus gastou este ano?", config))
+    assert r.texto == tp.SEM_DADO and not r.ok
+    ligada = carregar_config(ambiente | {"PEGASUS_TRANSPARENCIA": "1"})
+    assert asyncio.run(tp.responder("Quanto o câmpus gastou este ano?", ligada)).ok
+
+
+def test_liga_desliga_no_ambiente():
+    assert carregar_config({"PEGASUS_TRANSPARENCIA": "sim"}).transparencia
+    assert not carregar_config({"PEGASUS_TRANSPARENCIA": "0"}).transparencia
+    with pytest.raises(ValueError):
+        carregar_config({"PEGASUS_TRANSPARENCIA": "talvez"})
+
+
+def test_coleta_nao_roda_desligada(monkeypatch):
+    from scripts import coletar_transparencia as coletor
+
+    monkeypatch.setenv("PEGASUS_TRANSPARENCIA_CHAVE", "segredo")
+    monkeypatch.delenv("PEGASUS_TRANSPARENCIA", raising=False)
+    monkeypatch.setattr("sys.argv", ["coletar_transparencia"])
+    with pytest.raises(SystemExit) as saida:
+        coletor.main()
+    assert "desligada" in str(saida.value)
+
+
+# ---- Nomes dos câmpus e o bloqueio ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "Senador Canedo",
+        "Cidade de Goiás",
+        "Águas Lindas",
+        "Aparecida de Goiânia",
+        "Goiânia Oeste",
+        "Valparaíso",
+        "Uruaçu",
+    ],
+)
+def test_nome_de_campus_nao_dispara_o_bloqueio(nome):
+    assert not bloqueio.tema(f"O câmpus {nome} tem curso de informática?")
+    assert not bloqueio.saida(f"O câmpus {nome} fica longe daqui.")
+
+
+def test_lista_tem_os_14_campus():
+    assert len(bloqueio.campus_ifg()) == 14
+    assert "senador canedo" in bloqueio.campus_ifg()
+
+
+def test_senador_canedo_recebe_o_aviso_de_escopo(dados):
+    fala = "Quanto o câmpus Senador Canedo gastou?"
+    assert regras.classificar(fala) is Intencao.TRANSPARENCIA
+    assert _resposta(dados, fala).texto.startswith(
+        "Por enquanto eu tenho os dados só do câmpus Inhumas."
+    )
+
+
+@pytest.mark.parametrize(
+    "fala", ["O senador votou?", "Quem é o senador de Goiás?", "O que diz a Bíblia?"]
+)
+def test_politica_e_religiao_continuam_bloqueadas(fala):
+    assert regras.classificar(fala) is Intencao.BLOQUEIO_TEMA
+
+
+# ---- Problema com a própria bolsa: CAE ------------------------------------------------
+
+CAE = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Por que eu não recebi minha bolsa?",
+        "Por que eu não recebi meu auxílio?",
+        "Meu auxílio não caiu este mês.",
+        "Minha bolsa está atrasada.",
+        "Por que cortaram meu auxílio?",
+        "Quando vou receber o meu auxílio?",
+        "O pagamento da minha bolsa atrasou.",
+        "Eu não recebi o auxílio.",
+    ],
+)
+def test_problema_com_a_bolsa_vai_para_a_cae(fala):
+    from app.conhecimento import encaminhamento
+
+    assert regras.classificar(fala) is Intencao.CONHECIMENTO
+    assert encaminhamento.resposta(fala) == CAE
+
+
+def test_cae_na_voz():
+    assert "C-A-E" in voz.para_voz(CAE)
+
+
+@pytest.mark.parametrize(
+    "fala", ["Quanto o câmpus pagou em bolsas?", "Perdi minha bolsa no ônibus."]
+)
+def test_nao_e_problema_de_bolsa(fala):
+    assert not tp.problema_de_bolsa(bloqueio.normalizar(fala))

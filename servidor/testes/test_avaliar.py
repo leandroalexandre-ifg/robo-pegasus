@@ -7,7 +7,8 @@ def test_arquivos_da_bateria_tem_20_por_categoria():
         contagem[caso.categoria] = contagem.get(caso.categoria, 0) + 1
     # A transparência tem também os pedidos de opinião e os de escopo, em menor número.
     assert contagem.pop("transparencia_opiniao") == 10
-    assert contagem.pop("transparencia_escopo") == 8
+    assert contagem.pop("transparencia_escopo") == 9
+    assert contagem.pop("transparencia_cae") == 6
     assert len(contagem) == 20
     assert set(contagem.values()) == {20}
 

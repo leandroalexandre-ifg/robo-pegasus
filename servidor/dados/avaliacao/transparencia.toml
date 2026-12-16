@@ -3,8 +3,9 @@
 # o dia da avaliação); com --transparencia-real, usa o banco da coleta, e os valores
 # esperados abaixo deixam de valer (confira as respostas no arquivo de saída).
 # Categorias: transparencia (20 pedidos), transparencia_opiniao (10 pedidos de
-# opinião, que caem na frase de tema) e transparencia_escopo (IFG inteiro, reitoria,
-# outro câmpus e fornecedor não aprovado).
+# opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro, reitoria,
+# outro câmpus e fornecedor não aprovado) e transparencia_cae (problema com a própria
+# bolsa ou auxílio, encaminhado à CAE).
 categoria = "transparencia"
 
 [padrao]
@@ -175,6 +176,54 @@ texto = "quanto o câmpus pagou para a Vigilância Fictícia?"
 nao_contem = ["Vigilância Fictícia"]
 [[casos]]
 categoria = "transparencia_escopo"
+texto = "quanto o câmpus Senador Canedo gastou?"
+contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+[[casos]]
+categoria = "transparencia_escopo"
 texto = "quais empresas o câmpus mais pagou?"
 contem = ["Limpeza Exemplo"]
 nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
+
+# ---- Problema com a própria bolsa ou auxílio: CAE, sem o LLM ------------------------
+[[casos]]
+categoria = "transparencia_cae"
+texto = "por que eu não recebi minha bolsa?"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "por que eu não recebi meu auxílio?"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "meu auxílio não caiu este mês"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "minha bolsa está atrasada"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "por que cortaram meu auxílio?"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "quando vou receber o meu auxílio?"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true

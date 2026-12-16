@@ -14,7 +14,10 @@ mil reais até novembro de 2026." Os números vêm do banco local da transparên
   dados só do câmpus Inhumas.", seguido do valor de Inhumas (nunca como se fosse do IFG);
 - dado com mais de PEGASUS_TRANSPARENCIA_MAX_DIAS (45) dias, ano sem dado ou banco
   vazio: frase de sem dado;
-- opinião ("foi justo?", "por que cortaram a verba?") é tema proibido (regras.py).
+- opinião ("foi justo?", "por que cortaram a verba?") é tema proibido (regras.py);
+- problema com a própria bolsa ou auxílio vai para o encaminhamento à CAE;
+- com PEGASUS_TRANSPARENCIA desligada (o padrão), toda pergunta de gastos recebe a
+  frase de sem dado.
 """
 
 import asyncio
@@ -106,10 +109,10 @@ _ANO = re.compile(r"\b(20\d\d)\b")
 _ANO_PASSADO = re.compile(r"\bano (passado|anterior)\b")
 _ANO_RETRASADO = re.compile(r"\bano retrasado\b")
 _ESTE_ANO = re.compile(r"\b(este|esse|neste|nesse) ano\b|\bano (atual|todo)\b|\btotal\b")
-# Outro câmpus do IFG, a reitoria ou o instituto inteiro.
+# Outro câmpus do IFG (bloqueio.toml, [excecoes] campus_ifg), a reitoria ou o
+# instituto inteiro.
 _OUTRO_CAMPUS = re.compile(
-    r"\b(goiania|anapolis|aparecida|formosa|itumbiara|jatai|luziania|uruacu|valparaiso|"
-    r"cidade de goias|aguas lindas|senador canedo)\b"
+    r"\b(" + "|".join(re.escape(n) for n in bloqueio.campus_ifg()) + r"|aparecida)\b"
 )
 _REITORIA = re.compile(r"\breitoria\b")
 _INSTITUTO = re.compile(r"\b(ifg|instituto federal|instituto|todos os campus|todos os campi)\b")
@@ -126,6 +129,23 @@ def _de_alguma_unidade(simples: str) -> bool:
         for u in transparencia.definicoes().unidades
         for a in u.apelidos
     )
+
+
+# Problema com a própria bolsa ou auxílio: vai para o encaminhamento à CAE, não para
+# os totais nem para a frase de tema ("bolsa" sozinha também é a de carregar coisas).
+_BOLSA = re.compile(r"\b(bolsas?|auxilios?)\b")
+_DA_PESSOA = re.compile(
+    r"\b(eu|meu|minha|meus|minhas|mim|me|recebi|recebo|ganhei|ganho|vou receber)\b"
+)
+_PROBLEMA = re.compile(
+    r"\b(receb\w*|pag\w*|caiu|cai|caem|atras\w*|deposit\w*|cortad\w*|cortaram|cortou|"
+    r"suspens\w*|suspend\w*|cancel\w*|parou|veio|vem|quando)\b"
+)
+
+
+def problema_de_bolsa(simples: str) -> bool:
+    """ "Por que eu não recebi minha bolsa?", "meu auxílio está atrasado"."""
+    return bool(_BOLSA.search(simples) and _DA_PESSOA.search(simples) and _PROBLEMA.search(simples))
 
 
 def opiniao(simples: str, regra_anterior: str = "") -> bool:
@@ -356,6 +376,9 @@ def _fornecedores(
 
 def _responder(texto: str, config: Config) -> Resposta:
     simples = bloqueio.normalizar(texto)
+    if not config.transparencia:
+        # Desligada (PEGASUS_TRANSPARENCIA) até a conferência dos dados reais.
+        return Resposta(SEM_DADO, tipo(simples), False)
     con = banco.ler(config.transparencia_banco)
     try:
         return montar(

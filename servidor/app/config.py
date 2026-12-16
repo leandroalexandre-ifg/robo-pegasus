@@ -97,6 +97,9 @@ class Config:
     # Transparência orçamentária: banco local (scripts/coletar_transparencia.py), pasta
     # com unidades.toml e fornecedores.toml, e idade máxima do dado (dias entre o
     # pagamento mais recente no portal e hoje) antes de virar "ainda não tenho esse dado"
+    # PEGASUS_TRANSPARENCIA: desligada (padrão), as perguntas de gastos recebem a frase
+    # de sem dado e a coleta não roda
+    transparencia: bool = False
     transparencia_banco: Path = _PASTA_ESTADO / "robo-pegasus" / "transparencia.db"
     transparencia_pasta: Path = SERVIDOR / "dados" / "transparencia"
     transparencia_max_dias: int = 45
@@ -139,6 +142,15 @@ def _fuso(valor: str) -> str:
 
 
 MODOS_ATIVACAO = ("toque", "palavra")
+
+
+def _ligado(valor: str) -> bool:
+    v = valor.strip().lower()
+    if v in ("", "0", "false", "nao", "não", "off", "desligado", "desligada"):
+        return False
+    if v in ("1", "true", "sim", "on", "ligado", "ligada"):
+        return True
+    raise ValueError(f"liga/desliga inválido: {valor!r} (use 1 ou 0)")
 
 
 def _modo_ativacao(valor: str) -> str:
@@ -204,6 +216,7 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         conhecimento_minimo=float(env.get("PEGASUS_CONHECIMENTO_MIN", "0.5")),
         sentido_modelo=env.get("PEGASUS_SENTIDO_MODELO", "").strip(),
         sentido_threads=int(env.get("PEGASUS_SENTIDO_THREADS", "4")),
+        transparencia=_ligado(env.get("PEGASUS_TRANSPARENCIA", "")),
         transparencia_banco=Path(
             env.get(
                 "PEGASUS_TRANSPARENCIA_BANCO",
@@ -234,6 +247,7 @@ def resumo_publico(config: Config) -> dict[str, object]:
         "persona": str(config.persona_arquivo),
         "ferramentas": list(config.ferramentas) or "nenhuma",
         "fuso": config.fuso,
+        "transparencia": "ligada" if config.transparencia else "desligada",
         "cidade": config.cidade,
         "vad_silencio_ms": round(config.vad_silencio_s * 1000),
         "vad_previa_ms": round(config.vad_previa_s * 1000),
