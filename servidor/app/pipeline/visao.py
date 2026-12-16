@@ -47,15 +47,22 @@ class CameraIndisponivel(Exception):
 # Pergunta que precisa da câmera (texto normalizado, sem acento).
 _VISAO = re.compile(
     r"\b("
-    r"o que (e que )?(eu )?(estou|to|tou) (fazendo|segurando|vestindo|mostrando)|"
+    r"(o )?que (e )?(que )?(eu )?(estou|to|tou) (fazendo|segurando|vestindo|mostrando)|"
     r"o que (e que )?(eu )?(tenho|tem|seguro|estou segurando) na(s)? (minhas? )?maos?|"
     r"quantos dedos|"
     r"(que|qual) (e a )?cor (e |eh )?(d?a |d?o )?(minha|meu|minhas|meus|isso|isto|"
     r"essa|esse|esta|este)|"
-    r"o que (voce|vc|ce) (esta |ta )?(vendo|enxergando|ve)|"
-    # "Você consegue me ver?"; sem o "me", só "você está vendo?" ("pode ver o jogo?" não).
-    r"(voce|vc|ce) (esta |ta |consegue |pode )?me (ver|vendo|enxergar|enxergando)|"
-    r"(voce|vc|ce) (esta|ta) (vendo|enxergando)|"
+    r"o que (voce|vc|ce) (esta |ta |consegue )?(vendo|enxergando|ve|ver|enxerga|enxergar)|"
+    # "Você me enxerga?", "você consegue me ver?"; sem o "você", só no começo da fala
+    # ("está me vendo?"): "minha avó veio me ver" não é pedido.
+    r"(voce|vc|ce) (esta |ta |consegue |pode |sabe )?me (ve|ver|vendo|enxerga|enxergar|"
+    r"enxergando|olhando|olhar)|"
+    r"^(pegasus )?(esta|ta|consegue|pode) me (ve|ver|vendo|enxerga|enxergar|enxergando|"
+    r"olhando|olhar)|"
+    # Sem o "me", só com o que se vê: "você vê alguma coisa?" ("pode ver o jogo?" não).
+    r"(voce|vc|ce) (esta |ta )?(vendo|enxergando)$|"
+    r"(voce|vc|ce) (consegue |pode )?(ve|ver|enxerga|enxergar) (alguma coisa|algo|alguem|"
+    r"a gente|nos|isso|isto|aqui|daqui|o que)|"
     r"(olha|olhe|veja) (isso|isto|aqui|pra mim|para mim)|"
     r"que (gesto|objeto|coisa|bicho|animal|brinquedo) (e|eh) (esse|essa|este|esta)|"
     r"como (eu )?(estou|to) vestid[oa]|"

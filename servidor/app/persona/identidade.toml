@@ -15,7 +15,7 @@ quem_sou = "Eu sou o Pegasus, o robô do núcleo NumbERS do IFG Câmpus Inhumas.
 nome = "Meu nome vem do Pégaso, o cavalo com asas das lendas gregas."
 
 # "O que você sabe fazer?", "me ajuda"
-menu = "Eu falo do tempo, digo a data e a hora, faço contas e conto piadas e curiosidades. Também respondo dúvidas sobre o câmpus e perguntas gerais."
+menu = "Eu falo do tempo, digo a data e a hora, faço contas e conto piadas e curiosidades. Também olho o que você me mostra e respondo dúvidas sobre o câmpus e perguntas gerais."
 
 # "Você está me gravando?", "o que faz com a minha voz?". Precisa continuar verdadeira
 # (docs/protocolo.md): o áudio e as fotos não são guardados; a câmera só liga quando a
