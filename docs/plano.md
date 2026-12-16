@@ -176,3 +176,42 @@ Nada de gravação de áudio nem de transcrição para avaliar o piloto. As font
 Os itens de segurança são **eliminatórios**: um incidente basta para o piloto não ser aprovado, mesmo com o resto dentro da meta.
 
 **Depois do piloto:** um `docs/fase6.md` com os números do dia, o que falhou e as propostas de ajuste, no mesmo formato de `docs/fase5.md`. Com os critérios atingidos, o passo seguinte é um piloto de vários dias ou com outro público (por exemplo, crianças, com o termo do item 2).
+
+## Transparência orçamentária
+
+Desde 2026-12-16, o Pegasus responde sobre os gastos do câmpus Inhumas ("quanto o câmpus gastou este ano?", "quanto foi gasto com terceirizados?", "quais os maiores fornecedores?"), como transparência ativa para toda a comunidade. Código em `servidor/app/transparencia/` (coleta e banco) e `servidor/app/pipeline/transparencia.py` (regra e fala); configuração em `servidor/dados/transparencia/`.
+
+### Qual dado é este (e qual não é)
+
+| | Este dado | Plataforma IFG em Dados |
+| --- | --- | --- |
+| O que mostra | **Despesa executada**: o que a unidade gestora (UG) efetivamente empenhou, liquidou e **pagou** | **Descentralizações de crédito**: o orçamento repassado ao câmpus (o limite para gastar) |
+| Fonte | Portal da Transparência (CGU), API de dados, a partir do SIAFI | Sistemas internos do IFG |
+| Unidade | UG do câmpus Inhumas, código SIAFI **158432** (gestão 26429) | Câmpus |
+
+Os dois números **não batem e não devem ser comparados nem misturados**: o crédito descentralizado num ano pode ser pago em outro (restos a pagar), parte da despesa do câmpus pode ser executada por outra UG (a reitoria) e o crédito não usado não vira pagamento. O robô só fala da despesa executada, e só do valor pago. Uma pergunta sobre quanto o câmpus "recebeu" não é respondida com este dado.
+
+### Definições
+
+- **Pago no ano:** soma dos documentos de pagamento da UG com data no ano. **Inclui os restos a pagar pagos no ano** (empenhos de anos anteriores). O banco guarda separado o pago do exercício e o RAP pago (de `/despesas/empenhos-impactados`); a fala usa o total. Empenhado e liquidado ficam no banco, mas não vão para a fala nesta versão.
+- **Custeio:** grupo de natureza de despesa 3 (outras despesas correntes). **Investimento:** grupo 4.
+- **Terceirizados:** elemento 37 (locação de mão de obra), só o total.
+- **Bolsas e auxílio estudantil:** total por modalidade (elemento 18, auxílio financeiro a estudantes; elemento 20, auxílio financeiro a pesquisadores), nunca beneficiários.
+- **Fornecedores:** só empresas. Pessoa física, MEI e empresário individual nunca são citados nem têm o nome guardado: somam em "outros fornecedores". Uma empresa só é citada depois de aprovada à mão (`python -m scripts.revisar fornecedores`); enquanto não aprovada, soma em "outros fornecedores". A API não informa a natureza jurídica: o MEI é reconhecido pela razão social (termina no CPF do dono), e a aprovação manual é a garantia final.
+- **Data de referência:** a do pagamento mais recente da UG no portal, não a da coleta ("até novembro de 2026").
+- **Desatualizado:** mais de `PEGASUS_TRANSPARENCIA_MAX_DIAS` (45) dias entre a data de referência e hoje, ou ano sem dado coletado → "Ainda não tenho esse dado. Você pode consultar no Portal da Transparência."
+- **Valores falados:** arredondados a 3 algarismos ("cerca de 12 milhões e 300 mil reais").
+
+### Limites da fala
+
+- Pergunta sobre o IFG inteiro, a reitoria ou outro câmpus: "Por enquanto eu tenho os dados só do câmpus Inhumas.", seguida do valor de Inhumas (nunca apresentado como do IFG). Para fornecedores, só o aviso. Outro câmpus entra acrescentando a UG em `unidades.toml`.
+- Opinião ou causa ("foi justo?", "por que cortaram a verba?", "o governo cortou verba?") cai na frase fixa de tema proibido: o robô informa números e não avalia.
+- As respostas são montadas pelo servidor, sem o LLM; não entram na memória da conversa.
+
+### Pendências
+
+1. Cadastrar a chave da API e gravar em `PEGASUS_TRANSPARENCIA_CHAVE` no `pegasus.env`.
+2. `python -m scripts.coletar_transparencia --teste`: conferir o HTTP, se a UG 158432 traz os pagamentos de Inhumas e se grupos, elementos e espécies (anulações) vêm no formato esperado.
+3. Primeira coleta (ano atual e anterior), revisão dos fornecedores e conferência de uma amostra das falas contra o portal.
+4. Ouvir a pronúncia dos valores no Piper.
+5. Ativar o timer semanal `pegasus-transparencia.timer` (não ativado).

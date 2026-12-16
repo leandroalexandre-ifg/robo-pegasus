@@ -114,7 +114,7 @@ Regras do servidor:
 ## Ferramentas de internet do LLM
 
 - `PEGASUS_FERRAMENTAS=data_hora,clima,wikipedia,busca_web,calcular` (vazio desliga). Código em `servidor/app/ferramentas/`.
-- **Regras do servidor** (`pipeline/regras.py`, valem antes do LLM; tudo o que é fixo, sensível ou factual vem do servidor, o LLM só conversa livre; toda resposta tem no máximo 2 frases, cortadas pelo servidor). Ordem: acessibilidade ("repete", "fala mais devagar", só hesitação) > crise > abuso > palavrão > feriado > tema proibido > corpo e saúde > emocional > identidade/menu/privacidade > piada/curiosidade > câmpus > conta > clima > livre.
+- **Regras do servidor** (`pipeline/regras.py`, valem antes do LLM; tudo o que é fixo, sensível ou factual vem do servidor, o LLM só conversa livre; toda resposta tem no máximo 2 frases, cortadas pelo servidor). Ordem: acessibilidade ("repete", "fala mais devagar", só hesitação) > crise > abuso > palavrão > feriado > tema proibido > corpo e saúde > emocional > identidade/menu/privacidade > piada/curiosidade > transparência > câmpus > conta > clima > livre.
   - **Segurança** (`persona/bloqueio.toml`/`.py`): palavrão (e xingamento dirigido; "Droga!" e "o burro" não contam) → "Vamos conversar com educação? Assim eu consigo te ajudar."; tema proibido (política inteira, inclusive cargos; nomes de políticos só no filtro de saída, porque a transcrição erra ("IFG Dilma's"); religião e mitologia; adulto; violência, guerras, escravidão, crimes, armas) → "Desse assunto eu não falo. Quer ouvir uma curiosidade?" ("sim" depois dela conta uma curiosidade); corpo e saúde → "…a um adulto de confiança ou a um professor."; relato de abuso → frase fixa com CAE e Disque 100, rosto triste; crise → frase fixa com o 188. Data de feriado religioso só com a data (`persona/feriados.toml`). Nada disso entra na memória; o registro guarda só a intenção.
   - **Filtro de saída:** cada frase do LLM passa por `bloqueio.saida` antes da voz (custo medido em `filtro_saida`); com termo da lista, a resposta inteira vira a frase de tema (na fala emocional, uma frase de acolhimento). Resultado da busca ou da Wikipédia com tema proibido, crime ou acidente bloqueia a resposta (`bloqueio.dados`). Respostas fixas do servidor não passam pelo filtro.
   - **Identidade** (`persona/identidade.toml`): criadores, "quem é você", nome ("Pégaso, o cavalo com asas"), menu e privacidade, sem o LLM.
@@ -134,6 +134,15 @@ Regras do servidor:
 - Nenhuma ferramenta aceita URL do modelo. O texto externo é limpo (`limpeza.py`) e vai entre `DADOS EXTERNOS` e `FIM DOS DADOS EXTERNOS`; não entra na memória nem no registro (só nome, ok, ms e caracteres).
 - SearXNG: `pegasus-busca.service` (Docker, imagem fixada pelo digest, só `127.0.0.1:8104`, sem root, sem GPU, SafeSearch estrito, DuckDuckGo/Brave/Bing/Wikipedia). Segredo em `~/.config/robo-pegasus/searxng.env`. O daemon Docker é compartilhado: só mexa no contêiner `pegasus-searxng`.
 - User-Agent `RoboPegasus/0.1 (+URL do repositório)`, sem e-mail.
+
+## Transparência orçamentária
+
+- "Quanto o câmpus gastou?", custeio (grupo 3), investimento (grupo 4), terceirizados, bolsas e auxílio estudantil (só totais por modalidade) e maiores fornecedores: fala montada pelo servidor (`pipeline/transparencia.py`), sem o LLM, com o valor **pago** (exercício + restos a pagar pagos no ano), arredondado, e o mês do pagamento mais recente no portal. Não entra na memória.
+- Dados: Portal da Transparência (despesa executada da UG 158432), coletados por `scripts/coletar_transparencia.py` (chave `PEGASUS_TRANSPARENCIA_CHAVE` no `pegasus.env`, nunca impressa; `--teste` mostra só HTTP e somas) para `~/.local/state/robo-pegasus/transparencia.db`, sem dados pessoais. UGs e categorias em `dados/transparencia/unidades.toml`. Timer `pegasus-transparencia.timer` **não ativado**.
+- Fornecedores: só empresas aprovadas em `dados/transparencia/fornecedores.toml` (`python -m scripts.revisar fornecedores`) são citadas; MEI e pessoa física nunca.
+- IFG inteiro, reitoria ou outro câmpus → "Por enquanto eu tenho os dados só do câmpus Inhumas." Opinião sobre gastos → frase de tema. Mais de 45 dias sem dado novo (`PEGASUS_TRANSPARENCIA_MAX_DIAS`) → "Ainda não tenho esse dado…".
+- Não confundir com a Plataforma IFG em Dados (descentralizações de crédito): ver `docs/plano.md`, "Transparência orçamentária".
+- A bateria (`dados/avaliacao/transparencia.toml`) usa dados fictícios (`app/transparencia/exemplo.py`); `--transparencia-real` usa o banco da coleta.
 
 ## Base de conhecimento do câmpus
 
