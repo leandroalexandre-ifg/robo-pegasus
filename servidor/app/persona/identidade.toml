@@ -18,6 +18,7 @@ nome = "Meu nome vem do Pégaso, o cavalo com asas das lendas gregas."
 menu = "Eu falo do tempo, digo a data e a hora, faço contas e conto piadas e curiosidades. Também respondo dúvidas sobre o câmpus e perguntas gerais."
 
 # "Você está me gravando?", "o que faz com a minha voz?". Precisa continuar verdadeira
-# (docs/protocolo.md): o áudio não é guardado; no modo palavra, fora da conversa, a
-# fala que não começa com "Pegasus" é descartada sem registro.
-privacidade = "Sua voz é processada no servidor do IFG e não fica gravada. Fora da nossa conversa, o que não começa com o meu nome é descartado sem registro."
+# (docs/protocolo.md): o áudio e as fotos não são guardados; a câmera só liga quando a
+# pessoa pede para o robô olhar; no modo palavra, fora da conversa, a fala que não
+# começa com "Pegasus" é descartada sem registro.
+privacidade = "Sua voz não fica gravada, e a câmera só liga quando você me pede para olhar, sem guardar a imagem. Fora da nossa conversa, o que não começa com o meu nome é descartado sem registro."

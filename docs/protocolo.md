@@ -140,13 +140,15 @@ Primeira mensagem da conexão, obrigatória em até 5 s.
   "version": 1,
   "token": "segredo-do-tablet",
   "device_id": "tablet-sala-01",
-  "audio": {"format": "pcm_s16le", "sample_rate": 16000, "channels": 1, "frame_ms": 20}
+  "audio": {"format": "pcm_s16le", "sample_rate": 16000, "channels": 1, "frame_ms": 20},
+  "camera": true
 }
 ```
 
 - `token`: o token deste tablet. Cada tablet tem o seu, em `PEGASUS_TABLETS` no `pegasus.env` do servidor (`nome:token,nome:token`). O token é aleatório, com pelo menos 32 caracteres de base64 para URL; o servidor não sobe com um token curto ou repetido. Para gerar: `python -m scripts.tokens adicionar NOME`. A comparação é feita em tempo constante.
 - `device_id`: informativo. O servidor identifica o tablet pelo token, e é esse nome que aparece nos registros.
 - `audio`: formato que o tablet vai enviar; na versão 1 só `pcm_s16le`, 16 kHz, mono.
+- `camera` (opcional, padrão `false`): o tablet tem câmera frontal e atende `camera_request` (ver "Visão sob demanda"). Sem ele, uma pergunta de visão recebe uma frase fixa ("Eu não consigo ver agora…").
 
 ### `listen_start`
 
@@ -187,6 +189,15 @@ Cancela a escuta ou a resposta em andamento, na hora:
 - o servidor fecha a frase aberta com `tts_end` e envia `state "ocioso"`, sem esperar mais que 500 ms pela limpeza do turno.
 
 O servidor envia o áudio de cada frase mais rápido que o tempo real, então o tablet pode já ter recebido áudio que ainda não tocou: ao enviar `abort`, ele deve parar a reprodução e descartar esse áudio. O que o robô chegou a dizer fica na memória da sessão.
+
+### `camera_frames` e `camera_error`
+
+```json
+{"type": "camera_frames", "id": "a1b2c3d4", "frames": ["/9j/4AAQSkZJRg…", "…"]}
+{"type": "camera_error", "id": "a1b2c3d4", "reason": "sem_permissao"}
+```
+
+Resposta a um `camera_request` (ver "Visão sob demanda"), com o mesmo `id`. `frames`: de 1 a 4 fotos JPEG em base64, na ordem em que foram tiradas, cada uma com até 2 MB. `reason` é informativo (`sem_permissao`, `sem_camera`, `falha`). Resposta a um pedido já encerrado (ou com `id` desconhecido) é ignorada.
 
 ### `ping`
 
@@ -259,6 +270,14 @@ PCM da frase, em blocos de até 100 ms. A boca do rosto segue o volume (RMS) des
 {"type": "tts_end"}
 ```
 
+### `camera_request`
+
+```json
+{"type": "camera_request", "id": "a1b2c3d4", "frames": 3, "interval_ms": 300, "max_side": 512}
+```
+
+Só para tablets que disseram `"camera": true` no `hello`. Pede `frames` fotos da câmera frontal (1 a 4), com `interval_ms` entre elas; `max_side` sugere o tamanho (o servidor reduz de qualquer jeito). O tablet liga a câmera só para isso, desliga logo depois e responde com `camera_frames` ou `camera_error`. Ver "Visão sob demanda".
+
 Fim do áudio da frase. Pode vir outra frase (`tts_start`) ou `state "ocioso"`.
 
 ### `pong`
@@ -325,3 +344,23 @@ A conexão continua aberta, com `ping`/`pong`. Com o vLLM fora, o servidor o ver
 | HTTP 403 | IP bloqueado por `hello` inválidos repetidos (a conexão nem chega a abrir) |
 
 Ao perder a conexão, o app mostra `desconectado` e tenta reconectar com espera crescente.
+
+## Visão sob demanda
+
+O robô só usa a câmera quando a pessoa pede que ele olhe: "o que eu estou fazendo?", "o que é isso?", "o que eu tenho na mão?", "quantos dedos?", "de que cor é minha camisa?", "você consegue me ver?" (regra `visao` em `servidor/app/pipeline/visao.py`). A câmera nunca liga sozinha, nem para despertar o robô.
+
+```
+Tablet                                        Servidor
+  │ ◄──────────────── state "pensando" ─── │   "Pegasus, o que eu estou fazendo?"
+  │ ◄──────────────── stt, emotion ─────── │
+  │ ◄──── tts_start "Deixa eu ver…" ────── │   frase de espera
+  │ ◄──── camera_request {frames: 3} ───── │
+  │ ── camera_frames {3 JPEG} ───────────► │   reduz a 512 px, tira EXIF, manda ao LLM
+  │ ◄──── tts_start "Você está…" ───────── │
+```
+
+- **Quadros:** 3 quadros a cada 300 ms para ações ("fazendo", "gesto", "acenando"), que precisam de movimento; 1 para objetos, cores e roupas.
+- **Prazo:** 5 s do pedido às fotos. Sem fotos (erro, permissão negada, prazo), o robô diz "Não consegui ver direito. Pode tentar de novo?".
+- **Na prévia** (turno começado antes de o VAD confirmar o fim da fala), o `camera_request` só sai depois da confirmação.
+- **Privacidade:** as fotos não são guardadas: não vão à memória da sessão nem ao registro, que fica só com `{"nome": "camera", "ok", "ms"}`. O servidor tira os metadados (EXIF, GPS) antes de mandá-las ao LLM, que roda no próprio servidor.
+- **Pessoas:** o robô não reconhece pessoas. "Quem sou eu?", "você me reconhece?" e perguntas de idade recebem a frase fixa "Eu não reconheço pessoas, mas posso dizer o que estou vendo." (regra `reconhecer`, sem câmera), e o pedido ao LLM proíbe dizer quem é, a idade ou qualquer coisa sobre o corpo de quem aparece. A resposta passa pelo filtro de saída, como as outras.

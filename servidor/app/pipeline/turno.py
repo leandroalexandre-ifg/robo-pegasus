@@ -7,7 +7,7 @@ import logging
 import random
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import aclosing
 from dataclasses import dataclass, field
 
@@ -58,6 +58,11 @@ class Turno:
     # "dados" (o resultado da busca ou da Wikipédia).
     bloqueio: str = ""
     filtro_s: float = 0.0  # soma do tempo do filtro de saída em todas as frases
+    # Pede fotos ao tablet (visao.Camera), posta pela sessão; None sem câmera. Não vai
+    # ao registro.
+    camera: Callable[[int], Awaitable[list[bytes]]] | None = field(
+        default=None, repr=False, compare=False
+    )
     confianca: float | None = None  # confiança média da transcrição (avg_logprob do Whisper)
     lento: bool = False  # voz mais devagar ("fala mais devagar")
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
@@ -156,7 +161,7 @@ async def _pedacos_medidos(
     intencao = regras.Intencao(turno.regra)
     tipo = turno.sentido.tipo if turno.sentido else None
     async for pedaco in llm.gerar(
-        texto, config, historico, intencao, evitar=evitar, identidade_tipo=tipo
+        texto, config, historico, intencao, evitar=evitar, identidade_tipo=tipo, camera=turno.camera
     ):
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde

@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -27,7 +28,7 @@ from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
 from app.ferramentas.limpeza import envolver
 from app.persona import bloqueio, feriados, identidade, piadas
-from app.pipeline import regras
+from app.pipeline import regras, visao
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
 from app.pipeline.regras import Intencao
 
@@ -480,12 +481,44 @@ def _fixa(
         return identidade.textos()["menu"]
     if intencao is Intencao.PRIVACIDADE:
         return identidade.textos()["privacidade"]
+    if intencao is Intencao.RECONHECER:
+        return visao.FALA_RECONHECER
     if intencao is Intencao.IDENTIDADE:
         resposta = identidade.resposta(texto_usuario)
         if resposta is None and identidade_tipo:
             resposta = identidade.textos()[identidade_tipo]
         return resposta
     return None
+
+
+async def _olhar(
+    texto_usuario: str, config: Config, historico: Historico, camera: visao.Camera | None
+) -> AsyncIterator[str | Espera | Consulta]:
+    """Pergunta que precisa da câmera: diz "Deixa eu ver…", pede as fotos ao tablet e
+    responde olhando para elas, sem ferramentas. As imagens não saem daqui: a memória
+    e o registro ficam só com o texto e a Consulta "camera" (quadros e tempo)."""
+    if camera is None:
+        yield visao.FALA_SEM_CAMERA
+        return
+    yield Espera("camera")
+    simples = bloqueio.normalizar(texto_usuario)
+    inicio = time.perf_counter()
+    try:
+        brutos = await asyncio.wait_for(camera(visao.quadros(simples)), visao.LIMITE_S)
+        imagens = [visao.preparar(b) for b in brutos[: visao.QUADROS_MAX]]
+    except (TimeoutError, ValueError, visao.CameraIndisponivel) as e:
+        imagens = []
+        log.info("câmera: sem fotos (%s)", type(e).__name__)
+    ms = round((time.perf_counter() - inicio) * 1000)
+    yield Consulta("camera", bool(imagens), "", None, ms)
+    if not imagens:
+        yield visao.FALA_FALHOU
+        return
+    cliente, modelo = await _preparar(config)
+    mensagens = _mensagens("", _sistema(config), historico)
+    mensagens[-1]["content"] = visao.conteudo(_fala_atual(texto_usuario, config), imagens)
+    async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config)):
+        yield pedaco
 
 
 # Ferramentas cujo texto vem de páginas da internet: o resultado passa pelo bloqueio.
@@ -526,6 +559,7 @@ async def gerar(
     intencao: Intencao | None = None,
     evitar: Sequence[str] = (),
     identidade_tipo: str | None = None,
+    camera: visao.Camera | None = None,
 ) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia | bloqueio.Bloqueio]:
     """Devolve a fala em pedaços de texto, à medida que o LLM gera.
 
@@ -564,6 +598,11 @@ async def gerar(
 
     if intencao is Intencao.CONHECIMENTO:
         async for pedaco in _do_campus(texto_usuario, config, historico):
+            yield pedaco
+        return
+
+    if intencao is Intencao.VISAO:
+        async for pedaco in _olhar(texto_usuario, config, historico, camera):
             yield pedaco
         return
 

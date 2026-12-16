@@ -18,6 +18,8 @@ dependencies = [
     # Ferramentas do LLM (já vinha com o openai; agora usado direto).
     "httpx>=0.28",
     "numpy>=2",
+    # Visão sob demanda: reduz as fotos do tablet e tira os metadados (já vinha com o vLLM).
+    "pillow>=12",
 ]
 
 [dependency-groups]

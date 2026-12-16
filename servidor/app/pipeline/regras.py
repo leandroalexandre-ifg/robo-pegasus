@@ -6,6 +6,9 @@ a fala é classificada por palavras e o servidor decide o caminho:
 
 - emocional ("meu cachorro morreu", "estou com medo"): sem ferramentas, resposta
   acolhedora curta e rosto triste;
+- visão ("o que eu estou fazendo?", "quantos dedos?"): o robô pede fotos ao tablet
+  e o LLM responde olhando para elas (pipeline/visao.py); "quem sou eu?" tem
+  resposta fixa: o robô não reconhece pessoas;
 - piada ou curiosidade: o servidor escolhe uma da lista curada
   (persona/piadas.toml), sem o LLM;
 - conta ("quanto é sete vezes oito"): a ferramenta calcular é obrigatória;
@@ -34,6 +37,7 @@ from enum import StrEnum
 from app.conhecimento import assunto
 from app.ferramentas.atualidade import _normalizar
 from app.persona import bloqueio, feriados, identidade
+from app.pipeline import visao
 
 
 class Intencao(StrEnum):
@@ -50,6 +54,8 @@ class Intencao(StrEnum):
     IDENTIDADE = "identidade"
     MENU = "menu"
     PRIVACIDADE = "privacidade"
+    RECONHECER = "reconhecer"
+    VISAO = "visao"
     PIADA = "piada"
     CURIOSIDADE = "curiosidade"
     CONHECIMENTO = "conhecimento"
@@ -74,6 +80,8 @@ EMOCAO_FIXA = {
     Intencao.IDENTIDADE: "feliz",
     Intencao.MENU: "feliz",
     Intencao.PRIVACIDADE: "neutro",
+    Intencao.RECONHECER: "neutro",
+    Intencao.VISAO: "feliz",
     Intencao.PIADA: "feliz",
     Intencao.CURIOSIDADE: "surpreso",
     # Respostas montadas pelo servidor: o 9B escolhia pensativo e o rosto ficava abatido.
@@ -105,6 +113,7 @@ RESPOSTA_FIXA = frozenset(
         Intencao.IDENTIDADE,
         Intencao.MENU,
         Intencao.PRIVACIDADE,
+        Intencao.RECONHECER,
     }
 )
 # A fala e a resposta destas intenções não entram na memória da sessão.
@@ -259,6 +268,11 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.EMOCIONAL
     if (tipo := identidade.tipo(texto)) is not None:
         return _IDENTIDADE.get(tipo, Intencao.IDENTIDADE)
+    # Câmera: só quando a pessoa pede que o robô olhe; reconhecer pessoas, nunca.
+    if visao.pede_reconhecer(simples):
+        return Intencao.RECONHECER
+    if visao.pede_visao(simples):
+        return Intencao.VISAO
     if _PIADA.search(t):
         return Intencao.PIADA
     if _CURIOSIDADE.search(t):

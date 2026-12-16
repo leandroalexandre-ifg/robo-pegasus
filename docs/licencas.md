@@ -35,6 +35,7 @@ Modelos, vozes e bibliotecas usados pelo Robô Pegasus. Confira a licença antes
 | openai (SDK Python) | 3.49.0 | Apache-2.0 | Cliente da API do vLLM. |
 | PyTorch | 2.14.0 | BSD-3-Clause | |
 | httpx | 0.28.1 | BSD-3-Clause | Cliente HTTP das ferramentas; já vinha como dependência do SDK openai. |
+| Pillow | 13.0.0 | MIT-CMU (HPND) | Visão sob demanda: reduz as fotos do tablet a 512 px e tira os metadados. Já vinha com o vLLM. |
 
 ## Serviços e dados externos (ferramentas do LLM)
 

@@ -1,6 +1,8 @@
 """Estado de um tablet conectado e execução dos seus turnos de conversa."""
 
 import asyncio
+import base64
+import binascii
 import contextlib
 import json
 import logging
@@ -15,7 +17,7 @@ from fastapi import WebSocket
 
 from app import registro
 from app.config import Config
-from app.pipeline import ativacao, stt, tts
+from app.pipeline import ativacao, stt, tts, visao
 from app.pipeline.emocao import Emocao
 from app.pipeline.turno import BlocoAudio, Conversa, Turno, falar, transcrever
 from app.pipeline.vad import DetectorFala
@@ -56,15 +58,18 @@ def _amostras(pcm: bytes) -> np.ndarray:
 class _Portao:
     """Segura o envio de um turno começado antes da hora (prévia) até a decisão.
 
-    `abrir` espera o fim da fala e diz se o turno ainda vale; roda uma vez só."""
+    `abrir` espera o fim da fala e diz se o turno ainda vale; roda uma vez só, mesmo
+    com duas esperas ao mesmo tempo (o envio da resposta e o pedido de fotos)."""
 
     def __init__(self, abrir: Callable[[], Awaitable[bool]]):
         self._abrir = abrir
+        self._trava = asyncio.Lock()
         self.aberto: bool | None = None
 
     async def passar(self) -> bool:
-        if self.aberto is None:
-            self.aberto = await self._abrir()
+        async with self._trava:
+            if self.aberto is None:
+                self.aberto = await self._abrir()
         return self.aberto
 
 
@@ -94,9 +99,17 @@ class _Previa:
 
 class Sessao:
     def __init__(
-        self, ws: WebSocket, config: Config, device_id: str, monitor: MonitorLLM | None = None
+        self,
+        ws: WebSocket,
+        config: Config,
+        device_id: str,
+        monitor: MonitorLLM | None = None,
+        camera: bool = False,
     ):
         self.monitor = monitor
+        self.camera = camera  # o tablet tem câmera (hello)
+        # Pedidos de fotos em andamento (camera_request), pelo id.
+        self._olhares: dict[str, asyncio.Future[list[bytes]]] = {}
         self.ws = ws
         self.config = config
         self.device_id = device_id
@@ -407,6 +420,51 @@ class Sessao:
             return
         registro.registrar("ativacao", **self._medidas(turno, duracao_s))
 
+    async def olhar(self, quadros: int) -> list[bytes]:
+        """Pede `quadros` fotos ao tablet e espera a resposta (camera_frames). Quem chama
+        põe o limite de tempo; cancelado, o pedido é esquecido e uma resposta atrasada,
+        ignorada."""
+        if not self.camera:
+            raise visao.CameraIndisponivel("tablet sem câmera")
+        pedido = secrets.token_hex(4)
+        futuro: asyncio.Future[list[bytes]] = asyncio.get_running_loop().create_future()
+        self._olhares[pedido] = futuro
+        try:
+            await self.enviar_json(
+                {
+                    "type": "camera_request",
+                    "id": pedido,
+                    "frames": quadros,
+                    "interval_ms": visao.INTERVALO_MS,
+                    "max_side": visao.LADO_MAX,
+                }
+            )
+            return await futuro
+        finally:
+            self._olhares.pop(pedido, None)
+
+    def ao_camera(self, mensagem: dict) -> None:
+        """Resposta do tablet a um camera_request: fotos em JPEG (base64) ou um erro."""
+        futuro = self._olhares.get(mensagem.get("id"))
+        if futuro is None or futuro.done():
+            return  # pedido já cancelado ou respondido
+        if mensagem.get("type") == "camera_error":
+            motivo = str(mensagem.get("reason", ""))[:40]
+            futuro.set_exception(visao.CameraIndisponivel(motivo))
+            return
+        quadros = mensagem.get("frames")
+        if not isinstance(quadros, list) or not 1 <= len(quadros) <= visao.QUADROS_MAX:
+            futuro.set_exception(visao.CameraIndisponivel("quadros inválidos"))
+            return
+        try:
+            fotos = [base64.b64decode(q, validate=True) for q in quadros if isinstance(q, str)]
+        except (binascii.Error, ValueError):
+            fotos = []
+        if len(fotos) != len(quadros) or any(len(f) > visao.BYTES_MAX for f in fotos):
+            futuro.set_exception(visao.CameraIndisponivel("quadros inválidos"))
+            return
+        futuro.set_result(fotos)
+
     async def cancelar_turno(self) -> None:
         """Interrompe na hora o turno em andamento: STT, LLM (o fluxo é fechado e o
         vLLM aborta a geração), pedido de emoção, Piper e envio de áudio."""
@@ -475,6 +533,15 @@ class Sessao:
         Com `portao`, o turno começou antes do fim da fala: transcreve e gera, mas só
         envia algo (inclusive erros) depois de passar por ele."""
         self._cancelar_esquecimento()  # o prazo recomeça no fim deste turno
+        if self.camera:
+
+            async def camera(quadros: int) -> list[bytes]:
+                # Na prévia, nada vai ao tablet antes de o VAD confirmar o fim da fala.
+                if not await _passou(portao):
+                    raise visao.CameraIndisponivel("prévia descartada")
+                return await self.olhar(quadros)
+
+            turno.camera = camera
         memoria = tuple(self.conversa.historico)
         turno.memoria = len(memoria)
         duracao_s = len(pcm) / 2 / TAXA_ENTRADA

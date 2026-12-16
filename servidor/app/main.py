@@ -227,7 +227,8 @@ async def conexao(ws: WebSocket) -> None:
         await ws.close(FECHA_CHEIO, "limite de sessões simultâneas")
         return
     monitor: saude.MonitorLLM = ws.app.state.monitor
-    sessao = Sessao(ws, config, tablet, monitor)
+    # O tablet diz no hello se tem câmera; sem ela, perguntas de visão têm frase fixa.
+    sessao = Sessao(ws, config, tablet, monitor, camera=hello.get("camera") is True)
     # Registra já, sem await no meio: duas conexões ao mesmo tempo não passam juntas
     # pelas verificações acima.
     por_tablet[tablet] = sessao
@@ -292,6 +293,8 @@ async def _atender(ws: WebSocket, sessao: Sessao) -> None:
                 await sessao.ao_listen_stop()
             case "abort":
                 await sessao.ao_abort()
+            case "camera_frames" | "camera_error":
+                sessao.ao_camera(mensagem)
             case "ping":
                 pong = {"type": "pong"}
                 if "t" in mensagem:

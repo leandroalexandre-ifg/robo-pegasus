@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import time
 
@@ -10,7 +11,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from app import aquecimento, ferramentas, main, saude
 from app import sessao as sessao_mod
-from app.pipeline import llm, stt, tts, turno
+from app.pipeline import llm, stt, tts, turno, visao
 from app.pipeline.emocao import Emocao
 
 TOKEN = "token-de-teste-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
@@ -33,8 +34,16 @@ def pipeline(monkeypatch, tmp_path):
         estado["audio_s"] = len(audio) / 16_000
         return estado["transcricao"]
 
-    async def gerar(texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None):
+    async def gerar(
+        texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None, camera=None
+    ):
         estado.setdefault("historicos", []).append(list(historico))
+        estado["camera"] = camera
+        if (quadros := estado.get("olhar")) is not None:
+            try:
+                estado["fotos"] = await camera(quadros)
+            except Exception as e:
+                estado["fotos"] = e
         for p in estado["pedacos"]:
             if isinstance(p, Exception):
                 raise p
@@ -390,7 +399,9 @@ def test_resposta_interrompida_fica_na_memoria_com_o_que_foi_dito(cliente, pipel
 def test_abort_fecha_o_fluxo_do_llm_e_cancela_a_emocao(cliente, pipeline, monkeypatch):
     fechou, emocao_cancelada = [], []
 
-    async def gerar(texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None):
+    async def gerar(
+        texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None, **_
+    ):
         try:
             yield "Primeira frase. "
             await asyncio.sleep(30)  # o LLM ainda gerando quando chega o abort
@@ -1086,7 +1097,9 @@ def _llm_em_sequencia(monkeypatch, *respostas):
     """Cada chamada ao LLM devolve a próxima lista de pedaços (a última se repete)."""
     chamadas = []
 
-    async def gerar(texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None):
+    async def gerar(
+        texto, config, historico=(), intencao=None, evitar=(), identidade_tipo=None, **_
+    ):
         chamadas.append(list(historico))
         for p in respostas[min(len(chamadas), len(respostas)) - 1]:
             yield p
@@ -1151,3 +1164,61 @@ def test_registro_das_ferramentas_sem_texto(monkeypatch, pipeline):
     ]
     assert r["ms"]["fala_ate_resposta"] >= r["ms"]["fala_ate_primeiro_audio"]
     assert "segredo" not in json.dumps(r)
+
+
+# --- Visão sob demanda: camera_request / camera_frames ------------------------------
+
+
+def _ate_pedido_de_camera(ws):
+    while True:
+        mensagem = ws.receive_json()
+        if mensagem["type"] == "camera_request":
+            return mensagem
+
+
+def test_tablet_sem_camera_nao_recebe_pedidos(cliente, pipeline):
+    with cliente.websocket_connect("/ws") as ws:
+        _conectar(ws)
+        _falar(ws)
+        _receber_ate_ocioso(ws)
+    assert pipeline["camera"] is None
+
+
+def test_pedido_de_fotos_e_resposta_do_tablet(cliente, pipeline):
+    pipeline["olhar"] = 3
+    foto = b"\xff\xd8 jpeg falso"
+    with cliente.websocket_connect("/ws") as ws:
+        ws.send_json(_hello(camera=True))
+        assert ws.receive_json()["type"] == "hello"
+        assert ws.receive_json() == {"type": "state", "state": "ocioso"}
+        _falar(ws)
+        pedido = _ate_pedido_de_camera(ws)
+        assert pedido["frames"] == 3 and pedido["max_side"] == 512
+        # Resposta a um pedido que não existe: ignorada.
+        ws.send_json({"type": "camera_frames", "id": "outro", "frames": []})
+        quadro = base64.b64encode(foto).decode()
+        ws.send_json({"type": "camera_frames", "id": pedido["id"], "frames": [quadro] * 3})
+        _receber_ate_ocioso(ws)
+    assert pipeline["fotos"] == [foto] * 3
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        {"type": "camera_error", "reason": "sem_permissao"},
+        {"type": "camera_frames", "frames": ["não é base64!"]},
+        {"type": "camera_frames", "frames": []},
+        {"type": "camera_frames", "frames": ["AA=="] * 5},
+    ],
+)
+def test_falha_da_camera_vira_erro_no_turno(cliente, pipeline, resposta):
+    pipeline["olhar"] = 1
+    with cliente.websocket_connect("/ws") as ws:
+        ws.send_json(_hello(camera=True))
+        ws.receive_json()
+        ws.receive_json()
+        _falar(ws)
+        pedido = _ate_pedido_de_camera(ws)
+        ws.send_json(resposta | {"id": pedido["id"]})
+        _receber_ate_ocioso(ws)
+    assert isinstance(pipeline["fotos"], visao.CameraIndisponivel)
