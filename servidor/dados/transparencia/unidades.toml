@@ -14,6 +14,28 @@ nome = "câmpus Inhumas"
 apelidos = ["inhumas"]
 padrao = true
 
+# Unidades novas (2026-12-16; códigos achados pelos pagamentos do IFG, gestão 26429).
+# `responde = false`: a coleta já inclui a UG, mas a API ainda dá o aviso de escopo,
+# até a conferência dos dados e as falas por unidade. "Goiânia Oeste" não é o câmpus
+# Goiânia (158430, fora): só o apelido com "oeste" escolhe esta unidade.
+[[unidades]]
+codigo = "158153"  # INST.FED.DE EDUC.,CIENC.E TEC.DE GOIAS: a Reitoria (a confirmar pelos pagamentos)
+nome = "Reitoria"
+apelidos = ["reitoria"]
+responde = false
+
+[[unidades]]
+codigo = "158522"  # INST.FED.DE GOIAS/CAMPUS ANAPOLIS
+nome = "câmpus Anápolis"
+apelidos = ["anapolis"]
+responde = false
+
+[[unidades]]
+codigo = "158641"  # INST.FED.DE GOIAS/CAMPUS GOIANIA OESTE
+nome = "câmpus Goiânia Oeste"
+apelidos = ["goiania oeste"]
+responde = false
+
 # Grupos de natureza de despesa: 3 = custeio (outras despesas correntes), 4 = investimento.
 [grupos]
 custeio = ["3"]

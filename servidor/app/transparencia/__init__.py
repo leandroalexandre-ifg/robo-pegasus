@@ -36,6 +36,8 @@ class Unidade:
     nome: str  # como é dito ("câmpus Inhumas")
     apelidos: tuple[str, ...]  # palavras que escolhem a unidade na pergunta
     padrao: bool = False
+    # Falso: a coleta inclui a UG, mas a API ainda não responde por ela (aviso de escopo).
+    responde: bool = True
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,13 @@ def _tupla(valores) -> tuple[str, ...]:
 def definicoes(pasta: Path = PASTA) -> Definicoes:
     dados = tomllib.loads((pasta / "unidades.toml").read_text(encoding="utf-8"))
     unidades = tuple(
-        Unidade(str(u["codigo"]), u["nome"], _tupla(u.get("apelidos", [])), u.get("padrao", False))
+        Unidade(
+            str(u["codigo"]),
+            u["nome"],
+            _tupla(u.get("apelidos", [])),
+            u.get("padrao", False),
+            u.get("responde", True),
+        )
         for u in dados["unidades"]
     )
     if not unidades:

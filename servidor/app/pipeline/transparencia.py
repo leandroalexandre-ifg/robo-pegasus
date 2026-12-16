@@ -264,10 +264,10 @@ def ano(simples: str, atual: int) -> int:
 
 def escopo(simples: str, definicoes: Definicoes) -> Unidade | None:
     """A unidade da pergunta; None se ela fala de outra (IFG inteiro, reitoria, outro
-    câmpus) que ainda não tem dados."""
+    câmpus) que ainda não tem dados, ou de uma unidade com `responde = false`."""
     for unidade in definicoes.unidades:
         if any(re.search(rf"\b{re.escape(a)}\b", simples) for a in unidade.apelidos):
-            return unidade
+            return unidade if unidade.responde else None
     if _REITORIA.search(simples) or _OUTRO_CAMPUS.search(simples):
         return None
     if _INSTITUTO.search(simples) and not _AQUI.search(simples):

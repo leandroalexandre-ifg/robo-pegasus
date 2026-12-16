@@ -718,6 +718,7 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
 
     dia = date.today() - timedelta(days=2)
     pedidos = []
+    ugs = set()
 
     def responder(request: httpx.Request) -> httpx.Response:
         pedidos.append(request)
@@ -729,7 +730,12 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
             else:
                 restos = {"valorPago": "10,00", "valorRestoPago": "0,00"}
             return httpx.Response(200, json=[restos])
-        if p["dataEmissao"] == dia.strftime("%d/%m/%Y") and p["fase"] == "3":
+        ugs.add(p["unidadeGestora"])
+        if (
+            p["unidadeGestora"] == "158432"
+            and p["dataEmissao"] == dia.strftime("%d/%m/%Y")
+            and p["fase"] == "3"
+        ):
             if p["pagina"] == "1":
                 return httpx.Response(
                     200,
@@ -772,6 +778,8 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
     con.close()
     assert p.total == 110.0
     assert (p.exercicio, p.rap) == (80.0, 30.0)
+    # A coleta inclui as unidades que ainda não respondem (responde = false).
+    assert ugs == {"158432", "158153", "158522", "158641"}
     texto = (pasta / "fornecedores.toml").read_text(encoding="utf-8")
     assert "NOVA EMPRESA LTDA" in texto and "revisado = false" in texto
     assert "BELTRANO" not in texto  # MEI nunca entra na lista

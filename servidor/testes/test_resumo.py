@@ -213,24 +213,44 @@ def test_outra_unidade_sem_dados_so_o_aviso(tmp_path, monkeypatch, fala):
     assert (r.texto, r.ok) == (AVISO, False)
 
 
-def test_outra_unidade_com_dados_so_o_gasto_e_o_aviso(tmp_path, monkeypatch):
-    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
+def _com_dados_de_anapolis(tmp_path, responde: bool):
+    """O exemplo passa a ser do câmpus Anápolis (158522), com ou sem `responde`."""
     config = _config(tmp_path)
     unidades = config.transparencia_pasta / "unidades.toml"
-    unidades.write_text(
-        unidades.read_text(encoding="utf-8")
-        + '\n[[unidades]]\ncodigo = "999999"\nnome = "câmpus Teste"\napelidos = ["anapolis"]\n',
-        encoding="utf-8",
-    )
+    texto = unidades.read_text(encoding="utf-8")
+    if responde:
+        antes = 'codigo = "158522"'
+        inicio = texto.index(antes)
+        fim = texto.index("responde = false", inicio)
+        texto = texto[:fim] + "responde = true" + texto[fim + len("responde = false") :]
+    unidades.write_text(texto, encoding="utf-8")
     transparencia.definicoes.cache_clear()
     con = sqlite3.connect(config.transparencia_banco)
     with con:
-        con.execute("UPDATE documentos SET ug='999999'")  # o exemplo passa a ser da outra UG
+        con.execute("UPDATE documentos SET ug='158522'")
     con.close()
+    return config
+
+
+def test_outra_unidade_com_dados_so_o_gasto_e_o_aviso(tmp_path, monkeypatch):
+    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
+    config = _com_dados_de_anapolis(tmp_path, responde=True)
     r = resumo._responder("o que você sabe do câmpus Anápolis?", config)
+    transparencia.definicoes.cache_clear()
     assert r.ok
-    assert r.texto.startswith("Até dezembro, o câmpus Teste pagou cerca de 12 milhões")
+    assert r.texto.startswith("Até ") and ", o câmpus Anápolis pagou cerca de 12 milhões" in r.texto
     assert r.texto.endswith("Informações gerais eu tenho só do câmpus Inhumas.")
+
+
+def test_unidade_que_ainda_nao_responde_so_o_aviso(tmp_path, monkeypatch):
+    # Coletada, mas com responde = false: nem o gasto, até a conferência.
+    monkeypatch.setattr(conhecimento, "PASTA", _base(tmp_path))
+    config = _com_dados_de_anapolis(tmp_path, responde=False)
+    r = resumo._responder("o que você sabe do câmpus Anápolis?", config)
+    gasto = tp._responder("quanto o câmpus Anápolis gastou?", config)
+    transparencia.definicoes.cache_clear()
+    assert (r.texto, r.ok) == (AVISO, False)
+    assert gasto.texto.startswith("Por enquanto eu tenho os dados só do câmpus Inhumas.")
 
 
 def test_gerar_responde_sem_o_llm(tmp_path, monkeypatch):
