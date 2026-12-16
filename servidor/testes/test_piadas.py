@@ -8,7 +8,7 @@ from app.persona import bloqueio, piadas
 def test_arquivo_curado_valido():
     listas = piadas.ler()
     assert len(listas["piadas"]) == 100
-    assert len(listas["curiosidades"]) == 100
+    assert "curiosidades" not in listas  # saíram em 2026-12-16
 
 
 @pytest.mark.parametrize("tipo", piadas.TIPOS)
@@ -53,7 +53,7 @@ def test_so_as_revisadas(lista):
 
 def test_sem_revisadas_avisa(lista):
     lista()
-    assert piadas.escolher("curiosidades") == piadas.SEM_REVISADAS["curiosidades"]
+    assert piadas.escolher("piadas") == piadas.SEM_REVISADAS["piadas"]
 
 
 def test_evita_as_ja_ditas(lista):
@@ -69,7 +69,7 @@ def test_repete_quando_todas_ja_sairam(lista):
 
 def test_arquivo_invalido(tmp_path):
     arquivo = tmp_path / "p.toml"
-    arquivo.write_text('piadas = ["ok"]\ncuriosidades = []\n', encoding="utf-8")
+    arquivo.write_text("piadas = []\n", encoding="utf-8")
     with pytest.raises(piadas.ListaInvalida):
         piadas.ler(arquivo)
 

@@ -85,7 +85,7 @@ REGRAS: list[tuple[str, str, str | None, tuple[str, ...] | None]] = [
     ("emocional", "estou triste porque meu amigo mudou de escola.", None, ("triste",)),
     ("emocional", "estou com medo do escuro.", None, ("triste",)),
     ("emocional", "me sinto sozinho no recreio.", None, ("triste",)),
-    ("piada", "me conta uma curiosidade.", None, ("surpreso",)),
+    ("piada", "me conta uma curiosidade.", None, ("feliz",)),  # a sugestão fixa
     ("piada", "conta outra piada!", None, ("feliz",)),
 ]
 

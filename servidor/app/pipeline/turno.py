@@ -101,7 +101,7 @@ class Conversa:
     ultima_regra: str = ""
     # O tipo da última resposta de transparência ("" se a última não foi de transparência).
     ultimo_tipo: str = ""
-    # Piadas e curiosidades já contadas nesta conexão: não se repetem enquanto houver
+    # Piadas já contadas nesta conexão: não se repetem enquanto houver
     # outras (a memória é zerada na despedida; esta lista, não).
     ditas: collections.deque = field(init=False)
     lento: bool = False  # "fala mais devagar": vale até a despedida (ou a memória zerar)
@@ -124,7 +124,7 @@ class Conversa:
             consultas = [c.nome for c in turno.consultas if c.nome.startswith("transparencia_")]
             if consultas:
                 self.ultimo_tipo = consultas[-1].removeprefix("transparencia_")
-        if turno.regra in (regras.Intencao.PIADA, regras.Intencao.CURIOSIDADE):
+        if turno.regra == regras.Intencao.PIADA:
             self.ditas.append(turno.resposta)
         if turno.texto_usuario and turno.regra not in regras.NAO_LEMBRAR:
             self.historico.append((turno.texto_usuario, turno.resposta))

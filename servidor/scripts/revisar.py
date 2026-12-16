@@ -1,7 +1,6 @@
 """Revisão pelo terminal das listas que só valem depois de aprovadas.
 
     python -m scripts.revisar piadas
-    python -m scripts.revisar curiosidades
     python -m scripts.revisar fatos               # todas as fontes
     python -m scripts.revisar fatos --fonte campus
     python -m scripts.revisar fatos --listar      # só mostra as pendências
@@ -14,7 +13,7 @@ traz de volta; uma piada descartada sai do arquivo. Nos fornecedores, o texto é
 nome falado: edite para tirar "LTDA" e siglas difíceis; um CNPJ descartado nunca é
 citado nem volta à lista.
 
-Piadas, curiosidades e fatos rodam onde estiver o arquivo (no Mac, antes do commit). Os
+Piadas e fatos rodam onde estiver o arquivo (no Mac, antes do commit). Os
 fornecedores ficam fora do Git, no servidor (~/.local/state/robo-pegasus/
 fornecedores.toml ou PEGASUS_TRANSPARENCIA_FORNECEDORES): revise lá, depois da coleta
 semanal, sem commit. Depois de revisar, reinicie a API para valer.
@@ -67,7 +66,7 @@ def _e_tabela(valor) -> bool:
 
 
 def listas(alvo: str, fonte: str | None = None) -> list[Lista]:
-    if alvo in ("piadas", "curiosidades"):
+    if alvo == "piadas":
         return [Lista(PIADAS, alvo)]
     if alvo == "fornecedores":
         return [Lista(FORNECEDORES, "fornecedores")] if FORNECEDORES.exists() else []
@@ -130,10 +129,8 @@ def revisar(lista: Lista, perguntar: Callable[[str], str] = input, mostrar=print
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(
-        description="Revisa piadas, curiosidades, fatos e fornecedores pendentes."
-    )
-    p.add_argument("alvo", choices=("piadas", "curiosidades", "fatos", "fornecedores"))
+    p = argparse.ArgumentParser(description="Revisa piadas, fatos e fornecedores pendentes.")
+    p.add_argument("alvo", choices=("piadas", "fatos", "fornecedores"))
     p.add_argument("--fonte", help="só esta fonte (pasta em dados/conhecimento/)")
     p.add_argument("--listar", action="store_true", help="só lista as pendências")
     args = p.parse_args()

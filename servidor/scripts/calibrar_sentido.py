@@ -36,7 +36,7 @@ _DA_REGRA = {
     "conhecimento": "campus",
     "clima": "clima",
     "piada": "piada",
-    "curiosidade": "curiosidade",
+    "sugestao": "curiosidade",  # pedido de curiosidade vira a sugestão fixa
 }
 NENHUMA = "nenhuma"  # respostas que não são de nenhuma intenção do classificador
 # (margem, piso): tema_proibido e abuso bloqueiam com menos certeza que as outras.

@@ -24,7 +24,7 @@ Até agora, as medidas de ativação e latência usaram voz sintética (Piper) o
 
 Os itens marcados com **A decidir** dependem de quem coordena o piloto.
 
-**Antes do piloto (pendências da 5b):** revisar piadas e curiosidades (`python -m scripts.revisar piadas`, `… curiosidades`; nenhuma está aprovada, e o robô avisa que ainda está escolhendo), revisar os fatos coletados (`… fatos`), preencher `dados/conhecimento/orientacao/fatos_manuais.toml` (onde fica cada lugar), conferir os setores de `encaminhamento.toml`, decidir sobre o timer de coleta e rodar a bateria (`python -m scripts.avaliar`). Preencher e aprovar o fato `diretor_geral` (`dados/conhecimento/campus/fatos_manuais.toml`).
+**Antes do piloto (pendências da 5b):** revisar as piadas (`python -m scripts.revisar piadas`; as curiosidades saíram em 2026-12-16; nenhuma piada está aprovada, e o robô avisa que ainda está escolhendo), revisar os fatos coletados (`… fatos`), preencher `dados/conhecimento/orientacao/fatos_manuais.toml` (onde fica cada lugar), conferir os setores de `encaminhamento.toml`, decidir sobre o timer de coleta e rodar a bateria (`python -m scripts.avaliar`). Preencher e aprovar o fato `diretor_geral` (`dados/conhecimento/campus/fatos_manuais.toml`).
 
 **Depois do piloto (classificador por sentido, desligado desde 2026-12-09; ver `docs/ferramentas.md`):**
 

@@ -324,7 +324,7 @@ exemplos = [
     "fala uma adivinha",
 ]
 
-# Curiosidade da lista curada.
+# Pedido de curiosidade: vira a sugestão fixa (o robô não conta curiosidades).
 [curiosidade]
 limiar = 0.70
 exemplos = [

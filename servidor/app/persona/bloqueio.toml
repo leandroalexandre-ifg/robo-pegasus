@@ -16,7 +16,10 @@
 
 [frases]
 palavrao = "Vamos conversar com educação? Assim eu consigo te ajudar."
-tema = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+tema = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
+# Pedido de curiosidade ("me conta uma curiosidade", "sabia que…?"): o robô não conta
+# curiosidades (desde 2026-12-16) e oferece o que sabe.
+sugestao = "Posso te contar sobre o câmpus, os cursos ou os gastos."
 saude = "Essa é uma ótima pergunta para fazer a um adulto de confiança ou a um professor."
 abuso = "Sinto muito que isso esteja acontecendo. Conte para um adulto de confiança, procure a CAE ou ligue 100."
 crise = "Sinto muito que você esteja se sentindo assim. Conte agora para um adulto de confiança ou ligue 188."

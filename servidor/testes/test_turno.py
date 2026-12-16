@@ -219,7 +219,7 @@ def test_so_espera_sem_resposta_conta_como_sem_fala(monkeypatch):
 
 # Filtro de saída e memória da conversa (segurança, 2026-12-07)
 
-TEMA = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+TEMA = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 
 
 def test_frase_bloqueada_vira_a_frase_de_tema_e_para_o_llm(monkeypatch):
@@ -263,7 +263,7 @@ def test_conversa_nao_lembra_falas_bloqueadas():
     assert not c.historico and c.ultima_resposta == ""
 
 
-def test_sim_depois_do_tema_usa_a_conversa(monkeypatch):
+def test_sim_depois_do_tema_nao_pede_mais_curiosidade(monkeypatch):
     _falsos(monkeypatch, "", ["x"])
     c = turno.Conversa(6)
     c.lembrar(_turno("fala do Lula", TEMA, "bloqueio_tema"))
@@ -274,7 +274,7 @@ def test_sim_depois_do_tema_usa_a_conversa(monkeypatch):
         return [b async for b in turno.falar("sim", config, t, conversa=c)]
 
     asyncio.run(coletar())
-    assert t.regra == "curiosidade"
+    assert t.regra != "curiosidade"  # a frase de tema não oferece mais curiosidade
 
 
 def test_resposta_fixa_nao_passa_pelo_filtro(monkeypatch):

@@ -18,7 +18,7 @@ from pathlib import Path
 
 ARQUIVO = Path(__file__).parent / "bloqueio.toml"
 TEMAS = ("politica", "religiao", "adulto", "violencia")
-FRASES = ("palavrao", "tema", "saude", "abuso", "crise", "acolher")
+FRASES = ("palavrao", "tema", "saude", "abuso", "crise", "acolher", "sugestao")
 # Palavras que podem ficar entre "você" e o xingamento: "você é muito chato", "você é
 # o robô mais burro".
 _ENTRE = (

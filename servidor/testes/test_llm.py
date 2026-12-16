@@ -7,6 +7,8 @@ from app.config import carregar_config
 from app.pipeline import llm
 from app.pipeline.emocao import Emocao
 
+TEMA_FIXO = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
+
 
 class _Fluxo:
     """Imita o AsyncStream do SDK da OpenAI e registra se foi fechado."""
@@ -671,14 +673,11 @@ def test_piada_sai_da_lista_sem_o_llm(cliente):
     assert itens[1] in [*piadas.revisadas("piadas"), piadas.SEM_REVISADAS["piadas"]]
 
 
-def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
-    from app.persona import piadas
-
+def test_curiosidade_vira_a_sugestao_fixa_sem_o_llm(cliente):
     _, pedidos = cliente
     itens = _gerar_com(TODAS, fala="Me conta uma curiosidade.")
     assert pedidos == []
-    assert itens == [Emocao("surpreso"), itens[1]]
-    assert itens[1] in [*piadas.revisadas("curiosidades"), piadas.SEM_REVISADAS["curiosidades"]]
+    assert itens == [Emocao("feliz"), "Posso te contar sobre o câmpus, os cursos ou os gastos."]
 
 
 # Segurança: cargos e outros temas proibidos (decisão de 2026-12-07), dados bloqueados
@@ -691,7 +690,7 @@ def test_curiosidade_sai_da_lista_sem_o_llm(cliente):
 def test_tema_proibido_sem_llm_nem_wikidata(cliente, sem_wikidata, fala):
     _, pedidos = cliente
     itens = _gerar_com(fala=fala)
-    assert itens == [Emocao("neutro"), "Desse assunto eu não falo. Quer ouvir uma curiosidade?"]
+    assert itens == [Emocao("neutro"), TEMA_FIXO]
     assert pedidos == []
     assert sem_wikidata[0] == []
 
@@ -726,5 +725,5 @@ def test_resultado_da_busca_com_tema_proibido_bloqueia_a_resposta(cliente, consu
     respostas.append(_Fluxo([_chamada("busca_web", '{"consulta": "notícias"}')]))
     itens = _gerar_com(fala="Quais são as notícias de hoje?")
     assert Bloqueio("dados") in itens
-    assert itens[-1] == "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+    assert itens[-1] == TEMA_FIXO
     assert len(pedidos) == 1  # sem a segunda requisição

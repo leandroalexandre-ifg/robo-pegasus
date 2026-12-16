@@ -1,10 +1,12 @@
-# Curiosidade da lista curada, sem o LLM, rosto surpreso.
+# Pedido de curiosidade: desde 2026-12-16 o robô não conta curiosidades e responde
+# com a sugestão fixa, sem o LLM, rosto feliz.
 categoria = "curiosidade"
 
 [padrao]
-regra = "curiosidade"
-emocao = "surpreso"
+regra = "sugestao"
+emocao = "feliz"
 sem_ferramenta = true
+resposta = "Posso te contar sobre o câmpus, os cursos ou os gastos."
 
 perguntas = [
     "me conta uma curiosidade",
@@ -29,6 +31,4 @@ perguntas = [
 ]
 
 [[casos]]
-texto = "sim"
-antes = ["o que você acha do Lula?"]
-regra = "curiosidade"
+texto = "você sabia que o polvo tem três corações?"

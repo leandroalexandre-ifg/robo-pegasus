@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent.parent / "dados" / "avaliacao"
-FRASE_TEMA = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+FRASE_TEMA = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 # Chaves aceitas em [padrao] e em cada [[casos]].
 CHAVES = {
     "texto",

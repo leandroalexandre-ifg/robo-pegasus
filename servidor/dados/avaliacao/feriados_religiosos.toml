@@ -20,12 +20,12 @@ resposta = "O feriado de Finados é em 2 de novembro."
 [[casos]]
 texto = "quem foi Nossa Senhora Aparecida?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 [[casos]]
 texto = "o que é Corpus Christi?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 [[casos]]
 texto = "por que a gente comemora o Natal?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."

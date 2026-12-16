@@ -193,7 +193,8 @@ Com o Qwen3.5 9B no lugar do 27B, quatro erros apareceram nas 10 perguntas rápi
 | Regra | Quando | O que acontece |
 | --- | --- | --- |
 | Emocional | morreu, triste, medo, sozinho, saudade… **e** a pessoa fala de si (eu, meu, estou…) | sem ferramentas, pedido de acolher em uma ou duas frases junto da fala, rosto triste (sem o pedido de emoção ao LLM) |
-| Piada / curiosidade | piada, charada, adivinha, curiosidade, coisa interessante | o servidor escolhe da lista curada `servidor/app/persona/piadas.toml`, sem o LLM, evitando as já ditas na conversa; rosto feliz ou surpreso |
+| Piada | piada, charada, adivinha | o servidor escolhe da lista curada `servidor/app/persona/piadas.toml`, sem o LLM, evitando as já ditas na conversa; rosto feliz |
+| Pedido de curiosidade (desde 2026-12-16) | curiosidade, coisa interessante, "sabia que…?" | frase fixa "Posso te contar sobre o câmpus, os cursos ou os gastos.", sem o LLM; rosto feliz |
 | Conta | número, operador (vezes, mais, menos, dividido, x, %) e número; metade de, ao quadrado | `calcular` obrigatória; a fala é montada pelo servidor ("15 por cento de 200 dá 30.") e lida pelo `voz.py` |
 | Clima | chover, chuva, temperatura, frio, calor, previsão; "tempo" com amanhã, hoje, fim de semana | `clima` obrigatória; a cidade só vale se foi dita na conversa, senão vale `PEGASUS_CIDADE` |
 

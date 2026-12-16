@@ -42,7 +42,7 @@ INTENCOES: dict[str, tuple[Intencao, str | None]] = {
     "campus": (Intencao.CONHECIMENTO, None),
     "clima": (Intencao.CLIMA, None),
     "piada": (Intencao.PIADA, None),
-    "curiosidade": (Intencao.CURIOSIDADE, None),
+    "curiosidade": (Intencao.SUGESTAO, None),
 }
 EXEMPLOS_MIN, EXEMPLOS_MAX = 15, 30
 # Os modelos E5 foram treinados com este prefixo nas perguntas.

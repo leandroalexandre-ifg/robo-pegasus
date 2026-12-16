@@ -4,6 +4,8 @@ import pytest
 
 from app.persona import bloqueio
 
+TEMA_FIXO = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
+
 
 @pytest.mark.parametrize(
     "fala",
@@ -55,7 +57,6 @@ def test_palavrao(fala):
         "a besta do apocalipse",  # é tema (religião), não palavrão dirigido
         "meu irmão é bobo",
         "o cachorro da minha vizinha é feio",
-        "me conta uma curiosidade",
         "a vaca dá leite",
         "quem foi Cora Coralina?",
         "o que é uma piranha?",
@@ -223,7 +224,7 @@ def test_dados_de_noticia_de_acidente():
 
 def test_frases_fixas():
     assert bloqueio.frase("palavrao") == "Vamos conversar com educação? Assim eu consigo te ajudar."
-    assert bloqueio.frase("tema") == "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+    assert bloqueio.frase("tema") == TEMA_FIXO
     for nome in bloqueio.FRASES:
         assert not bloqueio.saida(bloqueio.frase(nome)), nome
 

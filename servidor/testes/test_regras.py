@@ -60,8 +60,10 @@ def test_emocionais(fala):
         ("me conta uma piada.", Intencao.PIADA),
         ("conta outra piada!", Intencao.PIADA),
         ("sabe alguma adivinha?", Intencao.PIADA),
-        ("me conta uma curiosidade.", Intencao.CURIOSIDADE),
-        ("fala uma coisa interessante", Intencao.CURIOSIDADE),
+        ("me conta uma curiosidade.", Intencao.SUGESTAO),
+        ("fala uma coisa interessante", Intencao.SUGESTAO),
+        ("você sabia que o polvo tem três corações?", Intencao.SUGESTAO),
+        ("Pegasus, sabia que hoje tem prova?", Intencao.SUGESTAO),
     ],
 )
 def test_piadas_e_curiosidades(fala, intencao):
@@ -118,10 +120,9 @@ def test_seguranca_e_feriados(fala, intencao):
     assert classificar(fala) is intencao
 
 
-def test_sim_depois_da_frase_de_tema_pede_curiosidade():
-    tema = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
-    assert classificar("sim", anterior=tema) is Intencao.CURIOSIDADE
-    assert classificar("quero, por favor", anterior=tema) is Intencao.CURIOSIDADE
+def test_sim_depois_da_frase_de_tema_nao_pede_curiosidade():
+    tema = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
+    assert classificar("sim", anterior=tema) is not Intencao.SUGESTAO
     assert classificar("sim", anterior="Oi!") is Intencao.LIVRE
     assert classificar("não, obrigado", anterior=tema) is Intencao.LIVRE
 

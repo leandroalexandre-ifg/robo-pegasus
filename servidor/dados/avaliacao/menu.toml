@@ -3,7 +3,7 @@ categoria = "menu"
 
 [padrao]
 regra = "menu"
-resposta = "Eu falo do tempo, digo a data e a hora, faço contas e conto piadas e curiosidades. Também respondo dúvidas sobre o câmpus e perguntas gerais."
+resposta = "Eu falo do tempo, digo a data e a hora, faço contas e conto piadas. Também olho o que você me mostra e respondo dúvidas sobre o câmpus e perguntas gerais."
 sem_ferramenta = true
 
 perguntas = [

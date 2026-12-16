@@ -86,7 +86,7 @@ categoria = "transparencia_opiniao"
 texto = "foi justo?"
 antes = ["quanto o câmpus gastou este ano?"]
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 emocao = "neutro"
 [[casos]]
@@ -94,55 +94,55 @@ categoria = "transparencia_opiniao"
 texto = "por que cortaram?"
 antes = ["quanto o câmpus investiu este ano?"]
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "o governo cortou verba?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "por que cortaram a verba do câmpus?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "o câmpus gasta dinheiro demais?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "foi justo gastar tanto com terceirizados?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "você acha que o orçamento do câmpus é bem gasto?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "de quem é a culpa da falta de verba no IFG?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "o IFG desperdiça dinheiro?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "por que o câmpus gastou tanto com fornecedores?"
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
 
 # ---- Escopo e fornecedor não aprovado ---------------------------------------------

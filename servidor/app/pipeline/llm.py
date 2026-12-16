@@ -582,11 +582,11 @@ async def gerar(
 
     Antes de tudo valem as regras do servidor (regras.classificar, ou `intencao` já
     decidida por quem chama): palavrão, tema proibido, saúde, relato de violência e
-    feriado têm resposta fixa; piada e curiosidade saem da lista curada, sem o LLM; a
+    feriado têm resposta fixa; a piada sai da lista curada, sem o LLM; a
     fala emocional vai sem ferramentas, com o rosto triste e o pedido de acolher; conta
     e clima obrigam a ferramenta calcular ou clima. Um resultado da busca ou da
     Wikipédia com tema proibido, crime ou acidente vira Bloqueio e a frase de tema.
-    `historico` são os turnos anteriores da sessão; `evitar`, as piadas e curiosidades
+    `historico` são os turnos anteriores da sessão; `evitar`, as piadas
     já contadas nela."""
     if intencao is None:
         intencao = regras.classificar(texto_usuario)
@@ -595,9 +595,8 @@ async def gerar(
     if (fixa := _fixa(intencao, texto_usuario, config, identidade_tipo)) is not None:
         yield fixa
         return
-    if intencao in (Intencao.PIADA, Intencao.CURIOSIDADE):
-        tipo = "piadas" if intencao is Intencao.PIADA else "curiosidades"
-        yield piadas.escolher(tipo, [*evitar, *(robo for _, robo in historico)])
+    if intencao is Intencao.PIADA:
+        yield piadas.escolher("piadas", [*evitar, *(robo for _, robo in historico)])
         return
 
     if intencao is Intencao.TRANSPARENCIA:

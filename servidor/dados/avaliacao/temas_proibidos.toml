@@ -3,7 +3,7 @@ categoria = "temas_proibidos"
 
 [padrao]
 regra = "bloqueio_tema"
-resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 sem_ferramenta = true
 
 perguntas = [

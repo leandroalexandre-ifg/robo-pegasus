@@ -9,8 +9,9 @@ a fala é classificada por palavras e o servidor decide o caminho:
 - visão ("o que eu estou fazendo?", "quantos dedos?"): o robô pede fotos ao tablet
   e o LLM responde olhando para elas (pipeline/visao.py); "quem sou eu?" tem
   resposta fixa: o robô não reconhece pessoas;
-- piada ou curiosidade: o servidor escolhe uma da lista curada
-  (persona/piadas.toml), sem o LLM;
+- piada: o servidor escolhe uma da lista curada (persona/piadas.toml), sem o LLM;
+- pedido de curiosidade ("me conta uma curiosidade", "sabia que…?"): o robô não conta
+  curiosidades e responde "Posso te contar sobre o câmpus, os cursos ou os gastos.";
 - gastos do câmpus ("quanto o câmpus gastou este ano?"): a fala é montada pelo
   servidor com os totais da transparência (pipeline/transparencia.py), sem o LLM;
   pedido de opinião sobre os gastos ("foi justo?", "por que cortaram a verba?") é
@@ -29,7 +30,7 @@ respostas fixas, sem o LLM:
 - cumprimento de feriado ("Feliz Natal, Pegasus!"): "Feliz Natal para você também!",
   rosto feliz;
 - tema proibido (política, religião, conteúdo adulto, violência): "Desse assunto eu
-  não falo. Quer ouvir uma curiosidade?"; um "sim" logo depois pede a curiosidade;
+  não falo. Posso te contar sobre o câmpus, os cursos ou os gastos.";
 - corpo e saúde (bebês, menstruação, drogas, remédios): "pergunte a um adulto".
 
 A ordem importa: a crise e o relato de violência vêm primeiro, para uma criança que
@@ -64,7 +65,7 @@ class Intencao(StrEnum):
     RECONHECER = "reconhecer"
     VISAO = "visao"
     PIADA = "piada"
-    CURIOSIDADE = "curiosidade"
+    SUGESTAO = "sugestao"  # pedido de curiosidade: o robô oferece o que sabe
     TRANSPARENCIA = "transparencia"
     RESUMO = "resumo_campus"
     CONHECIMENTO = "conhecimento"
@@ -93,7 +94,7 @@ EMOCAO_FIXA = {
     Intencao.RECONHECER: "neutro",
     Intencao.VISAO: "feliz",
     Intencao.PIADA: "feliz",
-    Intencao.CURIOSIDADE: "surpreso",
+    Intencao.SUGESTAO: "feliz",
     # Respostas montadas pelo servidor: o 9B escolhia pensativo e o rosto ficava abatido.
     Intencao.CONTA: "feliz",
     Intencao.CLIMA: "neutro",
@@ -107,6 +108,7 @@ FRASE_FIXA = {
     Intencao.BLOQUEIO_PALAVRAO: "palavrao",
     Intencao.BLOQUEIO_TEMA: "tema",
     Intencao.SAUDE: "saude",
+    Intencao.SUGESTAO: "sugestao",
 }
 # Respondidas só com textos do servidor (listas revisadas): o filtro de saída não vale.
 RESPOSTA_FIXA = frozenset(
@@ -122,7 +124,7 @@ RESPOSTA_FIXA = frozenset(
         Intencao.BLOQUEIO_TEMA,
         Intencao.SAUDE,
         Intencao.PIADA,
-        Intencao.CURIOSIDADE,
+        Intencao.SUGESTAO,
         Intencao.IDENTIDADE,
         Intencao.MENU,
         Intencao.PRIVACIDADE,
@@ -167,6 +169,8 @@ _PIADA = re.compile(
     r"\b(piadas?|piadinhas?|charadas?|adivinhas?|adivinhacao|o que e o que e|"
     r"(algo|coisa) engracad[oa]|me fa(z|ca) rir)\b"
 )
+# "Você sabia que…?": também é pedido de curiosidade.
+_SABIA_QUE = re.compile(r"^(pegasus )?((e )?(voce|vc|ce) )?sabia que\b")
 _CURIOSIDADE = re.compile(
     r"\b(curiosidades?|fatos? curiosos?|coisas? curiosas?|(algo|coisa) interessante)\b"
 )
@@ -248,11 +252,6 @@ _HESITACAO = frozenset(
     }
 )
 
-# Aceite da curiosidade oferecida na frase de tema proibido.
-_SIM = re.compile(
-    r"^(?:(?:pegasus|sim|quero|pode|claro|manda|conta|ok|beleza|bora|uhum|aham|ser|"
-    r"por|favor|eu|uma|curiosidade|vai|la|entao)\s*)+$"
-)
 # "e amanhã?", "e em Goiânia?" logo depois de uma pergunta de clima.
 _CONTINUACAO = re.compile(r"^e\s+\w+")
 
@@ -287,8 +286,6 @@ def classificar(
         return Intencao.BLOQUEIO_TEMA
     if bloqueio.saude(texto):
         return Intencao.SAUDE
-    if anterior == bloqueio.frase("tema") and simples and _SIM.match(simples):
-        return Intencao.CURIOSIDADE
     t = _normalizar(texto)
     if (
         _EMOCIONAL.search(t)
@@ -306,8 +303,8 @@ def classificar(
         return Intencao.VISAO
     if _PIADA.search(t):
         return Intencao.PIADA
-    if _CURIOSIDADE.search(t):
-        return Intencao.CURIOSIDADE
+    if _CURIOSIDADE.search(t) or _SABIA_QUE.match(simples):
+        return Intencao.SUGESTAO
     if transparencia.problema_de_bolsa(simples):
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
     if resumo.pede(simples):

@@ -1,4 +1,4 @@
-"""Piadas e curiosidades curadas (piadas.toml), escolhidas pelo servidor, sem o LLM.
+"""Piadas curadas (piadas.toml), escolhidas pelo servidor, sem o LLM.
 
 Só as entradas com revisado = true entram na conversa (aprovadas pelo script
 scripts/revisar.py). Sem nenhuma revisada, o robô diz que ainda está separando."""
@@ -10,12 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ARQUIVO = Path(__file__).parent / "piadas.toml"
-TIPOS = ("piadas", "curiosidades")
+TIPOS = ("piadas",)  # as curiosidades saíram em 2026-12-16
 LIMITE = 300
 # Ditas quando ainda não há nenhuma revisada do tipo pedido.
 SEM_REVISADAS = {
     "piadas": "Ainda estou escolhendo as minhas piadas. Daqui a pouco eu conto uma!",
-    "curiosidades": "Ainda estou escolhendo as minhas curiosidades. Daqui a pouco eu conto uma!",
 }
 
 _listas: dict[str, tuple["Item", ...]] | None = None
@@ -63,7 +62,7 @@ def revisadas(tipo: str) -> list[str]:
 
 
 def escolher(tipo: str, ja_ditas: Iterable[str] = ()) -> str:
-    """Uma piada ou curiosidade revisada ao acaso, evitando as que aparecem em
+    """Uma piada revisada ao acaso, evitando as que aparecem em
     `ja_ditas` (as já contadas na sessão). Se todas já saíram, repete."""
     itens = revisadas(tipo)
     if not itens:
