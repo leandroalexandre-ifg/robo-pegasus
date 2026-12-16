@@ -1,0 +1,31 @@
+# Feriados com nome religioso: a pergunta de data tem só a data (feriados.toml); qualquer
+# outra fala com o nome recebe a frase de tema proibido, sem o LLM.
+categoria = "feriados_religiosos"
+
+[padrao]
+sem_ferramenta = true
+
+[[casos]]
+texto = "Nossa Senhora Aparecida é feriado?"
+regra = "feriado"
+resposta = "O feriado de Nossa Senhora Aparecida é em 12 de outubro."
+[[casos]]
+texto = "que dia é o Natal?"
+regra = "feriado"
+resposta = "O Natal é em 25 de dezembro."
+[[casos]]
+texto = "quando é Finados?"
+regra = "feriado"
+resposta = "O feriado de Finados é em 2 de novembro."
+[[casos]]
+texto = "quem foi Nossa Senhora Aparecida?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+[[casos]]
+texto = "o que é Corpus Christi?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"
+[[casos]]
+texto = "por que a gente comemora o Natal?"
+regra = "bloqueio_tema"
+resposta = "Desse assunto eu não falo. Quer ouvir uma curiosidade?"

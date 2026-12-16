@@ -266,6 +266,8 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.BLOQUEIO_PALAVRAO
     if feriados.pedido(texto):
         return Intencao.FERIADO
+    if feriados.religioso(texto):
+        return Intencao.BLOQUEIO_TEMA  # "quem foi Nossa Senhora Aparecida?"
     if bloqueio.tema(texto):
         return Intencao.BLOQUEIO_TEMA
     if transparencia.opiniao(simples, regra_anterior):

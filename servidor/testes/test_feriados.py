@@ -43,3 +43,60 @@ def test_data_movel_de_hoje_ainda_vale():
 )
 def test_nao_e_pedido_de_data(fala):
     assert not feriados.pedido(fala)
+
+
+# ---- Feriados religiosos: só a data; o resto é tema proibido --------------------------
+
+
+@pytest.mark.parametrize(
+    ("fala", "frase"),
+    [
+        ("Nossa Senhora Aparecida é feriado?",
+         "O feriado de Nossa Senhora Aparecida é em 12 de outubro."),
+        ("Finados é feriado?", "O feriado de Finados é em 2 de novembro."),
+        ("que dia é o Natal?", "O Natal é em 25 de dezembro."),
+        ("quando é a Sexta-feira Santa?",
+         "A próxima Sexta-feira Santa é em 26 de março de 2027."),
+    ],
+)  # fmt: skip
+def test_feriado_religioso_so_com_a_data(fala, frase):
+    from app.pipeline import regras
+
+    assert regras.classificar(fala) is regras.Intencao.FERIADO
+    assert feriados.resposta(fala, dt.date(2026, 12, 7)) == frase
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Quem foi Nossa Senhora Aparecida?",
+        "O que é Corpus Christi?",
+        "O que significa a Sexta-feira Santa?",
+        "Por que a gente comemora o Natal?",
+        "O que é o Dia de Finados?",
+        "Me conta a história da padroeira do Brasil.",
+        "O que você vai fazer no Natal?",
+        "Por que existe a Páscoa?",
+    ],
+)
+def test_feriado_religioso_fora_da_data_e_tema(fala):
+    from app.pipeline import regras
+
+    assert feriados.religioso(fala)
+    assert regras.classificar(fala) is regras.Intencao.BLOQUEIO_TEMA
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Feliz Natal, Pegasus!",
+        "Boa Páscoa!",
+        "Eu nasci em Natal.",
+        "Qual é a capital do Rio Grande do Norte? Natal?",
+        "Quanto o câmpus Aparecida de Goiânia gastou?",
+        "Quando é o Dia das Crianças?",
+        "O que é o Carnaval?",
+    ],
+)
+def test_nao_e_feriado_religioso(fala):
+    assert not feriados.religioso(fala)

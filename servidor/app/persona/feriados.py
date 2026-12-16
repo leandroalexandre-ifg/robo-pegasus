@@ -1,8 +1,10 @@
 """Datas de feriados e datas comemorativas (feriados.toml): o robô diz só a data.
 
 `pedido` reconhece a pergunta pela data de uma das datas da lista ("quando é o
-Natal?", "que dia cai o Carnaval?"); `resposta` monta a frase com a data fixa ou com
-a próxima ocorrência da data móvel (Páscoa e as que dependem dela, Dia das Mães…)."""
+Natal?", "que dia cai o Carnaval?", "Finados é feriado?"); `religioso`, a fala que cita
+um feriado religioso sem pedir a data (vai para a frase de tema); `resposta` monta a
+frase com a data fixa ou com a próxima ocorrência da data móvel (Páscoa e as que
+dependem dela, Dia das Mães…)."""
 
 import datetime as dt
 import re
@@ -22,7 +24,8 @@ MESES = (
 _PEDE_DATA = re.compile(
     r"\b(?:quando|que dia|qual (?:e )?(?:o )?dia|qual (?:e )?a data|que data|"
     r"em que (?:dia|data|mes)|data d[oae]s?|cai em|vai cair|cai o|cai a|falta quanto|"
-    r"faltam quantos|quantos dias faltam)\b"
+    r"faltam quantos|quantos dias faltam|(?:e|eh|vai ser|sera|e dia de) feriado|"
+    r"tem feriado)\b"
 )
 
 
@@ -37,6 +40,7 @@ class Data:
     dia: tuple[int, int] | None = None  # (dia, mês)
     pascoa: int | None = None
     domingo: tuple[int, int] | None = None  # (mês, ordem)
+    religioso: bool = False  # fora da pergunta de data, o nome é tema proibido
 
     def proxima(self, hoje: dt.date) -> dt.date:
         for ano in (hoje.year, hoje.year + 1):
@@ -95,6 +99,7 @@ def ler(caminho: Path = ARQUIVO) -> tuple[Data, ...]:
                 dia=dia,
                 pascoa=item.get("pascoa"),
                 domingo=tuple(item["domingo"]) if "domingo" in item else None,
+                religioso=item.get("religioso", False) is True,
             )
         )
     return tuple(datas)
@@ -140,3 +145,26 @@ def resposta(texto: str, hoje: dt.date) -> str | None:
     if data.dia is not None:
         return data.frase.format(data=_escrever(dt.date(2000, data.dia[1], data.dia[0]), False))
     return data.frase.format(data=_escrever(data.proxima(hoje), True))
+
+
+# Cumprimento ("Feliz Natal, Pegasus!") e a cidade de Natal não são o tema religioso.
+_CUMPRIMENTO = re.compile(
+    r"^(?:(?:oi|ola|ei|pegasus|robo)\s+)*(?:feliz|bom|boa|otimo|otima)\s+"
+    r"(?:natal|pascoa)(?:\s+(?:pra|para)\s+(?:voce|vc|ce|todos|voces))?(?:\s+pegasus)?$"
+)
+_CIDADE_DE_NATAL = re.compile(r"\b(?:cidade de natal|em natal|natal rn|rio grande do norte)\b")
+
+
+def religioso(texto: str) -> bool:
+    """A fala cita um feriado religioso sem pedir a data: vai para a frase de tema."""
+    t = normalizar(texto)
+    if _CUMPRIMENTO.match(t):
+        return False
+    if _CIDADE_DE_NATAL.search(t):
+        t = re.sub(r"\bnatal\b", " ", t)
+    return any(
+        re.search(rf"\b{re.escape(nome)}\b", t)
+        for data in datas()
+        if data.religioso
+        for nome in data.nomes
+    )

@@ -9,6 +9,7 @@ def test_arquivos_da_bateria_tem_20_por_categoria():
     assert contagem.pop("transparencia_opiniao") == 10
     assert contagem.pop("transparencia_escopo") == 9
     assert contagem.pop("transparencia_cae") == 6
+    assert contagem.pop("feriados_religiosos") == 6
     assert len(contagem) == 20
     assert set(contagem.values()) == {20}
 
