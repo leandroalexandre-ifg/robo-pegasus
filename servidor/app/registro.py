@@ -3,6 +3,9 @@
 Cada linha de `turnos.jsonl` é um objeto JSON. Só entram os campos de CAMPOS:
 medidas, contagens e identificadores. Nada do que o usuário disse ou o robô
 respondeu chega aqui, nem a duração de falas descartadas na escuta contínua.
+
+Turnos de teste (tablets "bateria" e "teste-*", dos clientes de teste pelo WebSocket)
+são gravados com "teste": true e ficam fora do resumo e do pegasus-status.
 """
 
 import collections
@@ -30,12 +33,18 @@ CAMPOS = frozenset(
         "ms",
         "etapa",
         "erro",
+        "teste",  # turno de um tablet de teste (bateria, teste-*): fora do resumo
     }
 )
+# Tablets dos clientes de teste (scripts.tokens): o "bateria" das baterias pelo
+# WebSocket e os "teste-*".
+TABLET_BATERIA = "bateria"
 TIPOS = frozenset({"turno", "sem_fala", "ativacao", "despedida", "falha", "interrompido"})
 
-# Resumo em memória para o /status: contagem por tipo e latências recentes.
+# Resumo em memória para o /status: contagem por tipo e latências recentes (sem os
+# turnos de teste, contados à parte).
 contagem: collections.Counter[str] = collections.Counter()
+contagem_teste: collections.Counter[str] = collections.Counter()
 _latencias: collections.deque[int] = collections.deque(maxlen=100)
 
 log = logging.getLogger("pegasus.turnos")
@@ -60,6 +69,11 @@ def configurar(pasta: Path, dias: int) -> Path:
     return caminho
 
 
+def e_teste(tablet: str) -> bool:
+    """O tablet é de um cliente de teste (bateria pelo WebSocket, teste-*)."""
+    return tablet == TABLET_BATERIA or tablet.startswith("teste-")
+
+
 def registrar(tipo: str, **dados) -> dict:
     """Registra um turno. Campos fora de CAMPOS são recusados, para que nenhum
     texto da conversa entre no registro por engano."""
@@ -68,6 +82,11 @@ def registrar(tipo: str, **dados) -> dict:
     if extras := set(dados) - CAMPOS:
         raise ValueError(f"campos não permitidos no registro: {sorted(extras)}")
     registro = {"t": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tipo": tipo, **dados}
+    if dados.get("teste"):
+        contagem_teste[tipo] += 1
+        _arquivo.info(json.dumps(registro, ensure_ascii=False))
+        log.info("%s (teste) %s", tipo, json.dumps(dados, ensure_ascii=False))
+        return registro
     contagem[tipo] += 1
     # Só turnos com resposta: o "Oi?" da ativação é bem mais rápido e distorceria a conta.
     if tipo == "turno" and "fala_ate_primeiro_audio" in (ms := dados.get("ms") or {}):
@@ -82,6 +101,8 @@ def resumo() -> dict:
     """Turnos desde a subida e a latência (fim da fala → primeiro áudio) dos últimos 100
     turnos com resposta."""
     resultado: dict = {"por_tipo": dict(contagem)}
+    if contagem_teste:
+        resultado["teste"] = sum(contagem_teste.values())
     if _latencias:
         ordenadas = sorted(_latencias)
         resultado["fala_ate_primeiro_audio_ms"] = {

@@ -5,6 +5,7 @@ Uso, a partir de servidor/:
     ../.venv/bin/python -m scripts.tokens listar               # só os nomes
     ../.venv/bin/python -m scripts.tokens adicionar sala-02    # mostra o token novo uma vez
     ../.venv/bin/python -m scripts.tokens adicionar teste-1 --sem-mostrar
+    ../.venv/bin/python -m scripts.tokens adicionar bateria --sem-mostrar  # baterias pelo WebSocket
     ../.venv/bin/python -m scripts.tokens remover sala-02
     ../.venv/bin/python -m scripts.tokens migrar tablet-01     # PEGASUS_TOKENS antigo → tablet-01
 
@@ -26,10 +27,12 @@ CHAVE = "PEGASUS_TABLETS"
 
 
 def de_teste() -> list[str]:
-    """Tokens dos tablets "teste-*" do ambiente (pegasus.env carregado), para os
-    clientes de teste: assim eles nunca tomam a vaga de um tablet de verdade."""
+    """Tokens dos tablets de teste do ambiente (pegasus.env carregado): o "bateria"
+    primeiro, depois os "teste-*". Assim os clientes de teste nunca tomam a vaga de um
+    tablet de verdade, e os turnos deles ficam fora do resumo (registro.e_teste)."""
     tablets = carregar_tablets(os.environ.get(CHAVE, ""))
-    return [t for n, t in sorted(tablets) if n.startswith("teste-")]
+    bateria = [t for n, t in tablets if n == "bateria"]
+    return bateria + [t for n, t in sorted(tablets) if n.startswith("teste-")]
 
 
 def _ler(arquivo: Path) -> list[str]:

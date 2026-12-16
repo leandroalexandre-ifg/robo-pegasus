@@ -13,7 +13,9 @@ só o áudio, como um microfone sempre aberto. Cada WAV é uma fala; uma fala se
 "Pegasus" não recebe resposta nenhuma ("descartada").
 
 Vários WAVs são turnos da mesma conexão (a memória da sessão vale entre eles).
-O token vem de PEGASUS_TOKEN ou, na falta dele, do tablet teste-* de PEGASUS_TABLETS.
+O token vem de PEGASUS_TOKEN ou, na falta dele, do tablet "bateria" (ou de um teste-*) de
+PEGASUS_TABLETS: os turnos desses tablets ficam marcados como teste no registro, fora do
+resumo e do pegasus-status.
 """
 
 import argparse
@@ -41,7 +43,7 @@ def ms(segundos: float | None) -> str:
 def ler_token() -> str:
     token = os.environ.get("PEGASUS_TOKEN") or next(iter(tokens.de_teste()), "")
     if not token.strip():
-        sys.exit("Defina PEGASUS_TOKEN ou crie um tablet teste-1 (python -m scripts.tokens).")
+        sys.exit("Defina PEGASUS_TOKEN ou crie o tablet bateria (python -m scripts.tokens).")
     return token.strip()
 
 

@@ -97,12 +97,15 @@ titulo "Turnos de hoje ($PASTA_LOG/turnos.jsonl)"
 python3 - "$PASTA_LOG/turnos.jsonl" <<'EOF'
 import collections, json, statistics, sys, time
 hoje = time.strftime("%Y-%m-%d")
-tipos, lat = collections.Counter(), []
+tipos, lat, testes = collections.Counter(), [], 0
 try:
     with open(sys.argv[1]) as f:
         for linha in f:
             r = json.loads(linha)
             if not r["t"].startswith(hoje):
+                continue
+            if r.get("teste"):  # bateria e clientes de teste: fora da conta
+                testes += 1
                 continue
             tipos[r["tipo"]] += 1
             if r["tipo"] == "turno" and "fala_ate_primeiro_audio" in r["ms"]:
@@ -111,6 +114,8 @@ except FileNotFoundError:
     print("sem registro ainda")
     sys.exit()
 print(", ".join(f"{n} {t}" for t, n in sorted(tipos.items())) or "nenhum turno hoje")
+if testes:
+    print(f"(mais {testes} turnos de teste, fora da conta)")
 if lat:
     lat.sort()
     print(f"fim da fala → 1º áudio: mediana {round(statistics.median(lat))} ms, "

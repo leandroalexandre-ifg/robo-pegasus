@@ -37,3 +37,8 @@ def test_migrar_o_token_antigo(tmp_path, capsys):
     assert _tablets(env) == (("tablet-01", ANTIGO),)
     assert "PEGASUS_TOKENS" not in env.read_text()
     assert ANTIGO not in capsys.readouterr().out
+
+
+def test_clientes_de_teste_usam_a_bateria_primeiro(monkeypatch):
+    monkeypatch.setenv(tokens.CHAVE, f"tablet-01:{ANTIGO}a,teste-1:{ANTIGO}b,bateria:{ANTIGO}c")
+    assert tokens.de_teste() == [f"{ANTIGO}c", f"{ANTIGO}b"]

@@ -718,6 +718,7 @@ class Sessao:
                 "regra": str(turno.regra),
                 "ms": ms,
             }
+            | ({"teste": True} if registro.e_teste(self.device_id) else {})
             | ({"bloqueio": turno.bloqueio} if turno.bloqueio else {})
             | self._sentido(turno)
             | self._ferramentas(turno)
