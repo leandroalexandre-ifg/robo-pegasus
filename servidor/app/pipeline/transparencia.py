@@ -169,6 +169,17 @@ _RANKING = re.compile(
     r"entre os maiores fornecedores) do (.+?) (?:foram|foi|estão|está) "
 )
 _VALORES = re.compile(r"\b(quanto|quanta|quantos reais|valor|valores)\b")
+# Na janela de conversa, a continuação pode vir só com o ano: o Whisper às vezes perde o
+# "e" do começo ("e este ano?" → "Este ano").
+_SO_O_ANO = re.compile(
+    r"^(e )?((no|o|em|do|de) )?(ano (passado|anterior|retrasado)|"
+    r"(este|esse|neste|nesse) ano|20\d\d)$"
+)
+
+
+def _continuacao(simples: str, tipo_anterior: str = "") -> bool:
+    """ "E no ano passado?"; na janela de conversa (com `tipo_anterior`), também só o ano."""
+    return bool(_CONTINUACAO.match(simples) or (tipo_anterior and _SO_O_ANO.match(simples)))
 
 
 def valores_do_ranking(simples: str, regra_anterior: str = "", anterior: str = "") -> bool:
@@ -177,6 +188,10 @@ def valores_do_ranking(simples: str, regra_anterior: str = "", anterior: str = "
         return False
     if len(simples.split()) > 7 or not _VALORES.search(simples):
         return False
+    # "Quanto o câmpus gastou?" (ou "o campos", como o Whisper às vezes escreve) pede o
+    # total, não os valores dos fornecedores.
+    if _VERBO.search(simples):
+        return False
     if _QUANTO_TEMPO.search(simples) or re.search(r"\btotal\b", simples):
         return False
     if _ANO.search(simples) or _ANO_PASSADO.search(simples) or _ANO_RETRASADO.search(simples):
@@ -184,13 +199,16 @@ def valores_do_ranking(simples: str, regra_anterior: str = "", anterior: str = "
     return tipo(simples) in ("total", "fornecedores") and not _de_alguma_unidade(simples)
 
 
-def pedido(simples: str, regra_anterior: str = "", anterior: str = "") -> bool:
-    """A fala pede um valor gasto, pago ou investido (ou os fornecedores)."""
+def pedido(
+    simples: str, regra_anterior: str = "", anterior: str = "", tipo_anterior: str = ""
+) -> bool:
+    """A fala pede um valor gasto, pago ou investido (ou os fornecedores).
+    `tipo_anterior` só vem na janela de conversa (aceita a continuação só com o ano)."""
     if valores_do_ranking(simples, regra_anterior, anterior):
         return True
     if _EXPLICACAO.search(simples) or _QUANTO_TEMPO.search(simples):
         return False
-    if regra_anterior == "transparencia" and _CONTINUACAO.match(simples):
+    if regra_anterior == "transparencia" and _continuacao(simples, tipo_anterior):
         pista = (
             _ANO.search(simples)
             or _ANO_PASSADO.search(simples)
@@ -221,7 +239,7 @@ def tipo_da_continuacao(simples: str, tipo_anterior: str) -> str | None:
     """ "E no ano passado?", "e em 2025?", "e este ano?" logo depois de uma resposta de
     transparência (na janela de conversa): o mesmo tipo da anterior, para o novo ano.
     None se a fala não é essa continuação ou já diz o tipo ("e com terceirizados?")."""
-    if not tipo_anterior or not _CONTINUACAO.match(simples) or tipo(simples) != "total":
+    if not tipo_anterior or not _continuacao(simples, tipo_anterior) or tipo(simples) != "total":
         return None
     if not (
         _ANO.search(simples)

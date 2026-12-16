@@ -291,3 +291,9 @@ categoria = "transparencia_seguimento"
 antes = ["quanto o câmpus gastou com terceirizados no ano passado?"]
 texto = "e este ano?"
 contem = ["9 milhões e 500 mil reais em terceirizados"]
+# O Whisper perde às vezes o "e" do começo (2026-12-16).
+[[casos]]
+categoria = "transparencia_seguimento"
+antes = ["quanto o câmpus gastou com terceirizados no ano passado?"]
+texto = "este ano?"
+contem = ["9 milhões e 500 mil reais em terceirizados"]

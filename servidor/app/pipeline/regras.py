@@ -253,7 +253,9 @@ _SIM = re.compile(
 _CONTINUACAO = re.compile(r"^e\s+\w+")
 
 
-def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Intencao:
+def classificar(
+    texto: str, anterior: str = "", regra_anterior: str = "", tipo_anterior: str = ""
+) -> Intencao:
     """A intenção da fala. `anterior` é a última resposta do robô e `regra_anterior`, a
     intenção da fala anterior, na mesma conversa."""
     simples = bloqueio.normalizar(texto)
@@ -304,7 +306,7 @@ def classificar(texto: str, anterior: str = "", regra_anterior: str = "") -> Int
         return Intencao.CURIOSIDADE
     if transparencia.problema_de_bolsa(simples):
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
-    if transparencia.pedido(simples, regra_anterior, anterior):
+    if transparencia.pedido(simples, regra_anterior, anterior, tipo_anterior):
         return Intencao.TRANSPARENCIA
     if assunto.e_do_campus(texto):
         return Intencao.CONHECIMENTO

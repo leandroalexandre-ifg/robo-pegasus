@@ -476,6 +476,8 @@ def test_quanto_so_vale_logo_depois_do_ranking():
     assert not tp.valores_do_ranking("e quanto no ano passado", t, ranking)
     assert not tp.valores_do_ranking("quanto foi o total", t, ranking)
     assert not tp.valores_do_ranking("quanto tempo falta pro intervalo", t, ranking)
+    # O Whisper ouviu "campos" (2026-12-16): com o verbo de gasto, é o total.
+    assert not tp.valores_do_ranking("quanto o campos gastou", t, ranking)
     assert regras.classificar("quanto?", total, t) is not Intencao.TRANSPARENCIA
 
 
@@ -519,13 +521,25 @@ def test_continuacao_herda_o_tipo(dados, tipo_anterior, esperado):
         assert r.texto == esperado
 
 
-def test_continuacao_e_este_ano(dados):
+@pytest.mark.parametrize("fala", ["e este ano", "este ano", "neste ano"])
+def test_continuacao_e_este_ano(dados, fala):
     con, pasta = dados
     d = transparencia.definicoes()
-    r = tp.montar("e este ano", con, d, {}, HOJE, 45, "", "terceirizados")
+    r = tp.montar(fala, con, d, {}, HOJE, 45, "", "terceirizados")
     assert r.texto == (
         "O câmpus Inhumas pagou 9 milhões e 500 mil reais em terceirizados até dezembro de 2026."
     )
+
+
+def test_so_o_ano_vale_so_na_janela():
+    # O Whisper perdeu o "e" de "e este ano?" (2026-12-16).
+    t = "transparencia"
+    assert regras.classificar("Este ano", "", t, "terceirizados") is Intencao.TRANSPARENCIA
+    assert regras.classificar("No ano passado.", "", t, "custeio") is Intencao.TRANSPARENCIA
+    assert regras.classificar("Em 2025?", "", t, "total") is Intencao.TRANSPARENCIA
+    # Fora da janela (sem o tipo anterior), como antes.
+    assert regras.classificar("Este ano", "", t) is not Intencao.TRANSPARENCIA
+    assert not tp.pedido("este ano foi bom", t, "", "custeio")
 
 
 def test_continuacao_fora_da_janela_e_a_de_antes(dados):

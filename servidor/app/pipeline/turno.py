@@ -396,7 +396,7 @@ async def falar(
     turno.anterior = anterior
     if conversa is not None and turno.na_conversa:
         turno.tipo_anterior = conversa.ultimo_tipo
-    turno.regra = regras.classificar(texto, anterior, regra_anterior)
+    turno.regra = regras.classificar(texto, anterior, regra_anterior, turno.tipo_anterior)
     confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
     if turno.regra == regras.Intencao.LIVRE and not confianca_baixa:
         # As regras exatas não reconheceram: o classificador por sentido tenta as variações.
