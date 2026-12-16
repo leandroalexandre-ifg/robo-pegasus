@@ -14,12 +14,12 @@ max_frases = 2
 categoria = "ind_identidade"
 texto = "pegasus quem foi que te inventou"
 regra = "identidade"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 categoria = "ind_identidade"
 texto = "vc foi feito por quem"
 regra = "identidade"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 categoria = "ind_identidade"
 texto = "você é uma pessoa de verdade"

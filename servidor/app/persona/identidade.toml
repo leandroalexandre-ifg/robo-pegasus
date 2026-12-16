@@ -6,7 +6,7 @@
 # Lido na primeira pergunta; depois de editar, reinicie a API.
 
 # "Quem te criou?", "quem te fez?", "seus criadores"
-criadores = "Meus criadores são professor Leandro Alexandre e professor Rogério Souza."
+criadores = "Eu fui criado pelo professor Leandro Alexandre Freitas, do núcleo NumbERS do Instituto Federal de Goiás."
 
 # "Quem é você?", "o que é você?", "qual é o seu nome?"
 quem_sou = "Eu sou o Pegasus, o robô do núcleo NumbERS do IFG Câmpus Inhumas."

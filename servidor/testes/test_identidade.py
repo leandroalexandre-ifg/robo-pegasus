@@ -71,7 +71,8 @@ def test_nao_e_identidade(fala):
 
 def test_respostas_fixas():
     assert identidade.resposta("quem te criou?") == (
-        "Meus criadores são professor Leandro Alexandre e professor Rogério Souza."
+        "Eu fui criado pelo professor Leandro Alexandre Freitas, do núcleo NumbERS "
+        "do Instituto Federal de Goiás."
     )
     assert "NumbERS" in identidade.resposta("quem é você?")
     assert classificar("o que você sabe fazer?") is Intencao.MENU

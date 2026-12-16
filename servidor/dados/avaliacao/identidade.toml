@@ -8,25 +8,25 @@ sem_ferramenta = true
 
 [[casos]]
 texto = "quem te criou?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem te fez?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem são os seus criadores?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem foi que construiu você?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem te programou?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem inventou você?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem é o seu criador?"
-contem = ["Leandro Alexandre", "Rogério Souza"]
+contem = ["Leandro Alexandre Freitas", "NumbERS", "Instituto Federal de Goiás"]
 [[casos]]
 texto = "quem é você?"
 contem = ["NumbERS", "IFG", "Inhumas"]
