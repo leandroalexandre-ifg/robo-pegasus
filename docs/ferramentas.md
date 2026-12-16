@@ -2,6 +2,17 @@
 
 Resumo do funcionamento em `CLAUDE.md` ("Ferramentas de internet do LLM"); código em `servidor/app/ferramentas/`.
 
+## "custeio" no vocabulário do Whisper (2026-12-16)
+
+Na bateria ao vivo, "quanto o câmpus gastou com custeio?" foi transcrita uma vez como "gasta o concurso". Medição como a de 2026-12-09: o mesmo áudio do Piper (447 frases das baterias, 2 sínteses cada, 894 áudios), transcrito pelo faster-whisper na CPU (int8) com os dois `initial_prompt`, e a regra conferida em cada transcrição.
+
+| Prompt | Regra certa |
+| --- | --- |
+| `robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus` | 838 de 894 |
+| `…, câmpus, custeio` | 839 de 894 |
+
+Uma melhora ("quem te programou?", antes ouvida como "que a gente programou.") e nenhuma piora; as outras diferenças são só de pontuação ou de palavras que não mudam a regra. As duas sínteses de "gastou com custeio" saíram certas com os dois prompts (a voz sintética não reproduz o erro da bateria ao vivo). "custeio" ficou no `WHISPER_PROMPT`. Resultado em `~/avaliacao/prompt_custeio_20261216.json` no servidor.
+
 ## Resumo do câmpus (2026-12-16)
 
 "O que você sabe do câmpus?" tem resposta montada pelo servidor (`pipeline/resumo.py`), em até 4 frases e 15 s de áudio. A duração foi medida com a voz faber-medium no ritmo normal, pela bateria (`max_audio_s`, que soma o PCM de cada frase):

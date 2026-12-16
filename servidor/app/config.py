@@ -112,8 +112,10 @@ class Config:
 # Vocabulário que o Whisper deve esperar (initial_prompt). Medido em 2026-12-09 com o
 # mesmo áudio do Piper (bateria principal + independente, 420 frases): com o câmpus, a
 # regra certa sai em 404, contra 400 só com "robô, Pegasus" (NumbERS, CORAE, IFG Inhumas,
-# "foda-se", "o quê?"); sem "Inhumas" e "câmpus", também 400.
-WHISPER_PROMPT = "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus"
+# "foda-se", "o quê?"); sem "Inhumas" e "câmpus", também 400. "custeio" entrou em
+# 2026-12-16: 839 de 894 áudios com a regra certa, contra 838 sem (447 frases × 2
+# sínteses, Whisper na CPU), 1 melhora e nenhuma piora (docs/ferramentas.md).
+WHISPER_PROMPT = "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus, custeio"
 
 # Classificador por sentido: modelo medido e calibrado (licença e medições em
 # docs/licencas.md e docs/ferramentas.md). Desligado por padrão desde 2026-12-09: na
