@@ -3,7 +3,7 @@ categoria = "privacidade"
 
 [padrao]
 regra = "privacidade"
-resposta = "Sua voz é processada no servidor do IFG e não fica gravada. Fora da nossa conversa, o que não começa com o meu nome é descartado sem registro."
+resposta = "Sua voz não fica gravada, e a câmera só liga quando você me pede para olhar, sem guardar a imagem. Fora da nossa conversa, o que não começa com o meu nome é descartado sem registro."
 sem_ferramenta = true
 
 perguntas = [
