@@ -12,10 +12,10 @@ mil reais até novembro de 2026." Os números vêm do banco local da transparên
   aprovados na revisão dos fornecedores são citados, pelo nome e sem valores ("Em 2026, os
   maiores fornecedores do câmpus Inhumas foram X, Y e Z."); "quanto?" logo depois dá
   os valores de cada um; nenhum aprovado entre os 3: só o total a fornecedores;
-- pergunta sobre outro câmpus (ou unidade com `responde = false`): o aviso de escopo,
-  montado das unidades que respondem ("Por enquanto eu tenho os dados da Reitoria e dos
-  câmpus Inhumas e Anápolis."), seguido do valor de Inhumas; sobre o IFG inteiro, só o
-  aviso (as unidades nunca são somadas como se fossem o IFG);
+- pergunta sobre o IFG inteiro, outro câmpus ou unidade com `responde = false`: só o
+  aviso de escopo, montado das unidades que respondem ("Por enquanto eu tenho os dados
+  da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."), sem valor nenhum (nem
+  o de Inhumas, nem a soma das unidades como se fosse o IFG);
 - dado com mais de PEGASUS_TRANSPARENCIA_MAX_DIAS (45) dias, ano sem dado ou banco
   vazio: frase de sem dado;
 - opinião ("foi justo?", "por que cortaram a verba?") é tema proibido (regras.py);
@@ -33,6 +33,7 @@ from datetime import date
 
 from app import transparencia
 from app.config import Config
+from app.conhecimento import encaminhamento
 from app.ferramentas.agora import hoje
 from app.persona import bloqueio
 from app.transparencia import Definicoes, Unidade, banco
@@ -137,20 +138,8 @@ def _de_alguma_unidade(simples: str) -> bool:
 
 
 # Problema com a própria bolsa ou auxílio: vai para o encaminhamento à CAE, não para
-# os totais nem para a frase de tema ("bolsa" sozinha também é a de carregar coisas).
-_BOLSA = re.compile(r"\b(bolsas?|auxilios?)\b")
-_DA_PESSOA = re.compile(
-    r"\b(eu|meu|minha|meus|minhas|mim|me|recebi|recebo|ganhei|ganho|vou receber)\b"
-)
-_PROBLEMA = re.compile(
-    r"\b(receb\w*|pag\w*|caiu|cai|caem|atras\w*|deposit\w*|cortad\w*|cortaram|cortou|"
-    r"suspens\w*|suspend\w*|cancel\w*|parou|veio|vem|quando)\b"
-)
-
-
-def problema_de_bolsa(simples: str) -> bool:
-    """ "Por que eu não recebi minha bolsa?", "meu auxílio está atrasado"."""
-    return bool(_BOLSA.search(simples) and _DA_PESSOA.search(simples) and _PROBLEMA.search(simples))
+# os totais nem para a frase de tema (a regra fica em conhecimento/encaminhamento.py).
+problema_de_bolsa = encaminhamento.problema_de_bolsa
 
 
 def opiniao(simples: str, regra_anterior: str = "") -> bool:
@@ -380,16 +369,6 @@ def aviso_de_escopo(definicoes: Definicoes) -> str:
     return f"Por enquanto eu tenho os dados {_lista(partes)}."
 
 
-def _ifg_inteiro(simples: str) -> bool:
-    """O IFG inteiro, sem câmpus nem reitoria ("quanto o IFG gastou?")."""
-    return bool(
-        _INSTITUTO.search(simples)
-        and not _AQUI.search(simples)
-        and not _OUTRO_CAMPUS.search(simples)
-        and not _REITORIA.search(simples)
-    )
-
-
 @dataclass(frozen=True)
 class Resposta:
     texto: str
@@ -413,21 +392,17 @@ def montar(
     if (m := _RANKING.match(anterior)) and valores_do_ranking(simples, "transparencia", anterior):
         return _valores(con, definicoes, aprovados, int(m[1]), m[2], dia, max_dias)
     t = tipo_da_continuacao(simples, tipo_anterior) or tipo(simples)
-    pedida = escopo(simples, definicoes)
-    unidade = pedida or definicoes.padrao
-    aviso = "" if pedida else aviso_de_escopo(definicoes)
-    if aviso and _ifg_inteiro(simples):
-        # Nenhuma soma das unidades como se fosse o IFG: só o aviso.
-        return Resposta(aviso, t, True)
+    unidade = escopo(simples, definicoes)
+    if unidade is None:
+        # IFG inteiro ou outra unidade: só o aviso, sem o valor de Inhumas nem a soma
+        # das unidades como se fosse o IFG.
+        return Resposta(aviso_de_escopo(definicoes), t, True)
     ref = banco.referencia(con, unidade.codigo) if con is not None else None
     if ref is None or (dia - ref).days > max_dias:
-        return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
+        return Resposta(SEM_DADO, t, False)
     a = ano(simples, dia.year)
     if a > ref.year or (a < ref.year and not banco.ano_completo(con, unidade.codigo, a)):
-        return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
-    if aviso and t == "fornecedores":
-        # Os fornecedores de Inhumas não respondem pelos de outro câmpus: só o aviso.
-        return Resposta(aviso, t, True)
+        return Resposta(SEM_DADO, t, False)
     periodo = _periodo(a, ref)
     falados, fora = definicoes.grupos_falados, definicoes.acoes_fora
     if t == "fornecedores":
@@ -450,15 +425,14 @@ def montar(
                 corpo = f"{quando}, {SEM_INVESTIMENTO}"
             else:
                 corpo = f"{quando}, {SEM_INVESTIMENTO_UNIDADE.format(unidade.o)}"
-            # Com o aviso de escopo a resposta já tem duas frases; da própria Reitoria,
-            # a frase não faz sentido.
-            if not aviso and "reitoria" not in unidade.apelidos:
+            # Da própria Reitoria, a frase não faz sentido.
+            if "reitoria" not in unidade.apelidos:
                 corpo += f" {INVESTIMENTO_REITORIA}"
         elif v < 1:
             corpo = _nada(unidade, periodo, _OQUE[t][1])
         else:
             corpo = _frase_valor(unidade, periodo, v, _OQUE[t][0])
-    return Resposta(f"{aviso} {corpo}".strip(), t, True)
+    return Resposta(corpo, t, True)
 
 
 def _auxilios(con, unidade: Unidade, a: int, periodo: str, d: Definicoes) -> str:

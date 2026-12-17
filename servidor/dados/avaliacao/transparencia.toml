@@ -3,11 +3,12 @@
 # o dia da avaliação); com --transparencia-real, usa o banco da coleta, e os valores
 # esperados abaixo deixam de valer (confira as respostas no arquivo de saída).
 # Categorias: transparencia (20 pedidos), transparencia_opiniao (10 pedidos de
-# opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro: só o aviso
-# das unidades que respondem; outro câmpus: o aviso e o valor de Inhumas; fornecedor não
-# aprovado), transparencia_cae (problema com a própria bolsa ou auxílio, encaminhado à CAE) e transparencia_seguimento ("quanto?" logo
-# depois do ranking dos fornecedores dá os valores; "e no ano passado?" na janela de
-# conversa repete o tipo da resposta anterior).
+# opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro ou câmpus
+# fora das UGs: só o aviso das unidades que respondem, sem valor; fornecedor não
+# aprovado), transparencia_cae (problema com a própria bolsa ou auxílio, em qualquer
+# ordem e com a transcrição imperfeita, encaminhado à CAE) e transparencia_seguimento
+# ("quanto?" logo depois do ranking dos fornecedores dá os valores; "e no ano
+# passado?" na janela de conversa repete o tipo da resposta anterior).
 categoria = "transparencia"
 
 [padrao]
@@ -154,11 +155,13 @@ contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Formosa pagou este ano?"
-contem = ["Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste.", "câmpus Inhumas pagou"]
+resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Goiânia gastou?"
-contem = ["Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste.", "câmpus Inhumas pagou"]
+resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o Instituto Federal de Goiás investiu?"
@@ -181,7 +184,8 @@ nao_contem = ["Vigilância Fictícia"]
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Senador Canedo gastou?"
-contem = ["Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."]
+resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quais empresas o câmpus mais pagou?"
@@ -189,6 +193,48 @@ contem = ["Limpeza Exemplo"]
 nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
 
 # ---- Problema com a própria bolsa ou auxílio: CAE, sem o LLM ------------------------
+[[casos]]
+categoria = "transparencia_cae"
+texto = "Porque cortar o meu auxílio"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "cortaram minha bolsa"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "minha bolsa sumiu do sistema"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "meu auxílio parou de cair"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "eu não recebi o auxílio deste mês"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
+[[casos]]
+categoria = "transparencia_cae"
+texto = "auxílio meu atrasou de novo"
+regra = "conhecimento"
+resposta = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
+contem = []
+sem_ferramenta = true
 [[casos]]
 categoria = "transparencia_cae"
 texto = "por que eu não recebi minha bolsa?"

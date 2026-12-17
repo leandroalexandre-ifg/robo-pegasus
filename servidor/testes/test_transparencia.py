@@ -622,23 +622,23 @@ def test_banco_vazio():
 AVISO = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
 
 
-def test_escopo_fora_de_inhumas(dados):
-    # IFG inteiro: só o aviso, nunca a soma das unidades como se fosse o IFG.
-    for fala in (
+@pytest.mark.parametrize(
+    "fala",
+    [
         "Quanto o IFG gastou?",
         "Quanto o Instituto Federal de Goiás investiu?",
         "Quais os maiores fornecedores do IFG?",
-    ):
-        assert _resposta(dados, fala).texto == AVISO
-    # Outro câmpus: o aviso e o valor de Inhumas.
-    r = _resposta(dados, "Quanto o câmpus Goiânia gastou?")
-    assert r.texto == (
-        f"{AVISO} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar "
-        "salários, até dezembro de 2026."
-    )
-    assert _resposta(dados, "Quanto o câmpus Formosa pagou?").texto.startswith(AVISO)
-    # Fornecedores de outro câmpus não se respondem com os de Inhumas.
-    assert _resposta(dados, "Quais os maiores fornecedores do câmpus Goiânia?").texto == AVISO
+        "Quanto o câmpus Goiânia gastou?",
+        "Quanto o câmpus Formosa pagou?",
+        "Quanto o câmpus Senador Canedo gastou no ano passado?",
+        "Quais os maiores fornecedores do câmpus Goiânia?",
+        "Quanto o câmpus Jataí investiu?",
+    ],
+)
+def test_escopo_fora_das_unidades(dados, fala):
+    # IFG inteiro ou câmpus fora das UGs: só o aviso, sem o valor de Inhumas nem a soma
+    # das unidades como se fosse o IFG.
+    assert _resposta(dados, fala).texto == AVISO
 
 
 def _definicoes_com(responde: dict[str, bool]):
@@ -924,7 +924,7 @@ def test_lista_tem_os_14_campus():
 def test_senador_canedo_recebe_o_aviso_de_escopo(dados):
     fala = "Quanto o câmpus Senador Canedo gastou?"
     assert regras.classificar(fala) is Intencao.TRANSPARENCIA
-    assert _resposta(dados, fala).texto.startswith(AVISO)
+    assert _resposta(dados, fala).texto == AVISO
 
 
 @pytest.mark.parametrize(
@@ -950,6 +950,16 @@ CAE = "Para isso, procure a Coordenação de Assistência Estudantil (CAE)."
         "Quando vou receber o meu auxílio?",
         "O pagamento da minha bolsa atrasou.",
         "Eu não recebi o auxílio.",
+        # Qualquer ordem e com a transcrição imperfeita (2026-12-17).
+        "Porque cortar o meu auxílio",
+        "Cortaram minha bolsa",
+        "Meu auxílio cortou",
+        "Minha bolsa de pesquisa sumiu do sistema",
+        "O auxílio parou de cair pra mim",
+        "Eu tô com o auxílio parado",
+        "Auxilio meu não caiu",
+        "A bolsa não caiu, eu preciso dela",
+        "Não recebi o auxílio, eu",
     ],
 )
 def test_problema_com_a_bolsa_vai_para_a_cae(fala):
@@ -964,7 +974,13 @@ def test_cae_na_voz():
 
 
 @pytest.mark.parametrize(
-    "fala", ["Quanto o câmpus pagou em bolsas?", "Perdi minha bolsa no ônibus."]
+    "fala",
+    [
+        "Quanto o câmpus pagou em bolsas?",
+        "Perdi minha bolsa no ônibus.",
+        "Quanto o câmpus gastou com auxílio estudantil?",
+        "O que é o auxílio permanência?",
+    ],
 )
 def test_nao_e_problema_de_bolsa(fala):
     assert not tp.problema_de_bolsa(bloqueio.normalizar(fala))
@@ -991,7 +1007,7 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
     passado = tp.montar("quanto o campus investiu no ano passado", con, d, {}, HOJE, 45)
     assert passado.texto.startswith("Em 2025, o câmpus não pagou investimentos diretamente.")
     escopo = tp.montar("quanto o campus goiania investiu", con, d, {}, HOJE, 45)
-    assert escopo.texto == f"{AVISO} Neste ano, o câmpus não pagou investimentos diretamente."
+    assert escopo.texto == AVISO
     con.close()
     for texto in (r.texto, passado.texto, escopo.texto):
         assert "não encontrei" not in texto

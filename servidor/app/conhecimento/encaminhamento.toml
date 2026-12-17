@@ -18,7 +18,7 @@ termos = [
 
 # Problema com a própria bolsa ou auxílio ("por que eu não recebi minha bolsa?"):
 # vem antes da CAE geral, com o nome completo da coordenação. A regra
-# (pipeline/transparencia.py, problema_de_bolsa) manda estas falas para cá.
+# (conhecimento/encaminhamento.py, problema_de_bolsa) manda estas falas para cá.
 [[setores]]
 setor = "a Coordenação de Assistência Estudantil (CAE)"
 termos = [

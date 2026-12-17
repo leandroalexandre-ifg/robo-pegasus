@@ -24,8 +24,30 @@ def ler(caminho: Path = ARQUIVO) -> Encaminhamentos:
     return Encaminhamentos(dict(dados["frases"]), setores)
 
 
+# Problema com a própria bolsa ou auxílio ("por que eu não recebi minha bolsa?",
+# "Porque cortar o meu auxílio", como o Whisper ouve): bolsa ou auxílio, alguém (eu,
+# meu, minha…) e um verbo de problema, em qualquer ordem; vai sempre para a CAE com o
+# nome completo, sem o LLM. "Bolsa" sozinha também é a de carregar coisas.
+CAE_BOLSA = "a Coordenação de Assistência Estudantil (CAE)"
+_BOLSA = re.compile(r"\b(bolsas?|auxili\w*|ausili\w*)\b")
+_DA_PESSOA = re.compile(
+    r"\b(eu|meu|minha|meus|minhas|mim|me|recebi|recebo|ganhei|ganho|vou receber)\b"
+)
+_PROBLEMA = re.compile(
+    r"\b(receb\w*|pag\w*|caiu|cai|caem|atras\w*|deposit\w*|cort\w*|sumi\w*|"
+    r"suspens\w*|suspend\w*|cancel\w*|parou|parad\w*|veio|vem|quando)\b"
+)
+
+
+def problema_de_bolsa(simples: str) -> bool:
+    """ "Por que eu não recebi minha bolsa?", "meu auxílio está atrasado"."""
+    return bool(_BOLSA.search(simples) and _DA_PESSOA.search(simples) and _PROBLEMA.search(simples))
+
+
 def setor(texto: str) -> str | None:
     t = normalizar(texto)
+    if problema_de_bolsa(t):
+        return CAE_BOLSA
     for nome, padrao in ler().setores:
         if padrao is not None and padrao.search(t):
             return nome

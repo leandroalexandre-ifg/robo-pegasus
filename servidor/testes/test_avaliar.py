@@ -8,7 +8,7 @@ def test_arquivos_da_bateria_tem_20_por_categoria():
     # A transparência tem também os pedidos de opinião e os de escopo, em menor número.
     assert contagem.pop("transparencia_opiniao") == 10
     assert contagem.pop("transparencia_escopo") == 9
-    assert contagem.pop("transparencia_cae") == 6
+    assert contagem.pop("transparencia_cae") == 12
     assert contagem.pop("transparencia_seguimento") == 12
     assert contagem.pop("feriados_religiosos") == 6
     assert contagem.pop("cumprimentos") == 4
