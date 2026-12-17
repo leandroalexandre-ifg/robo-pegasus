@@ -329,7 +329,7 @@ def classificar(
     if resumo.lista(simples, anterior, na_conversa) is not None:
         return Intencao.CURSOS  # "técnicos" depois do resumo; "quais os cursos técnicos?"
     if resumo.aceita_o_campus(simples, anterior, na_conversa):
-        return Intencao.RESUMO  # "sim" a "Quer saber de Inhumas?"
+        return Intencao.RESUMO  # "sim" à apresentação do IFG: "De qual câmpus?"
     if resumo.pede_ifg(simples):
         return Intencao.IFG
     if resumo.pede(simples):

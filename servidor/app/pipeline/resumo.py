@@ -1,42 +1,81 @@
-"""Resumo do câmpus e os cursos: "o que você sabe do câmpus Inhumas?", "me fala do câmpus".
+"""Resumo de um câmpus e os cursos: "o que você sabe do câmpus Anápolis?", "me fala do câmpus".
 
-O resumo é curto (~6 s de áudio) e termina com "Quer saber quais?". Na janela de
-conversa, "sim"/"quais?"/"quero" pergunta "Técnicos, jovens e adultos ou graduação?", e a escolha dá
-a lista (até ~8 s); "não" encerra a conversa como uma despedida (sessao.py). "Quais os
-cursos técnicos?" dá a lista a qualquer momento. Tudo dito pelo servidor, sem o LLM e
-sem gastos (o gasto só quando a pergunta é sobre dinheiro), com as frases aprovadas de
-persona/cursos.toml.
+Isonomia (2026-12-17): nenhum câmpus é o padrão. Sem o nome do câmpus (e sem um câmpus
+na conversa), o robô pergunta "De qual câmpus?" e segue com a resposta. Os textos vêm
+de dados/cursos (fatos por câmpus, aprovados; os manuais valem sobre os coletados):
+o resumo é curto e termina com "Quer saber quais?". Na janela de conversa,
+"sim"/"quais?"/"quero" pergunta os níveis que o câmpus tem ("Técnicos, jovens e adultos
+ou graduação?"), e a escolha dá a lista; "não" encerra a conversa como uma despedida
+(sessao.py). "Quais os cursos técnicos do câmpus X?" dá a lista a qualquer momento.
+Câmpus sem dados: "Ainda não tenho informações sobre o câmpus X." Tudo dito pelo
+servidor, sem o LLM e sem gastos.
 
 "O que você sabe sobre o IFG?" tem resposta própria (o fato aprovado ifg-apresentacao,
-"…Quer saber de Inhumas?"); com "sim", segue para o resumo do câmpus.
-
-A mesma pergunta para outra unidade (Reitoria, Anápolis, outro câmpus) recebe o aviso de
-que as informações são só do câmpus padrão.
+"…Sobre qual câmpus você quer saber?"); o nome do câmpus, em seguida, dá o resumo dele.
 """
 
 import asyncio
 import re
-import tomllib
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from app import conhecimento, transparencia
+from app import campi, conhecimento, transparencia
+from app.campi import DE_QUAL
 from app.config import Config
 from app.persona import bloqueio
-from app.pipeline import transparencia as gastos
 
-ARQUIVO = Path(__file__).resolve().parent.parent / "persona" / "cursos.toml"
-LISTAS = ("tecnicos", "eja", "graduacao")
+PASTA = Path(__file__).resolve().parents[2] / "dados" / "cursos"
+LISTAS = ("tecnicos", "eja", "graduacao", "pos")
+# Como cada nível entra na pergunta do menu, na ordem.
+_ROTULOS = {
+    "tecnicos": "técnicos",
+    "eja": "jovens e adultos",
+    "graduacao": "graduação",
+    "pos": "pós-graduação",
+}
+# Como o nível é dito quando o câmpus ainda não tem a lista dele.
+_NIVEIS = {
+    "tecnicos": "os cursos técnicos",
+    "eja": "a Educação de Jovens e Adultos",
+    "graduacao": "as graduações",
+    "pos": "a pós-graduação",
+}
+
+
+def _id(chave: str, nivel: str) -> str:
+    return f"cursos-{chave.replace(' ', '-')}-{nivel}"
 
 
 @cache
-def textos(arquivo: Path = ARQUIVO) -> dict[str, str]:
-    dados = tomllib.loads(arquivo.read_text(encoding="utf-8"))
-    faltam = [c for c in ("resumo", "pergunta", *LISTAS) if not str(dados.get(c, "")).strip()]
-    if faltam:
-        raise ValueError(f"{arquivo}: faltam {', '.join(faltam)}")
-    return {c: str(v) for c, v in dados.items()}
+def _base(pasta: Path = PASTA) -> dict[str, str]:
+    """id → texto dos fatos aprovados de dados/cursos (o manual vale sobre o coletado)."""
+    fatos: dict[str, str] = {}
+    for nome in conhecimento.ARQUIVOS:
+        if (caminho := pasta / nome).exists():
+            lidos, _ = conhecimento._ler_arquivo(caminho, "cursos")
+            fatos.update({f.id: f.texto for f in lidos if f.revisado and f.texto})
+    return fatos
+
+
+def textos(chave: str, pasta: Path = PASTA) -> dict[str, str]:
+    """Os textos de um câmpus: resumo, as listas que ele tem e a pergunta do menu; vazio
+    se o câmpus não tem resumo aprovado."""
+    base = _base(pasta)
+    if not (resumo := base.get(_id(chave, "resumo"))):
+        return {}
+    t = {"resumo": resumo}
+    t.update({n: base[_id(chave, n)] for n in LISTAS if _id(chave, n) in base})
+    niveis = [_ROTULOS[n] for n in LISTAS if n in t]
+    if len(niveis) > 1:  # um nível só: o "sim" dá a lista direto
+        pergunta = ", ".join(niveis[:-1]) + " ou " + niveis[-1]
+        t["pergunta"] = pergunta[0].upper() + pergunta[1:] + "?"
+    return t
+
+
+def com_dados() -> list[str]:
+    """As chaves dos câmpus com resumo aprovado."""
+    return [u.chave for u in campi.todas() if textos(u.chave)]
 
 
 _PEDIDO = (
@@ -51,11 +90,15 @@ _PEDIDO = (
 )
 
 
+def _nomes() -> str:
+    nomes = {*bloqueio.campus_ifg(), *(u.chave for u in campi.todas())}
+    nomes |= {a for u in transparencia.definicoes().unidades for a in u.apelidos}
+    return "|".join(re.escape(n) for n in sorted(nomes, key=len, reverse=True))
+
+
 @cache
 def _padrao() -> re.Pattern:
-    nomes = {*bloqueio.campus_ifg()}
-    nomes |= {a for u in transparencia.definicoes().unidades for a in u.apelidos}
-    nome = "|".join(re.escape(n) for n in sorted(nomes, key=len, reverse=True))
+    nome = _nomes()
     campus = r"(campus|campos|campi)"
     alvo = (
         rf"((ifg|instituto federal)( {campus})?( (de |do )?({nome}|daqui))"
@@ -71,18 +114,22 @@ def _padrao() -> re.Pattern:
 # resumo).
 _TROPECO = r"( (?!(do|da|de|dos|das)\b)[a-z]{1,4}){0,2}?( (o|a))?"
 
+
 # "Quais cursos tem no câmpus?": a pergunta geral dos cursos também recebe o resumo, que
 # diz as três categorias e pergunta qual a pessoa quer (as listas vêm na continuação).
-_QUAIS_CURSOS_GERAL = re.compile(
-    r"^(pegasus )?(quais|que) (sao )?(os )?cursos( que)?"
-    r" (tem|ha|existem|oferece|voces tem|o campus tem|o campus oferece|o ifg tem)"
-    r"( (no|neste|nesse|do|aqui no) (campus|ifg)( (de |do )?inhumas)?| aqui)?( pegasus)?$"
-)
+@cache
+def _quais_cursos_geral() -> re.Pattern:
+    return re.compile(
+        r"^(pegasus )?(quais|que) (sao )?(os )?cursos( que)?"
+        r" (tem|ha|existem|oferece|voces tem|o campus tem|o campus oferece|o ifg tem)"
+        rf"( (no|neste|nesse|do|aqui no) (campus|ifg)( (de |do )?({_nomes()}))?| aqui)?"
+        r"( pegasus)?$"
+    )
 
 
 def pede(simples: str) -> bool:
     """A fala (já normalizada) é a pergunta ampla sobre o câmpus ou outra unidade."""
-    return bool(_padrao().match(simples) or _QUAIS_CURSOS_GERAL.match(simples))
+    return bool(_padrao().match(simples) or _quais_cursos_geral().match(simples))
 
 
 # "O que você sabe sobre o IFG?", "me fala do IFG": o IFG inteiro, sem câmpus.
@@ -125,9 +172,12 @@ _OPCOES_APROXIMADAS = {"tecnicos": "tecnicos", "tecnico": "tecnicos", "graduacao
 _EJA = re.compile(r"\b(eja|e ja|(jovem|jovens) e adultos?|panificacao)\b")
 _TECNICOS = re.compile(r"\btecnicos?\b|\bintegrados?\b|\bensino medio\b")
 _GRADUACAO = re.compile(r"\b(graduac\w*|superior(es)?|faculdades?|bacharelados?)\b")
+_POS = re.compile(r"\b(pos( graduac\w*)?|especializac\w*|mestrados?|doutorados?)\b")
 _PERGUNTA_ESPECIFICA = re.compile(r"\b(quanto|dura|tempo|onde|quando|como|horario|turno)\b")
 # "Quais (são) os cursos técnicos?", a qualquer momento.
-_QUAIS_CURSOS = re.compile(r"^(pegasus )?(quais|que|qual)\b.*\b(cursos?|graduac\w*)\b")
+_QUAIS_CURSOS = re.compile(
+    r"^(pegasus )?(quais|que|qual)\b.*\b(cursos?|graduac\w*|especializac\w*|mestrados?)\b"
+)
 
 
 def _escolha(simples: str) -> str | None:
@@ -135,6 +185,8 @@ def _escolha(simples: str) -> str | None:
         return None
     if _EJA.search(simples):
         return "eja"
+    if _POS.search(simples):
+        return "pos"
     if _GRADUACAO.search(simples):
         return "graduacao"
     if _TECNICOS.search(simples):
@@ -175,24 +227,28 @@ def _aceite(simples: str) -> bool:
     return bool(palavras) and all(p in _ACEITE or p in _ACEITE_OUVIDO for p in palavras)
 
 
+def campus_do_menu(anterior: str) -> str | None:
+    """O câmpus cujo resumo ou pergunta dos cursos foi a última resposta do robô."""
+    n = bloqueio.normalizar(anterior)
+    if not n:
+        return None
+    for chave in com_dados():
+        t = textos(chave)
+        if n in {bloqueio.normalizar(t["resumo"]), bloqueio.normalizar(t.get("pergunta", ""))}:
+            return chave
+    return None
+
+
 def _no_menu(anterior: str) -> bool:
     """A última resposta do robô foi o resumo ou a pergunta dos cursos ("Técnicos, …?")."""
-    t = textos()
-    return bloqueio.normalizar(anterior) in {
-        bloqueio.normalizar(t["resumo"]),
-        bloqueio.normalizar(t["pergunta"]),
-    }
-
-
-def _so_inhumas(simples: str) -> bool:
-    return gastos.escopo(simples, transparencia.definicoes()) == transparencia.definicoes().padrao
+    return campus_do_menu(anterior) is not None
 
 
 def lista(simples: str, anterior: str = "", na_conversa: bool = False) -> str | None:
-    """O que dizer sobre os cursos ("pergunta", "tecnicos", "eja", "graduacao"); None se
-    a fala não é sobre eles. A continuação ("sim", "técnicos") só vale na janela de
-    conversa, logo depois do resumo ou da pergunta."""
-    if _QUAIS_CURSOS.match(simples) and _so_inhumas(simples):
+    """O que dizer sobre os cursos ("pergunta", "tecnicos", "eja", "graduacao", "pos");
+    None se a fala não é sobre eles. A continuação ("sim", "técnicos") só vale na janela
+    de conversa, logo depois do resumo ou da pergunta."""
+    if _QUAIS_CURSOS.match(simples):
         if (escolha := _escolha(simples)) is not None:
             return escolha
     if not (na_conversa and _no_menu(anterior)) or len(simples.split()) > 6:
@@ -205,9 +261,9 @@ def lista(simples: str, anterior: str = "", na_conversa: bool = False) -> str | 
 
 
 def repergunta(simples: str, anterior: str, na_conversa: bool, ja_repetiu: bool) -> bool:
-    """Uma resposta curta ao resumo ou a "Técnicos, jovens e adultos ou graduação?" que não bate com
-    nenhuma opção: o robô repete a pergunta, uma vez só (`ja_repetiu`). Só para o que
-    as outras regras não reconheceram (regras.classificar chama por último)."""
+    """Uma resposta curta ao resumo ou à pergunta dos cursos que não bate com nenhuma
+    opção: o robô repete a pergunta, uma vez só (`ja_repetiu`). Só para o que as outras
+    regras não reconheceram (regras.classificar chama por último)."""
     return (
         na_conversa
         and not ja_repetiu
@@ -219,8 +275,15 @@ def repergunta(simples: str, anterior: str, na_conversa: bool, ja_repetiu: bool)
 
 def pergunta_do_robo(anterior: str) -> bool:
     """A última resposta foi uma pergunta de sim/não ou de escolha do robô ("Quer saber
-    quais?", "Técnicos, jovens e adultos ou graduação?", "Quer saber de Inhumas?")."""
-    return _no_menu(anterior) or _depois_do_ifg(anterior)
+    quais?", "Técnicos, jovens e adultos ou graduação?", "De qual câmpus?", "Sobre qual
+    câmpus você quer saber?")."""
+    return _no_menu(anterior) or _depois_do_ifg(anterior) or pede_o_campus(anterior)
+
+
+def pede_o_campus(anterior: str) -> bool:
+    """A última resposta do robô perguntou o câmpus ("De qual câmpus?" ou a apresentação
+    do IFG)."""
+    return bloqueio.normalizar(anterior) == bloqueio.normalizar(DE_QUAL) or _depois_do_ifg(anterior)
 
 
 def _depois_do_ifg(anterior: str) -> bool:
@@ -229,14 +292,14 @@ def _depois_do_ifg(anterior: str) -> bool:
 
 
 def aceita_o_campus(simples: str, anterior: str, na_conversa: bool) -> bool:
-    """ "Sim" logo depois de "Quer saber de Inhumas?" (apresentação do IFG), na janela
-    de conversa: segue para o resumo do câmpus."""
+    """ "Sim" logo depois da apresentação do IFG ("…Sobre qual câmpus você quer
+    saber?"), na janela de conversa: vai ao resumo, que pergunta "De qual câmpus?"."""
     return na_conversa and _aceite(simples) and _depois_do_ifg(anterior)
 
 
 def recusa(texto: str, anterior: str) -> bool:
-    """ "Não" logo depois de "Quer saber quais?", da pergunta dos cursos ou de "Quer
-    saber de Inhumas?": encerra a conversa."""
+    """ "Não" logo depois de "Quer saber quais?", da pergunta dos cursos ou da
+    apresentação do IFG: encerra a conversa."""
     palavras = bloqueio.normalizar(texto).split()
     return (
         "nao" in palavras
@@ -248,19 +311,49 @@ def recusa(texto: str, anterior: str) -> bool:
 @dataclass(frozen=True)
 class Resposta:
     texto: str
-    ok: bool  # havia algo para dizer além do aviso
+    ok: bool  # havia algo para dizer (não só "De qual câmpus?" ou o aviso)
+    campus: str = ""  # a chave do câmpus de que a resposta fala
 
 
-def _responder(texto: str, config: Config) -> Resposta:
+def _unidade(simples: str, campus: str) -> campi.Unidade | None:
+    """A unidade dita na fala ou, sem nome, a da conversa (`campus`)."""
+    return campi.encontrar(simples) or (campi.por_chave(campus) if campus else None)
+
+
+def resumo(texto: str, campus: str = "") -> Resposta:
+    """O resumo do câmpus dito (ou o da conversa); sem câmpus, "De qual câmpus?"."""
+    unidade = _unidade(bloqueio.normalizar(texto), campus)
+    if unidade is None:
+        return Resposta(DE_QUAL, False)
+    if not (t := textos(unidade.chave)):
+        return Resposta(campi.sem_informacao(unidade), False, unidade.chave)
+    return Resposta(t["resumo"], True, unidade.chave)
+
+
+def cursos(texto: str, anterior: str = "", campus: str = "") -> Resposta:
+    """A lista de cursos (ou a pergunta do menu) do câmpus dito, do câmpus do menu que o
+    robô acabou de dizer ou do da conversa; sem câmpus, "De qual câmpus?"."""
     simples = bloqueio.normalizar(texto)
-    definicoes = transparencia.definicoes(config.transparencia_pasta)
-    unidade = gastos.escopo(simples, definicoes)
-    padrao = definicoes.padrao
-    if unidade is not None and unidade.codigo == padrao.codigo:
-        return Resposta(textos()["resumo"], True)
-    return Resposta(f"Por enquanto eu tenho informações só do {padrao.nome}.", False)
+    chave = lista(simples, anterior, True) or "pergunta"
+    unidade = campi.encontrar(simples)
+    if unidade is None and (do_menu := campus_do_menu(anterior)):
+        unidade = campi.por_chave(do_menu)
+    if unidade is None and campus:
+        unidade = campi.por_chave(campus)
+    if unidade is None:
+        return Resposta(DE_QUAL, False)
+    if not (t := textos(unidade.chave)):
+        return Resposta(campi.sem_informacao(unidade), False, unidade.chave)
+    if chave == "pergunta":
+        if "pergunta" in t:
+            return Resposta(t["pergunta"], True, unidade.chave)
+        chave = next(n for n in LISTAS if n in t)  # um nível só: a lista direto
+    if chave not in t:
+        frase = f"Ainda não tenho informações sobre {_NIVEIS[chave]} {unidade.do}."
+        return Resposta(frase, False, unidade.chave)
+    return Resposta(t[chave], True, unidade.chave)
 
 
-async def responder(texto: str, config: Config) -> Resposta:
-    """O resumo, com a leitura da configuração fora do loop de eventos."""
-    return await asyncio.to_thread(_responder, texto, config)
+async def responder(texto: str, config: Config, campus: str = "") -> Resposta:
+    """O resumo, com a leitura dos arquivos fora do loop de eventos."""
+    return await asyncio.to_thread(resumo, texto, campus)

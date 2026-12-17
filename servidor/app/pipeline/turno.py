@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from app import persona
+from app import campi, persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
@@ -75,6 +75,12 @@ class Turno:
     tipo_anterior: str = field(default="", repr=False)
     # A resposta foi a pergunta dos cursos repetida por não entender a escolha.
     repergunta: bool = False
+    # A unidade da conversa (campi.Unidade.chave), para cursos e gastos sem o nome do
+    # câmpus; posta por `falar` (a da Conversa, na janela, ou a da resposta a "De qual
+    # câmpus?").
+    campus: str = ""
+    # A pergunta respondida: a fala ou, depois de "De qual câmpus?", a pergunta de antes.
+    pergunta: str = field(default="", repr=False)
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -109,6 +115,11 @@ class Conversa:
     lento: bool = False  # "fala mais devagar": vale até a despedida (ou a memória zerar)
     # O robô já repetiu a pergunta dos cursos por não entender a escolha (uma vez só).
     menu_repetido: bool = False
+    # A unidade de que se está falando (campi.Unidade.chave): a pergunta de cursos ou
+    # gastos sem o nome do câmpus segue com ela, na janela de conversa.
+    campus: str = ""
+    # A pergunta que esperava o câmpus ("quanto o câmpus gastou?" → "De qual câmpus?").
+    pendente: str = ""
 
     def __post_init__(self):
         self.historico = collections.deque(maxlen=self.memoria_turnos)
@@ -127,6 +138,17 @@ class Conversa:
             # Fica marcada até uma resposta do menu que não seja a repetição (o LLM às
             # vezes repete a pergunta por conta própria: não conta como nova chance).
             self.menu_repetido = turno.repergunta
+        self.pendente = ""
+        for c in reversed(turno.consultas):
+            if isinstance(c.dados, dict) and c.dados.get("campus"):
+                self.campus = c.dados["campus"]
+                break
+        if resumo.pede_o_campus(turno.resposta):
+            # "De qual câmpus?" (ou a apresentação do IFG): o nome, em seguida, responde a
+            # esta pergunta.
+            self.pendente = turno.pergunta or turno.texto_usuario
+            if turno.regra in (regras.Intencao.IFG, regras.Intencao.RESUMO):
+                self.pendente = RESUMO_SEM_CAMPUS  # também o "sim" depois do IFG
         self.ultimo_tipo = ""
         if turno.regra == regras.Intencao.TRANSPARENCIA:
             consultas = [c.nome for c in turno.consultas if c.nome.startswith("transparencia_")]
@@ -140,6 +162,7 @@ class Conversa:
     def esquecer(self) -> None:
         self.historico.clear()
         self.ultima_resposta = self.ultima_regra = self.ultimo_tipo = ""
+        self.campus = self.pendente = ""
         self.lento = False
 
 
@@ -147,6 +170,9 @@ class Conversa:
 _FIM_DE_FRASE = re.compile(r"[.!?…]+[\"')\]»]*$")
 
 NEUTRO = Emocao("neutro")
+# A pergunta pendente depois da apresentação do IFG ("…Sobre qual câmpus você quer
+# saber?"): o nome do câmpus, em seguida, dá o resumo dele.
+RESUMO_SEM_CAMPUS = "o que você sabe sobre o câmpus"
 REPETICOES_SEM_FALA = 1
 FALA_RESERVA = "Desculpe, me perdi. Pode perguntar de novo?"
 # Acessibilidade (regras.ACESSIBILIDADE), sem o LLM.
@@ -193,6 +219,7 @@ async def _pedacos_medidos(
         camera=turno.camera,
         anterior=turno.anterior,
         tipo_anterior=turno.tipo_anterior,
+        campus=turno.campus,
     ):
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde
@@ -402,8 +429,21 @@ async def falar(
         historico = tuple(conversa.historico)
         anterior, regra_anterior = conversa.ultima_resposta, conversa.ultima_regra
     turno.anterior = anterior
+    resposta_ao_campus = False
     if conversa is not None and turno.na_conversa:
         turno.tipo_anterior = conversa.ultimo_tipo
+        turno.campus = conversa.campus
+        simples = bloqueio.normalizar(texto)
+        unidade = campi.encontrar(simples)
+        if (
+            conversa.pendente
+            and resumo.pede_o_campus(anterior)
+            and unidade is not None
+            and len(simples.split()) <= 6
+        ):
+            # "Anápolis" depois de "De qual câmpus?": responde à pergunta de antes.
+            texto, turno.campus, resposta_ao_campus = conversa.pendente, unidade.chave, True
+    turno.pergunta = texto
     menu_repetido = conversa is not None and conversa.menu_repetido
     turno.regra = regras.classificar(
         texto,
@@ -417,6 +457,8 @@ async def falar(
         simples = bloqueio.normalizar(texto)
         turno.repergunta = resumo.lista(simples, anterior, turno.na_conversa) is None
     confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
+    if resposta_ao_campus:
+        confianca_baixa = False  # o nome de um câmpus, logo depois de "De qual câmpus?"
     if (
         confianca_baixa
         and turno.na_conversa

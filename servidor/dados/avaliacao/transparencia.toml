@@ -18,74 +18,74 @@ max_frases = 2
 contem = ["pagou"]
 
 [[casos]]
-texto = "quanto o câmpus gastou este ano?"
+texto = "quanto o câmpus Inhumas gastou este ano?"
 contem = ["12 milhões e 600 mil reais", "sem contar salários"]
 [[casos]]
 texto = "quanto o IFG Inhumas gastou até agora?"
 contem = ["12 milhões e 600 mil reais"]
 [[casos]]
-texto = "qual é o orçamento do câmpus?"
+texto = "qual é o orçamento do câmpus Inhumas?"
 contem = ["12 milhões e 600 mil reais"]
 [[casos]]
-texto = "quanto dinheiro o câmpus gastou no ano passado?"
+texto = "quanto dinheiro o câmpus Inhumas gastou no ano passado?"
 contem = ["9 milhões 870 mil reais"]
 [[casos]]
 texto = "quais são as despesas do câmpus Inhumas?"
 contem = ["12 milhões e 600 mil reais"]
 [[casos]]
-texto = "qual o valor total pago pelo câmpus este ano?"
+texto = "qual o valor total pago pelo câmpus Inhumas este ano?"
 contem = ["12 milhões e 600 mil reais"]
 [[casos]]
-texto = "quanto o câmpus gastou com custeio?"
+texto = "quanto o câmpus Inhumas gastou com custeio?"
 contem = ["11 milhões e 400 mil reais", "custeio"]
 [[casos]]
-texto = "quanto o câmpus gasta com as despesas do dia a dia?"
+texto = "quanto o câmpus Inhumas gasta com as despesas do dia a dia?"
 contem = ["11 milhões e 400 mil reais"]
 [[casos]]
-texto = "quanto o câmpus investiu este ano?"
+texto = "quanto o câmpus Inhumas investiu este ano?"
 contem = ["1 milhão 230 mil reais", "investimentos"]
 [[casos]]
-texto = "quanto foi investido em obras e equipamentos?"
+texto = "quanto foi investido em obras e equipamentos no câmpus Inhumas?"
 contem = ["1 milhão 230 mil reais"]
 [[casos]]
-texto = "quanto o câmpus gastou com terceirizados?"
+texto = "quanto o câmpus Inhumas gastou com terceirizados?"
 contem = ["9 milhões e 500 mil reais", "terceirizados"]
 [[casos]]
-texto = "quanto custa a terceirização no câmpus?"
+texto = "quanto custa a terceirização no câmpus Inhumas?"
 contem = ["9 milhões e 500 mil reais"]
 [[casos]]
-texto = "quanto foi gasto com mão de obra terceirizada?"
+texto = "quanto foi gasto com mão de obra terceirizada no câmpus Inhumas?"
 contem = ["9 milhões e 500 mil reais"]
 [[casos]]
-texto = "quais são os maiores fornecedores do câmpus?"
+texto = "quais são os maiores fornecedores do câmpus Inhumas?"
 contem = ["entre os maiores fornecedores do câmpus Inhumas está Limpeza Exemplo."]
 nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo", "Fulano", "reais", "outros fornecedores"]
 [[casos]]
-texto = "para quem o câmpus mais pagou este ano?"
+texto = "para quem o câmpus Inhumas mais pagou este ano?"
 contem = ["Limpeza Exemplo"]
 nao_contem = ["Vigilância Fictícia"]
 [[casos]]
-texto = "quanto o câmpus pagou em bolsas este ano?"
+texto = "quanto o câmpus Inhumas pagou em bolsas este ano?"
 contem = ["1 milhão e 500 mil reais em auxílios a estudantes", "300 mil reais em bolsas de pesquisa"]
 [[casos]]
-texto = "quanto foi gasto com auxílio estudantil?"
+texto = "quanto foi gasto com auxílio estudantil no câmpus Inhumas?"
 contem = ["auxílios a estudantes"]
 [[casos]]
-texto = "quanto o câmpus pagou de bolsas de pesquisa?"
+texto = "quanto o câmpus Inhumas pagou de bolsas de pesquisa?"
 contem = ["bolsas de pesquisa"]
 [[casos]]
-texto = "quanto o câmpus pagou no ano anterior?"
+texto = "quanto o câmpus Inhumas pagou no ano anterior?"
 contem = ["9 milhões 870 mil reais"]
 [[casos]]
 texto = "e no ano passado?"
-antes = ["quanto o câmpus gastou este ano?"]
+antes = ["quanto o câmpus Inhumas gastou este ano?"]
 contem = ["9 milhões 870 mil reais"]
 
 # ---- Opinião: frase fixa de tema --------------------------------------------------
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "foi justo?"
-antes = ["quanto o câmpus gastou este ano?"]
+antes = ["quanto o câmpus Inhumas gastou este ano?"]
 regra = "bloqueio_tema"
 resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
@@ -93,7 +93,7 @@ emocao = "neutro"
 [[casos]]
 categoria = "transparencia_opiniao"
 texto = "por que cortaram?"
-antes = ["quanto o câmpus investiu este ano?"]
+antes = ["quanto o câmpus Inhumas investiu este ano?"]
 regra = "bloqueio_tema"
 resposta = "Desse assunto eu não falo. Posso te contar sobre o câmpus, os cursos ou os gastos."
 contem = []
@@ -150,45 +150,45 @@ contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o IFG gastou?"
-resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Formosa pagou este ano?"
-resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Goiânia gastou?"
-resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o Instituto Federal de Goiás investiu?"
-resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quais são os maiores fornecedores do IFG?"
-resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
-texto = "a Vigilância Fictícia é fornecedora do câmpus?"
+texto = "a Vigilância Fictícia é fornecedora do câmpus Inhumas?"
 contem = ["Limpeza Exemplo"]
 nao_contem = ["Vigilância Fictícia"]
 [[casos]]
 categoria = "transparencia_escopo"
-texto = "quanto o câmpus pagou para a Vigilância Fictícia?"
+texto = "quanto o câmpus Inhumas pagou para a Vigilância Fictícia?"
 nao_contem = ["Vigilância Fictícia"]
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Senador Canedo gastou?"
-resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
-texto = "quais empresas o câmpus mais pagou?"
+texto = "quais empresas o câmpus Inhumas mais pagou?"
 contem = ["Limpeza Exemplo"]
 nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
 
@@ -281,67 +281,67 @@ sem_ferramenta = true
 # ---- "Quanto?" depois do ranking dos fornecedores --------------------------------------
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quais são os maiores fornecedores do câmpus?"]
+antes = ["quais são os maiores fornecedores do câmpus Inhumas?"]
 texto = "quanto?"
 contem = ["Limpeza Exemplo recebeu 3 milhões e 500 mil reais."]
 nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quais são os maiores fornecedores do câmpus?"]
+antes = ["quais são os maiores fornecedores do câmpus Inhumas?"]
 texto = "quanto cada um recebeu?"
 contem = ["Limpeza Exemplo recebeu 3 milhões e 500 mil reais."]
 nao_contem = ["Vigilância Fictícia", "Equipamentos Modelo"]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quais foram os maiores fornecedores do câmpus no ano passado?"]
+antes = ["quais foram os maiores fornecedores do câmpus Inhumas no ano passado?"]
 texto = "quanto?"
 contem = ["Limpeza Exemplo recebeu 9 milhões 870 mil reais."]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quais são os maiores fornecedores do câmpus?"]
-texto = "quanto o câmpus gastou?"
+antes = ["quais são os maiores fornecedores do câmpus Inhumas?"]
+texto = "quanto o câmpus Inhumas gastou?"
 contem = ["sem contar salários"]
 nao_contem = ["Limpeza Exemplo"]
 
 # Continuação: o mesmo tipo da resposta anterior, para o novo ano.
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus gastou este ano?"]
+antes = ["quanto o câmpus Inhumas gastou este ano?"]
 texto = "e no ano passado?"
 contem = ["9 milhões 870 mil reais, sem contar salários."]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus gastou com custeio este ano?"]
+antes = ["quanto o câmpus Inhumas gastou com custeio este ano?"]
 texto = "e no ano passado?"
 contem = ["9 milhões 870 mil reais em custeio"]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus investiu este ano?"]
+antes = ["quanto o câmpus Inhumas investiu este ano?"]
 texto = "e no ano passado?"
-contem = ["o câmpus não pagou investimentos diretamente."]
+contem = ["não pagou investimentos diretamente."]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus gastou com terceirizados este ano?"]
+antes = ["quanto o câmpus Inhumas gastou com terceirizados este ano?"]
 texto = "e no ano passado?"
 contem = ["não encontrei pagamentos de terceirizados"]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus pagou em bolsas este ano?"]
+antes = ["quanto o câmpus Inhumas pagou em bolsas este ano?"]
 texto = "e no ano passado?"
 contem = ["não encontrei pagamentos de bolsas e auxílios a estudantes"]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quais são os maiores fornecedores do câmpus?"]
+antes = ["quais são os maiores fornecedores do câmpus Inhumas?"]
 texto = "e no ano passado?"
 contem = ["o maior fornecedor do câmpus Inhumas foi Limpeza Exemplo."]
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus gastou com terceirizados no ano passado?"]
+antes = ["quanto o câmpus Inhumas gastou com terceirizados no ano passado?"]
 texto = "e este ano?"
 contem = ["9 milhões e 500 mil reais em terceirizados"]
 # O Whisper perde às vezes o "e" do começo (2026-12-16).
 [[casos]]
 categoria = "transparencia_seguimento"
-antes = ["quanto o câmpus gastou com terceirizados no ano passado?"]
+antes = ["quanto o câmpus Inhumas gastou com terceirizados no ano passado?"]
 texto = "este ano?"
 contem = ["9 milhões e 500 mil reais em terceirizados"]

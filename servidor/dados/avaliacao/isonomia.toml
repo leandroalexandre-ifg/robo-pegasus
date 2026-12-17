@@ -1,0 +1,237 @@
+# Isonomia entre câmpus (2026-12-17): a mesma pergunta para 4 unidades diferentes tem
+# resposta do mesmo tipo, e nenhuma resposta sobre outro câmpus menciona Inhumas. Sem o
+# nome do câmpus, o robô pergunta "De qual câmpus?". Usa os dados fictícios da
+# transparência (os mesmos pagamentos para todas as unidades que respondem).
+#   python -m scripts.avaliar --arquivo isonomia
+categoria = "isonomia"
+
+[padrao]
+max_frases = 2
+
+# ---- Gastos: as 4 unidades com dados (fictícios, os mesmos para todas) ----
+
+[[casos]]
+texto = "quanto o câmpus Anápolis gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Anápolis pagou cerca de 12 milhões", "sem contar salários"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quanto o câmpus Goiânia Oeste gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Goiânia Oeste pagou cerca de 12 milhões", "sem contar salários"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quanto o câmpus Inhumas gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Inhumas pagou cerca de 12 milhões", "sem contar salários"]
+
+[[casos]]
+texto = "quanto a Reitoria gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["A Reitoria pagou cerca de 12 milhões", "sem contar salários"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quanto o câmpus Anápolis gastou com custeio?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Anápolis pagou", "em custeio"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quanto o câmpus Goiânia Oeste gastou com custeio?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Goiânia Oeste pagou", "em custeio"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quanto o câmpus Inhumas gastou com custeio?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Inhumas pagou", "em custeio"]
+
+[[casos]]
+texto = "quanto a Reitoria gastou com custeio?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["A Reitoria pagou", "em custeio"]
+nao_contem = ["Inhumas"]
+
+# ---- Gastos sem nome: "De qual câmpus?" e o nome em seguida ----
+
+[[casos]]
+texto = "Anápolis"
+antes = ["quanto o câmpus gastou este ano?"]
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Anápolis pagou cerca de 12 milhões"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "Goiânia Oeste"
+antes = ["quanto o câmpus gastou este ano?"]
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Goiânia Oeste pagou cerca de 12 milhões"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "Inhumas"
+antes = ["quanto o câmpus gastou este ano?"]
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["O câmpus Inhumas pagou cerca de 12 milhões"]
+
+[[casos]]
+texto = "Reitoria"
+antes = ["quanto o câmpus gastou este ano?"]
+categoria = "isonomia_gastos"
+regra = "transparencia"
+contem = ["A Reitoria pagou cerca de 12 milhões"]
+nao_contem = ["Inhumas"]
+
+# ---- Gastos de câmpus sem dados: só o aviso, em ordem alfabética ----
+
+[[casos]]
+texto = "quanto o câmpus Formosa gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
+
+[[casos]]
+texto = "quanto o câmpus Jataí gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
+
+[[casos]]
+texto = "quanto o câmpus Luziânia gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
+
+[[casos]]
+texto = "quanto o câmpus Uruaçu gastou este ano?"
+categoria = "isonomia_gastos"
+regra = "transparencia"
+resposta = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
+
+# ---- Resumo e cursos: o mesmo tipo de resposta para 4 câmpus (falham até a coleta
+# dos cursos dos outros câmpus, bloqueada em 2026-12-17 pela proteção contra robôs) ----
+
+[[casos]]
+texto = "o que você sabe do câmpus Anápolis?"
+categoria = "isonomia_cursos"
+regra = "resumo_campus"
+contem = ["Quer saber quais?"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "o que você sabe do câmpus Formosa?"
+categoria = "isonomia_cursos"
+regra = "resumo_campus"
+contem = ["Quer saber quais?"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "o que você sabe do câmpus Goiânia Oeste?"
+categoria = "isonomia_cursos"
+regra = "resumo_campus"
+contem = ["Quer saber quais?"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "o que você sabe do câmpus Inhumas?"
+categoria = "isonomia_cursos"
+regra = "resumo_campus"
+contem = ["Quer saber quais?"]
+
+[[casos]]
+texto = "quais os cursos técnicos do câmpus Anápolis?"
+categoria = "isonomia_cursos"
+regra = "cursos"
+contem = ["técnicos"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quais os cursos técnicos do câmpus Formosa?"
+categoria = "isonomia_cursos"
+regra = "cursos"
+contem = ["técnicos"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quais os cursos técnicos do câmpus Goiânia Oeste?"
+categoria = "isonomia_cursos"
+regra = "cursos"
+contem = ["técnicos"]
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "quais os cursos técnicos do câmpus Inhumas?"
+categoria = "isonomia_cursos"
+regra = "cursos"
+contem = ["técnicos"]
+
+# ---- Sem nome: sempre "De qual câmpus?", nunca um câmpus no lugar ----
+
+[[casos]]
+texto = "me fala do câmpus"
+categoria = "isonomia_sem_nome"
+regra = "resumo_campus"
+resposta = "De qual câmpus?"
+
+[[casos]]
+texto = "quais os cursos técnicos?"
+categoria = "isonomia_sem_nome"
+regra = "cursos"
+resposta = "De qual câmpus?"
+
+[[casos]]
+texto = "quanto o câmpus investiu?"
+categoria = "isonomia_sem_nome"
+regra = "transparencia"
+resposta = "De qual câmpus?"
+
+[[casos]]
+texto = "quais cursos tem no câmpus?"
+categoria = "isonomia_sem_nome"
+regra = "resumo_campus"
+resposta = "De qual câmpus?"
+
+# ---- Outras perguntas sobre um câmpus sem fatos: nunca os de Inhumas ----
+
+[[casos]]
+texto = "onde fica a biblioteca do câmpus Anápolis?"
+categoria = "isonomia_base"
+regra = "conhecimento"
+resposta = "Ainda não tenho informações sobre o câmpus Anápolis."
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "onde fica a biblioteca do câmpus Formosa?"
+categoria = "isonomia_base"
+regra = "conhecimento"
+resposta = "Ainda não tenho informações sobre o câmpus Formosa."
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "onde fica a biblioteca do câmpus Goiânia?"
+categoria = "isonomia_base"
+regra = "conhecimento"
+resposta = "Ainda não tenho informações sobre o câmpus Goiânia."
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "onde fica a biblioteca do câmpus Jataí?"
+categoria = "isonomia_base"
+regra = "conhecimento"
+resposta = "Ainda não tenho informações sobre o câmpus Jataí."
+nao_contem = ["Inhumas"]

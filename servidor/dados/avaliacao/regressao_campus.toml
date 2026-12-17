@@ -20,32 +20,46 @@ max_audio_s = 6.5
 [[casos]]
 texto = "o que você sabe do câmpus?"
 regra = "resumo_campus"
-resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+resposta = "De qual câmpus?"
 max_audio_s = 6.5
 
 [[casos]]
 texto = "o que você sabe sobre o IFG?"
 regra = "ifg"
-resposta = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
-max_audio_s = 5
+resposta = "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?"
+max_audio_s = 6
 
 [[casos]]
 texto = "me fala do IFG"
 regra = "ifg"
-resposta = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
-max_audio_s = 5
+resposta = "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?"
+max_audio_s = 6
 
 [[casos]]
 texto = "quais cursos tem no câmpus?"
 regra = "resumo_campus"
-resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+resposta = "De qual câmpus?"
 max_audio_s = 6.5
 
-# Continuação: "sim" depois do IFG vai ao resumo; "não" encerra (só pelo WebSocket,
-# no modo palavra; aqui confere só que não é resposta do LLM).
+# Continuação (isonomia, 2026-12-17): o nome do câmpus depois do IFG dá o resumo dele;
+# "sim" pergunta "De qual câmpus?"; "não" encerra (só pelo WebSocket, no modo palavra).
 [[casos]]
 texto = "sim"
 antes = ["o que você sabe sobre o IFG?"]
+regra = "resumo_campus"
+resposta = "De qual câmpus?"
+max_audio_s = 6.5
+
+[[casos]]
+texto = "Inhumas"
+antes = ["o que você sabe sobre o IFG?"]
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+[[casos]]
+texto = "Inhumas"
+antes = ["o que você sabe do câmpus?"]
 regra = "resumo_campus"
 resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
 max_audio_s = 6.5

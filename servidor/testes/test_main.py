@@ -44,6 +44,7 @@ def pipeline(monkeypatch, tmp_path):
         camera=None,
         anterior="",
         tipo_anterior="",
+        campus="",
     ):
         estado.setdefault("historicos", []).append(list(historico))
         estado["camera"] = camera
@@ -1236,7 +1237,7 @@ def test_nao_depois_do_resumo_do_campus_encerra(escuta_continua, pipeline):
     from app.pipeline import resumo
 
     pipeline["falas"] += ["Pegasus, o que você sabe do câmpus?", "Não."]
-    pipeline["pedacos"] = [Emocao("feliz"), resumo.textos()["resumo"]]
+    pipeline["pedacos"] = [Emocao("feliz"), resumo.textos("inhumas")["resumo"]]
     with escuta_continua.websocket_connect("/ws") as ws:
         _conectar_continuo(ws)
         _enviar_audio(ws, 3.0)

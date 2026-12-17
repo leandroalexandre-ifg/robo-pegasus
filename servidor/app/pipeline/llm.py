@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import httpx
 from openai import AsyncOpenAI
 
-from app import conhecimento, persona
+from app import campi, conhecimento, persona
 from app import ferramentas as ferramentas_rede
 from app.config import Config
 from app.conhecimento import encaminhamento
@@ -531,6 +531,16 @@ def _bloqueado(consultas: Sequence[Consulta]) -> bool:
     return any(c.ok and c.nome in _DE_PAGINAS and bloqueio.dados(c.texto) for c in consultas)
 
 
+# A base de conhecimento (dados/conhecimento) foi coletada das páginas do câmpus Inhumas:
+# um fato que não diz o câmpus é de lá. Fatos de outro câmpus dizem o nome dele.
+CAMPUS_DA_BASE = "inhumas"
+
+
+def _campus_do_fato(texto: str) -> str:
+    unidade = campi.encontrar(bloqueio.normalizar(texto))
+    return unidade.chave if unidade is not None else CAMPUS_DA_BASE
+
+
 async def _do_campus(
     texto_usuario: str, config: Config, historico: Historico
 ) -> AsyncIterator[str]:
@@ -541,6 +551,13 @@ async def _do_campus(
         yield frase
         return
     fatos = conhecimento.buscar(texto_usuario, k=3, minimo=config.conhecimento_minimo)
+    if (unidade := campi.encontrar(bloqueio.normalizar(texto_usuario))) is not None:
+        # Isonomia: só fatos da unidade pedida; nunca os de outro câmpus.
+        fatos = [f for f in fatos if _campus_do_fato(f.texto) == unidade.chave]
+        if not fatos:
+            log.info("base de conhecimento: nenhum fato da unidade pedida")
+            yield campi.sem_informacao(unidade)
+            return
     if not fatos:
         log.info("base de conhecimento: nenhum fato para a fala")
         yield encaminhamento.frase("sem_fato")
@@ -565,6 +582,7 @@ async def gerar(
     camera: visao.Camera | None = None,
     anterior: str = "",
     tipo_anterior: str = "",
+    campus: str = "",
 ) -> AsyncIterator[str | Emocao | Espera | Consulta | Divergencia | bloqueio.Bloqueio]:
     """Devolve a fala em pedaços de texto, à medida que o LLM gera.
 
@@ -588,7 +606,9 @@ async def gerar(
     e clima obrigam a ferramenta calcular ou clima. Um resultado da busca ou da
     Wikipédia com tema proibido, crime ou acidente vira Bloqueio e a frase de tema.
     `historico` são os turnos anteriores da sessão; `evitar`, as piadas
-    já contadas nela."""
+    já contadas nela. `campus` é a unidade da conversa (campi.Unidade.chave): vale
+    para a pergunta de cursos ou gastos sem o nome do câmpus. A unidade de que a
+    resposta fala vai em Consulta.dados["campus"]."""
     if intencao is None:
         intencao = regras.classificar(texto_usuario)
     if emocao := regras.EMOCAO_FIXA.get(intencao):
@@ -604,18 +624,21 @@ async def gerar(
         # Fala montada no servidor com os totais do banco; o tipo da pergunta vai ao
         # registro como a consulta "transparencia_<tipo>" (sem valores).
         inicio = time.perf_counter()
-        resposta = await transparencia.responder(texto_usuario, config, anterior, tipo_anterior)
+        resposta = await transparencia.responder(
+            texto_usuario, config, anterior, tipo_anterior, campus
+        )
         ms = round((time.perf_counter() - inicio) * 1000)
-        yield Consulta(f"transparencia_{resposta.tipo}", resposta.ok, "", None, ms)
+        dados = {"campus": resposta.campus}
+        yield Consulta(f"transparencia_{resposta.tipo}", resposta.ok, "", None, ms, dados)
         yield resposta.texto
         return
 
     if intencao is Intencao.RESUMO:
-        # Resumo do câmpus, frase aprovada em persona/cursos.toml.
+        # Resumo do câmpus, frase aprovada em dados/cursos.
         inicio = time.perf_counter()
-        r = await resumo.responder(texto_usuario, config)
+        r = await resumo.responder(texto_usuario, config, campus)
         ms = round((time.perf_counter() - inicio) * 1000)
-        yield Consulta("resumo_campus", r.ok, "", None, ms)
+        yield Consulta("resumo_campus", r.ok, "", None, ms, {"campus": r.campus})
         yield r.texto
         return
 
@@ -626,8 +649,9 @@ async def gerar(
 
     if intencao is Intencao.CURSOS:
         # Lista dos cursos (continuação do resumo ou "quais os cursos técnicos?").
-        chave = resumo.lista(bloqueio.normalizar(texto_usuario), anterior, True)
-        yield resumo.textos()[chave or "pergunta"]
+        r = resumo.cursos(texto_usuario, anterior, campus)
+        yield Consulta("cursos", r.ok, "", None, 0, {"campus": r.campus})
+        yield r.texto
         return
 
     if intencao is Intencao.CONHECIMENTO:

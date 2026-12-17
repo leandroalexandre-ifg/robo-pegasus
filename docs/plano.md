@@ -216,7 +216,7 @@ Os dois números **não batem e não devem ser comparados nem misturados**: o cr
 - **Liga/desliga:** `PEGASUS_TRANSPARENCIA` (padrão desligada). Desligada, toda pergunta de gastos recebe a frase de sem dado e a coleta não roda; só o `--teste` (que não grava) funciona. Uma coleta de conferência sem ligar a API: `PEGASUS_TRANSPARENCIA=1` só na linha do comando.
 - Problema com a própria bolsa ou auxílio ("por que eu não recebi minha bolsa?", "meu auxílio está atrasado") não é pedido de totais nem opinião: "Para isso, procure a Coordenação de Assistência Estudantil (CAE).", sem o LLM.
 - Os nomes dos 14 câmpus do IFG nunca disparam o bloqueio de tema ("Senador Canedo"): são exceções aplicadas antes do bloqueio de entrada e do filtro de saída.
-- Aviso de escopo (2026-12-17) montado das UGs com `responde = true` (`transparencia.aviso_de_escopo`): hoje "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste." (~5,1 s no Piper; sem Goiânia Oeste, ~4,3 s); uma UG liberada entra sozinha. IFG inteiro, câmpus fora das UGs ou UG ainda não liberada: só o aviso, sem valor nenhum (nem o de Inhumas, nem as unidades somadas como se fossem o IFG). Outro câmpus entra acrescentando a UG em `unidades.toml`.
+- Aviso de escopo (2026-12-17) montado das UGs com `responde = true` (`transparencia.aviso_de_escopo`): desde a isonomia (2026-12-17), em ordem alfabética: "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas." (5,4 s no Piper); uma UG liberada entra sozinha. IFG inteiro, câmpus fora das UGs ou UG ainda não liberada: só o aviso, sem valor nenhum (nem o de outra unidade, nem as unidades somadas como se fossem o IFG). Pergunta sem o nome da unidade, fora de uma conversa sobre uma: "De qual câmpus?". Outro câmpus entra acrescentando a UG em `unidades.toml`.
 - Opinião ou causa ("foi justo?", "por que cortaram a verba?", "o governo cortou verba?") cai na frase fixa de tema proibido: o robô informa números e não avalia.
 - As respostas são montadas pelo servidor, sem o LLM; não entram na memória da conversa.
 
@@ -250,3 +250,18 @@ A fala usa só o total (a soma dos documentos, com os estornos negativos), que b
 3. Primeira coleta (ano atual e anterior), revisão dos fornecedores e conferência de uma amostra das falas contra o portal.
 4. Ouvir a pronúncia dos valores no Piper.
 5. Ligar (`PEGASUS_TRANSPARENCIA=1` no `pegasus.env`, reiniciar a API) e ativar o timer semanal `pegasus-transparencia.timer`: **feito em 2026-12-16**, com a bateria de transparência rodada contra a API no ar.
+
+## Isonomia entre câmpus
+
+Desde 2026-12-17 o Pegasus não privilegia nenhum câmpus (`servidor/app/campi.py`; testes em `testes/test_isonomia.py`; bateria `dados/avaliacao/isonomia.toml`):
+
+- Nenhum câmpus é o padrão. O câmpus de cada pergunta vem do nome dito, do menu de cursos em curso ou do câmpus da conversa; sem nenhum, o robô pergunta "De qual câmpus?" (1,3 s) e responde à pergunta pendente com o nome que vier.
+- IFG: "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?" (5,6 s no Piper; a frase foi pedida assim e ficou acima dos 5 s).
+- Câmpus sem dados de cursos ou da base: "Ainda não tenho informações sobre o câmpus X." Os fatos da base de conhecimento sem nome de câmpus vieram das páginas de Inhumas e só respondem sobre Inhumas.
+- Gastos: unidade sem dados ou IFG inteiro → o aviso de escopo, em ordem alfabética.
+- Toda lista falada de unidades vai em ordem alfabética.
+- Cursos ficam em `servidor/dados/cursos/` (`fatos_manuais.toml` prevalece sobre `fatos.toml`), um resumo curto (≤ 5 s, meta) e uma lista por nível (técnicos integrados, EJA, graduação, pós) por câmpus.
+
+### Pendência: cursos dos outros 13 câmpus
+
+A coleta do guia de cursos (cursos.ifg.edu.br) e das páginas dos câmpus (www.ifg.edu.br) parou em 2026-12-17 na proteção contra robôs ("Bot Detection" no guia; captcha da Radware no portal, depois de poucas páginas). O coletor não contorna proteção. Caminhos: liberação do User-Agent do projeto pela TI do IFG, uma exportação dos cursos pela Pró-Reitoria de Ensino ou conferência manual das páginas num navegador. Até lá, só Inhumas tem cursos (4 fatos aprovados em 2026-12-16) e os casos `isonomia_cursos` dos outros câmpus falham de propósito.

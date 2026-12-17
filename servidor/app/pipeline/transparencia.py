@@ -1,8 +1,10 @@
-"""Perguntas sobre os gastos do câmpus: a resposta é montada pelo servidor, sem o LLM.
+"""Perguntas sobre os gastos de uma unidade: a resposta é montada pelo servidor, sem o LLM.
 
-"Quanto o câmpus gastou este ano?" → "O câmpus Inhumas pagou cerca de 12 milhões e 300
-mil reais até novembro de 2026." Os números vêm do banco local da transparência
-(app/transparencia), com a data do pagamento mais recente no portal. Regras:
+"Quanto o câmpus Anápolis gastou este ano?" → "O câmpus Anápolis pagou cerca de 3 milhões
+e 500 mil reais, sem contar salários, até dezembro de 2026." Isonomia (2026-12-17):
+nenhuma unidade é o padrão; sem o nome (e sem unidade na conversa), "De qual câmpus?".
+Os números vêm do banco local da transparência (app/transparencia), com a data do
+pagamento mais recente no portal. Regras:
 
 - só o valor PAGO (exercício + restos a pagar pagos no ano); empenhado e liquidado
   ficam no banco;
@@ -13,9 +15,9 @@ mil reais até novembro de 2026." Os números vêm do banco local da transparên
   maiores fornecedores do câmpus Inhumas foram X, Y e Z."); "quanto?" logo depois dá
   os valores de cada um; nenhum aprovado entre os 3: só o total a fornecedores;
 - pergunta sobre o IFG inteiro, outro câmpus ou unidade com `responde = false`: só o
-  aviso de escopo, montado das unidades que respondem ("Por enquanto eu tenho os dados
-  da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."), sem valor nenhum (nem
-  o de Inhumas, nem a soma das unidades como se fosse o IFG);
+  aviso, montado das unidades que respondem, em ordem alfabética ("Tenho dados de
+  gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."), sem valor
+  nenhum (nem a soma das unidades como se fosse o IFG);
 - dado com mais de PEGASUS_TRANSPARENCIA_MAX_DIAS (45) dias, ano sem dado ou banco
   vazio: frase de sem dado;
 - opinião ("foi justo?", "por que cortaram a verba?") é tema proibido (regras.py);
@@ -31,7 +33,8 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from app import transparencia
+from app import campi, transparencia
+from app.campi import DE_QUAL
 from app.config import Config
 from app.conhecimento import encaminhamento
 from app.ferramentas.agora import hoje
@@ -253,17 +256,28 @@ def ano(simples: str, atual: int) -> int:
     return atual
 
 
-def escopo(simples: str, definicoes: Definicoes) -> Unidade | None:
-    """A unidade da pergunta; None se ela fala de outra (IFG inteiro, reitoria, outro
-    câmpus) que ainda não tem dados, ou de uma unidade com `responde = false`."""
+def _da_conversa(campus: str, definicoes: Definicoes) -> Unidade | None:
+    return next((u for u in definicoes.unidades if campus in u.apelidos), None)
+
+
+def escopo(simples: str, definicoes: Definicoes, campus: str = "") -> Unidade | str | None:
+    """A unidade da pergunta (a dita ou, sem nome, a da conversa: `campus`); FORA se ela
+    fala de uma sem dados (IFG inteiro, outro câmpus, `responde = false`); None se não
+    diz nenhuma e não há unidade na conversa (o robô pergunta "De qual câmpus?")."""
     for unidade in definicoes.unidades:
         if any(re.search(rf"\b{re.escape(a)}\b", simples) for a in unidade.apelidos):
-            return unidade if unidade.responde else None
-    if _REITORIA.search(simples) or _OUTRO_CAMPUS.search(simples):
-        return None
+            return unidade if unidade.responde else FORA
+    if _REITORIA.search(simples) or _OUTRO_CAMPUS.search(simples) or campi.encontrar(simples):
+        return FORA
     if _INSTITUTO.search(simples) and not _AQUI.search(simples):
-        return None
-    return definicoes.padrao
+        return FORA
+    if campus:
+        unidade = _da_conversa(campus, definicoes)
+        return unidade if unidade is not None and unidade.responde else FORA
+    return None
+
+
+FORA = "fora"  # a pergunta é sobre uma unidade (ou o IFG inteiro) sem dados
 
 
 # ---- A fala -------------------------------------------------------------------------
@@ -343,7 +357,6 @@ _OQUE = {
     "terceirizados": (" em terceirizados", "de terceirizados"),
 }
 # Ano sem pagamento do grupo 4: o câmpus pode ter obras e equipamentos pagos pela reitoria.
-SEM_INVESTIMENTO = "o câmpus não pagou investimentos diretamente."
 SEM_INVESTIMENTO_UNIDADE = "{} não pagou investimentos diretamente."
 INVESTIMENTO_REITORIA = "Obras e equipamentos podem ser pagos pela Reitoria."
 
@@ -353,12 +366,12 @@ def _lista(itens: list[str]) -> str:
 
 
 def aviso_de_escopo(definicoes: Definicoes) -> str:
-    """O aviso das perguntas fora do escopo, das unidades com `responde = true` (e a
-    padrão): "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas e
-    Anápolis."; com uma só, "…os dados só do câmpus Inhumas."."""
-    unidades = [u for u in definicoes.unidades if u.responde or u.padrao]
+    """O aviso das perguntas sem dados, montado das unidades com `responde = true`, em
+    ordem alfabética: "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia
+    Oeste e Inhumas."; com uma só, "Tenho dados de gastos só do câmpus Inhumas."."""
+    unidades = campi.ordenar(u for u in definicoes.unidades if u.responde)
     if len(unidades) == 1:
-        return f"Por enquanto eu tenho os dados só {unidades[0].do}."
+        return f"Tenho dados de gastos só {unidades[0].do}."
     prefixo = "câmpus "
     campus = [u.nome.removeprefix(prefixo) for u in unidades if u.nome.startswith(prefixo)]
     partes = [u.do for u in unidades if not u.nome.startswith(prefixo)]
@@ -366,7 +379,7 @@ def aviso_de_escopo(definicoes: Definicoes) -> str:
         partes.append(f"do câmpus {campus[0]}")
     elif campus:
         partes.append(f"dos câmpus {_lista(campus)}")
-    return f"Por enquanto eu tenho os dados {_lista(partes)}."
+    return f"Tenho dados de gastos {_lista(partes)}."
 
 
 @dataclass(frozen=True)
@@ -374,6 +387,7 @@ class Resposta:
     texto: str
     tipo: str
     ok: bool  # havia dado para responder
+    campus: str = ""  # a unidade de que a resposta fala (o apelido, como em campi)
 
 
 def montar(
@@ -385,24 +399,30 @@ def montar(
     max_dias: int,
     anterior: str = "",
     tipo_anterior: str = "",
+    campus: str = "",
 ) -> Resposta:
     """A resposta para a fala já normalizada, com o banco aberto (ou None). `anterior`
     é a última resposta do robô (para o "quanto?" depois do ranking); `tipo_anterior`, o
-    tipo da última resposta de transparência, se a fala veio na janela de conversa."""
+    tipo da última resposta de transparência, se a fala veio na janela de conversa;
+    `campus`, a unidade da conversa (para a pergunta sem nome)."""
     if (m := _RANKING.match(anterior)) and valores_do_ranking(simples, "transparencia", anterior):
         return _valores(con, definicoes, aprovados, int(m[1]), m[2], dia, max_dias)
     t = tipo_da_continuacao(simples, tipo_anterior) or tipo(simples)
-    unidade = escopo(simples, definicoes)
+    unidade = escopo(simples, definicoes, campus)
     if unidade is None:
-        # IFG inteiro ou outra unidade: só o aviso, sem o valor de Inhumas nem a soma
-        # das unidades como se fosse o IFG.
+        return Resposta(DE_QUAL, t, False)
+    if unidade == FORA:
+        # IFG inteiro ou unidade sem dados: só o aviso, sem a soma das unidades como se
+        # fosse o IFG nem o valor de outra unidade.
         return Resposta(aviso_de_escopo(definicoes), t, True)
+    assert isinstance(unidade, Unidade)
+    sigla = unidade.apelidos[0]
     ref = banco.referencia(con, unidade.codigo) if con is not None else None
     if ref is None or (dia - ref).days > max_dias:
-        return Resposta(SEM_DADO, t, False)
+        return Resposta(SEM_DADO, t, False, sigla)
     a = ano(simples, dia.year)
     if a > ref.year or (a < ref.year and not banco.ano_completo(con, unidade.codigo, a)):
-        return Resposta(SEM_DADO, t, False)
+        return Resposta(SEM_DADO, t, False, sigla)
     periodo = _periodo(a, ref)
     falados, fora = definicoes.grupos_falados, definicoes.acoes_fora
     if t == "fornecedores":
@@ -421,10 +441,7 @@ def montar(
         v = banco.pago(con, unidade.codigo, a, grupos, elementos, fora, t == "total").total
         if v < 1 and t == "investimento":
             quando = "Neste ano" if a == dia.year else f"Em {a}"
-            if unidade.padrao:
-                corpo = f"{quando}, {SEM_INVESTIMENTO}"
-            else:
-                corpo = f"{quando}, {SEM_INVESTIMENTO_UNIDADE.format(unidade.o)}"
+            corpo = f"{quando}, {SEM_INVESTIMENTO_UNIDADE.format(unidade.o)}"
             # Da própria Reitoria, a frase não faz sentido.
             if "reitoria" not in unidade.apelidos:
                 corpo += f" {INVESTIMENTO_REITORIA}"
@@ -432,7 +449,7 @@ def montar(
             corpo = _nada(unidade, periodo, _OQUE[t][1])
         else:
             corpo = _frase_valor(unidade, periodo, v, _OQUE[t][0])
-    return Resposta(corpo, t, True)
+    return Resposta(corpo, t, True, sigla)
 
 
 def _auxilios(con, unidade: Unidade, a: int, periodo: str, d: Definicoes) -> str:
@@ -512,7 +529,9 @@ def _valores(
     max_dias: int,
 ) -> Resposta:
     """ "Quanto?" depois do ranking: o valor pago a cada fornecedor citado."""
-    unidade = next((u for u in d.unidades if u.nome == nome), d.padrao)
+    unidade = next((u for u in d.unidades if u.nome == nome), None)
+    if unidade is None:
+        return Resposta(SEM_DADO, "fornecedores_valores", False)
     ref = banco.referencia(con, unidade.codigo) if con is not None else None
     if ref is None or (dia - ref).days > max_dias:
         return Resposta(SEM_DADO, "fornecedores_valores", False)
@@ -527,7 +546,9 @@ def _valores(
     return Resposta(f"{inicio}, {_lista(partes)}.", "fornecedores_valores", True)
 
 
-def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: str = "") -> Resposta:
+def _responder(
+    texto: str, config: Config, anterior: str = "", tipo_anterior: str = "", campus: str = ""
+) -> Resposta:
     simples = bloqueio.normalizar(texto)
     if not config.transparencia:
         # Desligada (PEGASUS_TRANSPARENCIA) até a conferência dos dados reais.
@@ -543,6 +564,7 @@ def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: st
             config.transparencia_max_dias,
             anterior,
             tipo_anterior,
+            campus,
         )
     except sqlite3.Error as e:
         log.warning("banco da transparência: %s", type(e).__name__)
@@ -553,9 +575,9 @@ def _responder(texto: str, config: Config, anterior: str = "", tipo_anterior: st
 
 
 async def responder(
-    texto: str, config: Config, anterior: str = "", tipo_anterior: str = ""
+    texto: str, config: Config, anterior: str = "", tipo_anterior: str = "", campus: str = ""
 ) -> Resposta:
     """A resposta, com a consulta ao SQLite fora do loop de eventos. `anterior` é a
     última resposta do robô; `tipo_anterior`, o tipo da última resposta de
-    transparência na janela de conversa."""
-    return await asyncio.to_thread(_responder, texto, config, anterior, tipo_anterior)
+    transparência na janela de conversa; `campus`, a unidade da conversa."""
+    return await asyncio.to_thread(_responder, texto, config, anterior, tipo_anterior, campus)

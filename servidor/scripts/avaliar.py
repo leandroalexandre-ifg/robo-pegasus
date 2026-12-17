@@ -269,7 +269,7 @@ async def principal(args) -> dict:
         from app.transparencia import exemplo
 
         pasta = Path(tempfile.mkdtemp(prefix="pegasus-transparencia-"))
-        banco, dados = exemplo.criar(pasta, hoje(config.fuso))
+        banco, dados = exemplo.criar(pasta, hoje(config.fuso), todas=True)
         config = dataclasses.replace(
             config,
             transparencia=True,

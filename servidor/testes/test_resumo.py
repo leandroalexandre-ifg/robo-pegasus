@@ -1,10 +1,11 @@
-"""Resumo do câmpus ("o que você sabe do câmpus?") e a continuação sobre os cursos."""
+"""Resumo de um câmpus ("o que você sabe do câmpus Inhumas?") e a continuação sobre os cursos."""
 
 import asyncio
 from datetime import date
 
 import pytest
 
+from app import campi
 from app.config import carregar_config
 from app.ferramentas import Consulta
 from app.persona import bloqueio
@@ -13,8 +14,8 @@ from app.pipeline.emocao import Emocao
 from app.pipeline.regras import Intencao
 from app.transparencia import exemplo
 
-AVISO = "Por enquanto eu tenho informações só do câmpus Inhumas."
-T = resumo.textos()
+DE_QUAL = campi.DE_QUAL
+T = resumo.textos("inhumas")
 RESUMO = T["resumo"]
 PERGUNTA = T["pergunta"]
 
@@ -95,35 +96,67 @@ def test_textos_aprovados():
         assert not bloqueio.saida(texto), texto
 
 
-def test_textos_incompletos(tmp_path):
-    arquivo = tmp_path / "cursos.toml"
-    arquivo.write_text('resumo = "x"\npergunta = "y"\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="tecnicos"):
-        resumo.textos(arquivo)
+def _fato(id_, texto, revisado=True):
+    return f'[[fatos]]\nid = "{id_}"\ntexto = "{texto}"\nrevisado = {str(revisado).lower()}\n'
+
+
+def test_textos_por_campus_e_pergunta_dos_niveis(tmp_path):
+    (tmp_path / "fatos.toml").write_text(
+        _fato("cursos-cidade-de-goias-resumo", "R.")
+        + _fato("cursos-cidade-de-goias-graduacao", "G.")
+        + _fato("cursos-cidade-de-goias-pos", "P.")
+        + _fato("cursos-formosa-resumo", "F.")
+        + _fato("cursos-formosa-tecnicos", "T.")
+        + _fato("cursos-jatai-resumo", "J.", revisado=False),
+        encoding="utf-8",
+    )
+    # O manual vale sobre o coletado.
+    (tmp_path / "fatos_manuais.toml").write_text(
+        _fato("cursos-formosa-tecnicos", "Técnicos aprovados."), encoding="utf-8"
+    )
+    goias = resumo.textos("cidade de goias", tmp_path)
+    assert goias["pergunta"] == "Graduação ou pós-graduação?"
+    formosa = resumo.textos("formosa", tmp_path)
+    assert formosa["tecnicos"] == "Técnicos aprovados."
+    assert "pergunta" not in formosa  # um nível só: o "sim" dá a lista direto
+    assert resumo.textos("jatai", tmp_path) == {}  # não revisado
 
 
 @pytest.mark.parametrize(
-    "fala",
-    ["o que você sabe sobre o câmpus Inhumas?", "me fala do câmpus", "quero conhecer o câmpus"],
+    "fala", ["o que você sabe sobre o câmpus Inhumas?", "quero conhecer o câmpus Inhumas"]
 )
-def test_resumo_curto_sem_gastos(tmp_path, fala):
-    r = resumo._responder(fala, _config(tmp_path))
-    assert (r.texto, r.ok) == (RESUMO, True)
+def test_resumo_curto_sem_gastos(fala):
+    r = resumo.resumo(fala)
+    assert (r.texto, r.ok, r.campus) == (RESUMO, True, "inhumas")
 
 
 @pytest.mark.parametrize(
-    "fala",
+    "fala", ["me fala do câmpus", "o que você sabe do câmpus?", "me fala sobre o câmpus daqui"]
+)
+def test_resumo_sem_campus_pergunta_qual(fala):
+    assert resumo.resumo(fala) == resumo.Resposta(DE_QUAL, False)
+    # Com o câmpus da conversa, segue com ele.
+    assert resumo.resumo(fala, "inhumas").texto == RESUMO
+
+
+@pytest.mark.parametrize(
+    ("fala", "texto"),
     [
-        "o que você sabe da Reitoria?",
-        "me fala do câmpus Goiânia Oeste",
-        "o que você sabe do câmpus Anápolis?",
-        "me fala do câmpus Goiânia",
-        "o que você sabe do câmpus Senador Canedo?",
+        ("o que você sabe da Reitoria?", "Ainda não tenho informações sobre a Reitoria."),
+        (
+            "me fala do câmpus Goiânia Oeste",
+            "Ainda não tenho informações sobre o câmpus Goiânia Oeste.",
+        ),
+        (
+            "o que você sabe do câmpus Senador Canedo?",
+            "Ainda não tenho informações sobre o câmpus Senador Canedo.",
+        ),
     ],
 )
-def test_outra_unidade_so_o_aviso(tmp_path, fala):
-    r = resumo._responder(fala, _config(tmp_path))
-    assert (r.texto, r.ok) == (AVISO, False)
+def test_campus_sem_dados(fala, texto):
+    r = resumo.resumo(fala)
+    assert (r.texto, r.ok) == (texto, False)
+    assert "Inhumas" not in r.texto
 
 
 # Continuação na janela de conversa
@@ -181,6 +214,8 @@ def test_pergunta_especifica_vai_aos_fatos(fala):
     ("fala", "chave"),
     [
         ("quais os cursos técnicos?", "tecnicos"),
+        ("quais as pós-graduações do câmpus Formosa?", "pos"),
+        ("quais os cursos de especialização?", "pos"),
         ("Quais são os cursos técnicos do câmpus?", "tecnicos"),
         ("quais cursos técnicos o câmpus tem?", "tecnicos"),
         ("quais são os cursos superiores?", "graduacao"),
@@ -193,11 +228,23 @@ def test_lista_a_qualquer_momento(fala, chave):
 
 
 @pytest.mark.parametrize(
-    "fala",
-    ["quais os cursos técnicos do câmpus Anápolis?", "quais são as graduações da Reitoria?"],
+    ("fala", "texto"),
+    [
+        (
+            "quais os cursos técnicos do câmpus Anápolis?",
+            "Ainda não tenho informações sobre o câmpus Anápolis.",
+        ),
+        ("quais são as graduações da Reitoria?", "Ainda não tenho informações sobre a Reitoria."),
+        ("quais os cursos técnicos?", DE_QUAL),
+        (
+            "quais as pós-graduações do câmpus Inhumas?",
+            "Ainda não tenho informações sobre a pós-graduação do câmpus Inhumas.",
+        ),
+    ],
 )
-def test_lista_de_outra_unidade_nao(fala):
-    assert _cursos(fala, na_conversa=False)[1] is None
+def test_lista_de_campus_sem_dados_ou_sem_nome(fala, texto):
+    assert _cursos(fala, na_conversa=False)[0] is Intencao.CURSOS
+    assert resumo.cursos(fala).texto == texto
 
 
 @pytest.mark.parametrize("fala", ["não", "Não, obrigado.", "não quero", "agora não", "não precisa"])
@@ -235,7 +282,7 @@ def sem_llm(monkeypatch):
 
 
 def test_gerar_resumo_sem_o_llm(tmp_path, sem_llm):
-    pedacos = _gerar("o que você sabe do câmpus?", _config(tmp_path))
+    pedacos = _gerar("o que você sabe do câmpus Inhumas?", _config(tmp_path))
     assert pedacos[0] == Emocao("feliz")
     assert isinstance(pedacos[1], Consulta) and pedacos[1].nome == "resumo_campus"
     assert pedacos[2] == RESUMO
@@ -248,7 +295,7 @@ def test_gerar_resumo_sem_o_llm(tmp_path, sem_llm):
         ("técnicos", PERGUNTA, "tecnicos"),
         ("EJA", PERGUNTA, "eja"),
         ("graduação", RESUMO, "graduacao"),
-        ("quais os cursos técnicos?", "", "tecnicos"),
+        ("quais os cursos técnicos do câmpus Inhumas?", "", "tecnicos"),
     ],
 )
 def test_gerar_lista_sem_o_llm(tmp_path, sem_llm, fala, anterior, chave):
@@ -260,7 +307,8 @@ def test_gerar_lista_sem_o_llm(tmp_path, sem_llm, fala, anterior, chave):
             p async for p in llm.gerar(fala, config, intencao=Intencao.CURSOS, anterior=anterior)
         ]
 
-    assert asyncio.run(coletar()) == [Emocao("feliz"), T[chave]]
+    pedacos = asyncio.run(coletar())
+    assert [p for p in pedacos if not isinstance(p, Consulta)] == [Emocao("feliz"), T[chave]]
 
 
 def test_turno_na_janela_continua_os_cursos(tmp_path, monkeypatch):
@@ -285,20 +333,24 @@ def test_turno_na_janela_continua_os_cursos(tmp_path, monkeypatch):
         conversa.lembrar(t)
         return t.regra, " ".join(frases)
 
-    assert asyncio.run(rodar("o que você sabe do câmpus?")) == (Intencao.RESUMO, RESUMO)
+    assert asyncio.run(rodar("o que você sabe do câmpus?")) == (Intencao.RESUMO, DE_QUAL)
+    assert asyncio.run(rodar("Inhumas")) == (Intencao.RESUMO, RESUMO)
+    assert conversa.campus == "inhumas"
     assert asyncio.run(rodar("sim")) == (Intencao.CURSOS, PERGUNTA)
     assert asyncio.run(rodar("técnicos")) == (Intencao.CURSOS, T["tecnicos"])
+    # A pergunta sem nome segue com o câmpus da conversa.
+    assert asyncio.run(rodar("quais são as graduações?")) == (Intencao.CURSOS, T["graduacao"])
 
 
 # Regressão (2026-12-16): as 5 falas exatas que o tablet respondia com "não sei".
 
-IFG = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
+IFG = "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?"
 REGRESSAO = [
     ("o que você sabe sobre o câmpus Inhumas?", Intencao.RESUMO, RESUMO),
-    ("o que você sabe do câmpus?", Intencao.RESUMO, RESUMO),
+    ("o que você sabe do câmpus?", Intencao.RESUMO, DE_QUAL),
     ("o que você sabe sobre o IFG?", Intencao.IFG, IFG),
     ("me fala do IFG", Intencao.IFG, IFG),
-    ("quais cursos tem no câmpus?", Intencao.RESUMO, RESUMO),
+    ("quais cursos tem no câmpus?", Intencao.RESUMO, DE_QUAL),
 ]
 
 
@@ -402,8 +454,15 @@ def test_turno_ifg_sim_resumo_sim_pergunta(tmp_path, monkeypatch):
         return t.regra, " ".join(frases)
 
     assert asyncio.run(rodar("o que você sabe sobre o IFG?")) == (Intencao.IFG, IFG)
-    assert asyncio.run(rodar("sim")) == (Intencao.RESUMO, RESUMO)
+    assert asyncio.run(rodar("sim")) == (Intencao.RESUMO, DE_QUAL)
+    assert asyncio.run(rodar("Inhumas")) == (Intencao.RESUMO, RESUMO)
     assert asyncio.run(rodar("sim")) == (Intencao.CURSOS, PERGUNTA)
+    # O nome do câmpus logo depois da apresentação do IFG dá o resumo dele.
+    assert asyncio.run(rodar("o que você sabe sobre o IFG?")) == (Intencao.IFG, IFG)
+    assert asyncio.run(rodar("Anápolis")) == (
+        Intencao.RESUMO,
+        "Ainda não tenho informações sobre o câmpus Anápolis.",
+    )
 
 
 # Continuação com os erros de transcrição das respostas curtas (bateria em voz, 2026-12-16).
@@ -502,7 +561,7 @@ def test_turno_repete_o_menu_uma_vez_e_aceita_com_confianca_baixa(tmp_path, monk
         conversa.lembrar(t)
         return t.regra, " ".join(frases)
 
-    assert asyncio.run(rodar("o que você sabe do câmpus?")) == (Intencao.RESUMO, RESUMO)
+    assert asyncio.run(rodar("o que você sabe do câmpus Inhumas?")) == (Intencao.RESUMO, RESUMO)
     # "Sim" ouvido como "Seem", com a confiança baixa do Whisper numa palavra só.
     assert asyncio.run(rodar("Seem", confianca=-1.4)) == (Intencao.CURSOS, PERGUNTA)
     assert not conversa.menu_repetido

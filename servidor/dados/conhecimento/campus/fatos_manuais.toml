@@ -57,8 +57,8 @@ url = ""
 data_coleta = 2026-12-09
 revisado = false
 
-# O resumo do câmpus ("o que você sabe do câmpus?") e as listas de cursos ficam em
-# app/persona/cursos.toml (frases aprovadas em 2026-12-16).
+# O resumo de cada câmpus ("o que você sabe do câmpus X?") e as listas de cursos ficam
+# em dados/cursos (as de Inhumas, aprovadas em 2026-12-16).
 [[fatos]]
 id = "resumo-biblioteca"
 tema = "biblioteca"
@@ -68,12 +68,12 @@ data_coleta = 2026-12-16
 revisado = true
 
 # "O que você sabe sobre o IFG?", "me fala do IFG": resposta própria do servidor, sem o
-# LLM, em até 5 s de áudio (4,9 s medidos); com "sim" segue para o resumo do câmpus.
-# Aprovado em 2026-12-16. Também entra na base para outras perguntas sobre o IFG.
+# LLM; o nome do câmpus, em seguida, dá o resumo dele. Isonomia (2026-12-17): sem
+# oferecer um câmpus. Também entra na base para outras perguntas sobre o IFG.
 [[fatos]]
 id = "ifg-apresentacao"
 tema = "IFG Instituto Federal de Goiás"
-texto = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
+texto = "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?"
 url = ""
-data_coleta = 2026-12-16
+data_coleta = 2026-12-17
 revisado = true

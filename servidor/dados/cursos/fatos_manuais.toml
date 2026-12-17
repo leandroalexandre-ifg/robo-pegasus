@@ -1,0 +1,42 @@
+# Cursos por câmpus: frases aprovadas à mão. Valem sobre as coletadas de fatos.toml
+# (mesmo id substitui). Só entram as com revisado = true.
+#
+# Ids: cursos-<câmpus>-<nível>, com o câmpus normalizado e hífens no lugar dos espaços
+# (cursos-goiania-oeste-tecnicos). Níveis: resumo (≤ 5 s de áudio, termina com "Quer
+# saber quais?"), tecnicos (técnicos integrados), eja, graduacao (superiores) e pos.
+# A pergunta do menu ("Técnicos, jovens e adultos ou graduação?") é montada dos níveis
+# que o câmpus tem.
+
+# Câmpus Inhumas: aprovadas em 2026-12-16 (prevalecem sobre as coletadas). O resumo
+# tem 6,3 s (a meta de 5 s não coube e a frase foi mantida).
+[[fatos]]
+id = "cursos-inhumas-resumo"
+tema = "cursos resumo"
+texto = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+url = ""
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "cursos-inhumas-tecnicos"
+tema = "cursos técnicos integrados"
+texto = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
+url = ""
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "cursos-inhumas-eja"
+tema = "cursos EJA"
+texto = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
+url = ""
+data_coleta = 2026-12-16
+revisado = true
+
+[[fatos]]
+id = "cursos-inhumas-graduacao"
+tema = "cursos superiores graduação"
+texto = "As graduações são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+url = ""
+data_coleta = 2026-12-16
+revisado = true

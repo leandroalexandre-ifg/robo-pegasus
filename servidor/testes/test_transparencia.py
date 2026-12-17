@@ -29,11 +29,21 @@ def dados(tmp_path):
     con.close()
 
 
-def _resposta(dados, fala: str, dia: date = HOJE, max_dias: int = 45) -> tp.Resposta:
+def _resposta(
+    dados, fala: str, dia: date = HOJE, max_dias: int = 45, campus: str = "inhumas"
+) -> tp.Resposta:
+    """A resposta numa conversa sobre o câmpus Inhumas (`campus`): a pergunta sem nome
+    segue com ele (isonomia: sem unidade na conversa, o robô pergunta qual)."""
     con, pasta = dados
     simples = bloqueio.normalizar(fala)
     aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta / "fornecedores.toml")
-    return tp.montar(simples, con, transparencia.definicoes(), aprovados, dia, max_dias)
+    d = transparencia.definicoes()
+    return tp.montar(simples, con, d, aprovados, dia, max_dias, campus=campus)
+
+
+def _na_conversa(*args, campus: str = "inhumas", **kw) -> tp.Resposta:
+    """tp.montar numa conversa sobre o câmpus Inhumas (ver _resposta)."""
+    return tp.montar(*args, campus=campus, **kw)
 
 
 # ---- Leitura do portal ----------------------------------------------------------------
@@ -255,12 +265,15 @@ def test_tipo_ano_e_escopo():
     assert tp.tipo("quanto o campus gastou") == "total"
     assert tp.ano("quanto gastou em 2024", 2026) == 2024
     assert tp.ano("quanto gastou no ano passado", 2026) == 2025
-    assert tp.escopo("quanto o campus gastou", d).codigo == "158432"
+    # Isonomia: sem nome (e sem unidade na conversa), nenhuma unidade.
+    assert tp.escopo("quanto o campus gastou", d) is None
+    assert tp.escopo("quanto o ifg gastou no campus", d) is None
+    assert tp.escopo("quanto o campus gastou", d, "anapolis").codigo == "158522"
     assert tp.escopo("quanto o ifg inhumas gastou", d).codigo == "158432"
-    assert tp.escopo("quanto o ifg gastou no campus", d).codigo == "158432"
-    assert tp.escopo("quanto o ifg gastou", d) is None
-    assert tp.escopo("quanto o campus formosa pagou", d) is None
-    assert tp.escopo("quanto o campus goiania gastou", d) is None
+    assert tp.escopo("quanto o ifg gastou", d) == tp.FORA
+    assert tp.escopo("quanto o campus formosa pagou", d) == tp.FORA
+    assert tp.escopo("quanto o campus goiania gastou", d) == tp.FORA
+    assert tp.escopo("quanto o campus gastou", d, "formosa") == tp.FORA
 
 
 # ---- Respostas ------------------------------------------------------------------------
@@ -310,7 +323,7 @@ def test_fornecedores_so_aprovados_pelo_nome(dados):
 
 def test_fornecedores_sem_nenhum_aprovado(dados, tmp_path):
     con, _ = dados
-    r = tp.montar(
+    r = _na_conversa(
         "quais os maiores fornecedores do campus",
         con,
         transparencia.definicoes(),
@@ -352,7 +365,7 @@ def test_fornecedores_sem_bancos_nem_auxilios(dados, tmp_path):
         "55555555000155": "Eventos Bolsa",
         exemplo.APROVADO[0]: exemplo.APROVADO[2],
     }
-    r = tp.montar("quais os maiores fornecedores do campus", con, d, aprovados, HOJE, 45)
+    r = _na_conversa("quais os maiores fornecedores do campus", con, d, aprovados, HOJE, 45)
     # Mesmo aprovados, o banco (5,2 milhões) e a empresa do elemento 20 não são
     # fornecedores: não entram entre os 3 maiores nem no total.
     assert r.texto == (
@@ -407,7 +420,7 @@ RANKING = "quais os maiores fornecedores do campus"
 def _montar(dados, fala, aprovados, anterior=""):
     con, _ = dados
     d = transparencia.definicoes()
-    return tp.montar(bloqueio.normalizar(fala), con, d, aprovados, HOJE, 45, anterior)
+    return _na_conversa(bloqueio.normalizar(fala), con, d, aprovados, HOJE, 45, anterior)
 
 
 def test_ranking_com_os_3_aprovados_so_nomes(dados):
@@ -496,8 +509,8 @@ def test_quanto_so_vale_logo_depois_do_ranking():
         ),
         (
             "investimento",
-            "Em 2025, o câmpus não pagou investimentos diretamente. Obras e equipamentos podem "
-            "ser pagos pela Reitoria.",
+            "Em 2025, o câmpus Inhumas não pagou investimentos diretamente. Obras e "
+            "equipamentos podem ser pagos pela Reitoria.",
         ),
         ("terceirizados", "Em 2025, não encontrei pagamentos de terceirizados do câmpus Inhumas."),
         (
@@ -518,7 +531,7 @@ def test_continuacao_herda_o_tipo(dados, tipo_anterior, esperado):
     aprovados = transparencia.fornecedores_aprovados.__wrapped__(pasta / "fornecedores.toml")
     d = transparencia.definicoes()
     for fala in ("e no ano passado", "e em 2025"):
-        r = tp.montar(fala, con, d, aprovados, HOJE, 45, "", tipo_anterior)
+        r = _na_conversa(fala, con, d, aprovados, HOJE, 45, "", tipo_anterior)
         assert r.texto == esperado
 
 
@@ -526,7 +539,7 @@ def test_continuacao_herda_o_tipo(dados, tipo_anterior, esperado):
 def test_continuacao_e_este_ano(dados, fala):
     con, pasta = dados
     d = transparencia.definicoes()
-    r = tp.montar(fala, con, d, {}, HOJE, 45, "", "terceirizados")
+    r = _na_conversa(fala, con, d, {}, HOJE, 45, "", "terceirizados")
     assert r.texto == (
         "O câmpus Inhumas pagou 9 milhões e 500 mil reais em terceirizados até dezembro de 2026."
     )
@@ -547,7 +560,7 @@ def test_continuacao_fora_da_janela_e_a_de_antes(dados):
     con, _ = dados
     d = transparencia.definicoes()
     # Sem o tipo anterior (fora da janela de conversa): o total, como antes.
-    r = tp.montar("e no ano passado", con, d, {}, HOJE, 45)
+    r = _na_conversa("e no ano passado", con, d, {}, HOJE, 45)
     assert r.texto.endswith("sem contar salários.")
     # A fala que diz o tipo vale mais que o anterior.
     assert tp.tipo_da_continuacao("e com terceirizados no ano passado", "auxilios") is None
@@ -615,11 +628,11 @@ def test_dado_desatualizado(dados):
 
 
 def test_banco_vazio():
-    r = tp.montar("quanto o campus gastou", None, transparencia.definicoes(), {}, HOJE, 45)
+    r = _na_conversa("quanto o campus gastou", None, transparencia.definicoes(), {}, HOJE, 45)
     assert r.texto == tp.SEM_DADO
 
 
-AVISO = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+AVISO = "Tenho dados de gastos da Reitoria e dos câmpus Anápolis, Goiânia Oeste e Inhumas."
 
 
 @pytest.mark.parametrize(
@@ -655,19 +668,19 @@ def _definicoes_com(responde: dict[str, bool]):
         ({}, AVISO),
         (
             {"158641": False},
-            "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas e Anápolis.",
+            "Tenho dados de gastos da Reitoria e dos câmpus Anápolis e Inhumas.",
         ),
         (
             {"158153": False, "158522": False, "158641": False},
-            "Por enquanto eu tenho os dados só do câmpus Inhumas.",
+            "Tenho dados de gastos só do câmpus Inhumas.",
         ),
         (
             {"158522": False, "158641": False},
-            "Por enquanto eu tenho os dados da Reitoria e do câmpus Inhumas.",
+            "Tenho dados de gastos da Reitoria e do câmpus Inhumas.",
         ),
         (
             {"158153": False, "158641": False},
-            "Por enquanto eu tenho os dados dos câmpus Inhumas e Anápolis.",
+            "Tenho dados de gastos dos câmpus Anápolis e Inhumas.",
         ),
     ],
 )
@@ -706,7 +719,7 @@ def test_frases_fixas_passam_no_filtro():
 def test_nome_aprovado_que_cai_no_filtro_nao_e_dito(dados):
     con, _ = dados
     aprovados = {exemplo.APROVADO[0]: "Comercial Governo Ltda"}
-    r = tp.montar(
+    r = _na_conversa(
         "quais os maiores fornecedores do campus",
         con,
         transparencia.definicoes(),
@@ -738,7 +751,7 @@ def test_gerar_responde_sem_o_llm(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "_preparar", sem_llm)
 
     async def coletar():
-        return [p async for p in llm.gerar("Quanto o câmpus gastou este ano?", config)]
+        return [p async for p in llm.gerar("Quanto o câmpus Inhumas gastou este ano?", config)]
 
     pedacos = asyncio.run(coletar())
     transparencia.fornecedores_aprovados.cache_clear()
@@ -923,10 +936,10 @@ def test_desligada_por_padrao_responde_sem_dado(tmp_path):
     }
     config = carregar_config(ambiente)
     assert not config.transparencia
-    r = asyncio.run(tp.responder("Quanto o câmpus gastou este ano?", config))
+    r = asyncio.run(tp.responder("Quanto o câmpus Inhumas gastou este ano?", config))
     assert r.texto == tp.SEM_DADO and not r.ok
     ligada = carregar_config(ambiente | {"PEGASUS_TRANSPARENCIA": "1"})
-    assert asyncio.run(tp.responder("Quanto o câmpus gastou este ano?", ligada)).ok
+    assert asyncio.run(tp.responder("Quanto o câmpus Inhumas gastou este ano?", ligada)).ok
 
 
 def test_liga_desliga_no_ambiente():
@@ -1050,14 +1063,16 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
     con.close()
     con = banco.ler(caminho)
     d = transparencia.definicoes()
-    r = tp.montar("quanto o campus investiu", con, d, {}, HOJE, 45)
+    r = _na_conversa("quanto o campus investiu", con, d, {}, HOJE, 45)
     assert r.texto == (
-        "Neste ano, o câmpus não pagou investimentos diretamente. Obras e equipamentos podem "
-        "ser pagos pela Reitoria."
+        "Neste ano, o câmpus Inhumas não pagou investimentos diretamente. Obras e equipamentos "
+        "podem ser pagos pela Reitoria."
     )
-    passado = tp.montar("quanto o campus investiu no ano passado", con, d, {}, HOJE, 45)
-    assert passado.texto.startswith("Em 2025, o câmpus não pagou investimentos diretamente.")
-    escopo = tp.montar("quanto o campus goiania investiu", con, d, {}, HOJE, 45)
+    passado = _na_conversa("quanto o campus investiu no ano passado", con, d, {}, HOJE, 45)
+    assert passado.texto.startswith(
+        "Em 2025, o câmpus Inhumas não pagou investimentos diretamente."
+    )
+    escopo = _na_conversa("quanto o campus goiania investiu", con, d, {}, HOJE, 45)
     assert escopo.texto == AVISO
     con.close()
     for texto in (r.texto, passado.texto, escopo.texto):
@@ -1068,7 +1083,7 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
 def test_unidade_que_ainda_nao_responde_fica_fora_do_escopo():
     # Já coletada (responde = false), mas sem resposta até a conferência.
     fala = bloqueio.normalizar("e o câmpus Goiânia Oeste?")
-    assert tp.escopo(fala, _definicoes_com({"158641": False})) is None
+    assert tp.escopo(fala, _definicoes_com({"158641": False})) == tp.FORA
 
 
 @pytest.mark.parametrize(
@@ -1169,21 +1184,21 @@ def test_reitoria_com_artigo_feminino_e_sem_folha(dados, tmp_path):
     )
     con, _ = dados
     d = _reitoria()
-    r = tp.montar("quanto a reitoria gastou este ano", con, d, {}, HOJE, 45)
+    r = _na_conversa("quanto a reitoria gastou este ano", con, d, {}, HOJE, 45)
     assert r.texto == (
         "A Reitoria pagou 1 milhão e 500 mil reais, sem contar salários, até dezembro de 2026."
     )
-    r = tp.montar("quanto a reitoria gastou com custeio", con, d, {}, HOJE, 45)
+    r = _na_conversa("quanto a reitoria gastou com custeio", con, d, {}, HOJE, 45)
     assert r.texto.startswith("A Reitoria pagou 1 milhão de reais em custeio")
-    r = tp.montar("quais os maiores fornecedores da reitoria", con, d, {}, HOJE, 45)
+    r = _na_conversa("quais os maiores fornecedores da reitoria", con, d, {}, HOJE, 45)
     assert r.texto.startswith("Até dezembro de 2026, a Reitoria pagou")
     aprovados = {exemplo.APROVADO[0]: exemplo.APROVADO[2]}
-    r = tp.montar("quais os maiores fornecedores da reitoria", con, d, aprovados, HOJE, 45)
+    r = _na_conversa("quais os maiores fornecedores da reitoria", con, d, aprovados, HOJE, 45)
     assert r.texto == f"Em 2026, o maior fornecedor da Reitoria foi {exemplo.APROVADO[2]}."
     # "Quanto?" logo depois: o ranking "da Reitoria" é reconhecido.
-    v = tp.montar("quanto", con, d, aprovados, HOJE, 45, r.texto)
+    v = _na_conversa("quanto", con, d, aprovados, HOJE, 45, r.texto)
     assert v.tipo == "fornecedores_valores" and v.ok
-    r = tp.montar("quanto a reitoria pagou em bolsas e auxilios", con, d, {}, HOJE, 45)
+    r = _na_conversa("quanto a reitoria pagou em bolsas e auxilios", con, d, {}, HOJE, 45)
     assert r.texto == (
         "Até dezembro de 2026, não encontrei pagamentos de bolsas e auxílios a estudantes "
         "da Reitoria."
@@ -1197,7 +1212,7 @@ def test_reitoria_sem_investimento_no_ano(dados, tmp_path):
     assert (inhumas.o, inhumas.do) == ("o câmpus Inhumas", "do câmpus Inhumas")
     _gravar(tmp_path, "158153", [_doc(1, 1_000_000.0, "3", "39", "20RL", ug="158153")])
     con, _ = dados
-    r = tp.montar("quanto a reitoria investiu este ano", con, _reitoria(), {}, HOJE, 45)
+    r = _na_conversa("quanto a reitoria investiu este ano", con, _reitoria(), {}, HOJE, 45)
     # Sem "Obras e equipamentos podem ser pagos pela Reitoria" para a própria Reitoria.
     assert r.texto == "Neste ano, a Reitoria não pagou investimentos diretamente."
 
@@ -1280,7 +1295,7 @@ def test_unidade_sem_citar_fornecedores_da_so_o_total(dados, tmp_path):
     )
     con, _ = dados
     aprovados = {exemplo.APROVADO[0]: exemplo.APROVADO[2]}
-    r = tp.montar(
+    r = _na_conversa(
         "quais os maiores fornecedores da reitoria", con, _reitoria(False), aprovados, HOJE, 45
     )  # noqa: E501
     assert r.texto == "Até dezembro de 2026, a Reitoria pagou 1 milhão de reais a fornecedores."

@@ -1,0 +1,8 @@
+# Cursos por câmpus coletados das páginas oficiais (guia de cursos e site de cada câmpus),
+# conferidos contra a página de origem e aprovados em lote (revisado = true, com url e
+# data). O formato e os ids estão em fatos_manuais.toml, que vale sobre este arquivo.
+#
+# 2026-12-17: coleta pendente. O guia (cursos.ifg.edu.br) e o portal (www.ifg.edu.br)
+# responderam com a proteção contra robôs; o coletor não contorna.
+
+fatos = []
