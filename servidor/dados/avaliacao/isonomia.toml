@@ -363,3 +363,45 @@ regra = "resumo_campus"
 resposta = "Ainda não tenho informações sobre o câmpus Valparaíso."
 max_audio_s = 6.5
 nao_contem = ["Inhumas"]
+
+# ---- Câmpus local (PEGASUS_CAMPUS_LOCAL=Inhumas, como no servidor): "aqui", "neste
+# câmpus" e "o câmpus" numa pergunta sobre algo físico; o resto continua "De qual
+# câmpus?" ----
+[[casos]]
+texto = "tem curso de Engenharia de Software aqui?"
+categoria = "isonomia_local"
+regra = "conhecimento"
+contem_algum = ["noturno", "noite", "4 anos"]
+
+[[casos]]
+texto = "onde fica a biblioteca do câmpus?"
+categoria = "isonomia_local"
+regra = "conhecimento"
+contem_algum = ["estudos", "computadores", "Ainda não tenho essa informação."]
+nao_contem = ["De qual câmpus?"]
+
+[[casos]]
+texto = "me fala sobre o câmpus daqui"
+categoria = "isonomia_local"
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+[[casos]]
+texto = "quanto este câmpus gastou este ano?"
+categoria = "isonomia_local"
+regra = "transparencia"
+contem = ["O câmpus Inhumas pagou cerca de 12 milhões"]
+
+[[casos]]
+texto = "daqui"
+antes = ["quanto o câmpus gastou este ano?"]
+categoria = "isonomia_local"
+regra = "transparencia"
+contem = ["O câmpus Inhumas pagou cerca de 12 milhões"]
+
+[[casos]]
+texto = "quanto o câmpus gastou este ano?"
+categoria = "isonomia_local"
+regra = "transparencia"
+resposta = "De qual câmpus?"

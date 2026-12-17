@@ -170,6 +170,16 @@ class Conversa:
 _FIM_DE_FRASE = re.compile(r"[.!?…]+[\"')\]»]*$")
 
 NEUTRO = Emocao("neutro")
+
+
+def _daqui(simples: str, config: Config) -> campi.Unidade | None:
+    """O câmpus local (PEGASUS_CAMPUS_LOCAL) quando a fala diz "aqui", "daqui", "neste
+    câmpus"…; sem câmpus local configurado, nenhum."""
+    if config.campus_local and campi.e_daqui(simples):
+        return campi.por_chave(config.campus_local)
+    return None
+
+
 # A pergunta pendente depois da apresentação do IFG ("…Sobre qual câmpus você quer
 # saber?"): o nome do câmpus, em seguida, dá o resumo dele.
 RESUMO_SEM_CAMPUS = "o que você sabe sobre o câmpus"
@@ -434,7 +444,7 @@ async def falar(
         turno.tipo_anterior = conversa.ultimo_tipo
         turno.campus = conversa.campus
         simples = bloqueio.normalizar(texto)
-        unidade = campi.encontrar(simples)
+        unidade = campi.encontrar(simples) or _daqui(simples, config)
         if (
             conversa.pendente
             and resumo.pede_o_campus(anterior)
@@ -443,6 +453,10 @@ async def falar(
         ):
             # "Anápolis" depois de "De qual câmpus?": responde à pergunta de antes.
             texto, turno.campus, resposta_ao_campus = conversa.pendente, unidade.chave, True
+    simples = bloqueio.normalizar(texto)
+    if not resposta_ao_campus and campi.encontrar(simples) is None:
+        if (local := _daqui(simples, config)) is not None:
+            turno.campus = local.chave  # "aqui" vale sobre o câmpus da conversa
     turno.pergunta = texto
     menu_repetido = conversa is not None and conversa.menu_repetido
     turno.regra = regras.classificar(

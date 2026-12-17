@@ -88,6 +88,23 @@ def encontrar(simples: str) -> Unidade | None:
     return None
 
 
+# "Aqui", "daqui", "neste câmpus", "nesse câmpus": o câmpus onde o robô está.
+_DAQUI = re.compile(
+    r"\b(?:aqui|daqui|(?:neste|nesse|deste|desse|este|esse|nesta|nessa) (?:campus|campos))\b"
+)
+
+
+def e_daqui(simples: str) -> bool:
+    """A fala (normalizada) aponta o câmpus onde o robô está."""
+    return _DAQUI.search(simples) is not None
+
+
+def do_nome(valor: str) -> "Unidade | None":
+    """A unidade pelo nome ("Goiânia Oeste", "câmpus Inhumas") ou pela chave."""
+    simples = bloqueio.normalizar(valor)
+    return por_chave(simples) or encontrar(simples)
+
+
 def ordenar(unidades) -> list:
     """Em ordem alfabética, sem diferenciar acentos (Águas Lindas antes de Anápolis)."""
     return sorted(unidades, key=lambda u: bloqueio.normalizar(getattr(u, "nome", u)))

@@ -535,6 +535,28 @@ def _bloqueado(consultas: Sequence[Consulta]) -> bool:
 # ouve "campus" ou "campos".
 _PALAVRA_CAMPUS = re.compile(r"\b(?:campus|campos|campi)\b")
 
+# "O câmpus" sem nome: a palavra no fim da fala ou seguida de uma destas (senão, o que
+# vem depois é um nome que a transcrição não reconheceu: "do câmpus já tá aí").
+_O_CAMPUS = re.compile(
+    r"\b(?:campus|campos)(?:$| (?:fica|ficam|abre|abrem|fecha|fecham|tem|e|esta|estao|"
+    r"funciona|funcionam|para|pra|que|com|hoje|agora|aberta|aberto|onde|quando|aqui|"
+    r"daqui)\b)"
+)
+# Coisas físicas do câmpus (onde o robô está): "a biblioteca do câmpus".
+_FISICO = re.compile(
+    r"\b(?:biblioteca|salas?|laboratorios?|lab|cantina|refeitorio|banheiros?|bebedouros?|"
+    r"auditorio|ginasio|quadra|blocos?|secretaria|coordenac\w*|recepcao|setor\w*|predio|"
+    r"porta|estacionamento|cursos?|portaria|enfermaria)\b"
+)
+
+
+def _do_campus_local(simples: str) -> bool:
+    """A pergunta aponta o câmpus onde o robô está: "aqui"/"neste câmpus", ou "o câmpus"
+    sem nome numa pergunta sobre algo físico ("onde fica a biblioteca do câmpus?")."""
+    if campi.e_daqui(simples):
+        return True
+    return bool(_O_CAMPUS.search(simples) and _FISICO.search(simples))
+
 
 async def _do_campus(
     texto_usuario: str, config: Config, historico: Historico, campus: str = ""
@@ -551,6 +573,8 @@ async def _do_campus(
         return
     simples = bloqueio.normalizar(texto_usuario)
     unidade = campi.encontrar(simples) or (campi.por_chave(campus) if campus else None)
+    if unidade is None and config.campus_local and _do_campus_local(simples):
+        unidade = campi.por_chave(config.campus_local)
     if unidade is None and _PALAVRA_CAMPUS.search(simples):
         log.info("base de conhecimento: câmpus sem nome reconhecido")
         yield campi.DE_QUAL

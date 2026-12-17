@@ -35,8 +35,7 @@ resposta = "De qual câmpus?"
 texto = "o que você pode me contar sobre o câmpus?"
 resposta = "De qual câmpus?"
 [[casos]]
-texto = "me fala sobre o câmpus daqui"
-resposta = "De qual câmpus?"
+texto = "me fala sobre o câmpus daqui"  # o câmpus local (PEGASUS_CAMPUS_LOCAL)
 [[casos]]
 texto = "quero conhecer o câmpus Inhumas"
 

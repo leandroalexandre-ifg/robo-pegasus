@@ -95,6 +95,7 @@ def test_resumo_publico_sem_segredos():
         "fuso": "America/Sao_Paulo",
         "transparencia": "desligada",
         "cidade": "Inhumas",
+        "campus_local": "nenhum",
         "vad_silencio_ms": 750,
         "vad_previa_ms": 300,
         "memoria_turnos": 6,

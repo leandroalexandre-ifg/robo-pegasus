@@ -107,6 +107,9 @@ class Config:
     transparencia_pasta: Path = SERVIDOR / "dados" / "transparencia"
     transparencia_fornecedores: Path = _PASTA_ESTADO / "robo-pegasus" / "fornecedores.toml"
     transparencia_max_dias: int = 45
+    # Câmpus onde o robô está (chave de app/campi.py; vazio: nenhum). "Aqui", "neste
+    # câmpus" e "o câmpus" numa pergunta sobre algo físico resolvem para ele.
+    campus_local: str = ""
 
 
 # Vocabulário que o Whisper deve esperar (initial_prompt). Medido em 2026-12-09 com o
@@ -251,7 +254,20 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         ),
         transparencia_fornecedores=caminho_fornecedores(env),
         transparencia_max_dias=int(env.get("PEGASUS_TRANSPARENCIA_MAX_DIAS", "45")),
+        campus_local=_campus_local(env.get("PEGASUS_CAMPUS_LOCAL", "")),
     )
+
+
+def _campus_local(valor: str) -> str:
+    """A chave do câmpus de PEGASUS_CAMPUS_LOCAL ("Inhumas", "câmpus Inhumas" ou a
+    chave); vazio, nenhum. Nome desconhecido é erro de configuração."""
+    if not valor.strip():
+        return ""
+    from app import campi  # aqui: app.persona importa a configuração
+
+    if (unidade := campi.do_nome(valor)) is None or not unidade.campus:
+        raise ValueError(f"PEGASUS_CAMPUS_LOCAL: câmpus desconhecido: {valor!r}")
+    return unidade.chave
 
 
 def resumo_publico(config: Config) -> dict[str, object]:
@@ -273,6 +289,7 @@ def resumo_publico(config: Config) -> dict[str, object]:
         "fuso": config.fuso,
         "transparencia": "ligada" if config.transparencia else "desligada",
         "cidade": config.cidade,
+        "campus_local": config.campus_local or "nenhum",
         "vad_silencio_ms": round(config.vad_silencio_s * 1000),
         "vad_previa_ms": round(config.vad_previa_s * 1000),
         "memoria_turnos": config.memoria_turnos,

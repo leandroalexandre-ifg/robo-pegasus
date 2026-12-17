@@ -11,7 +11,7 @@ import pytest
 from app import campi, conhecimento, transparencia
 from app.config import carregar_config
 from app.persona import bloqueio
-from app.pipeline import llm, resumo
+from app.pipeline import llm, resumo, turno
 from app.pipeline import transparencia as tp
 from app.pipeline.regras import Intencao
 from app.transparencia import banco, exemplo
@@ -136,13 +136,13 @@ def test_todo_fato_revisado_tem_campus():
     assert {f.campus for f in fatos} <= {conhecimento.TODOS, "inhumas"}
 
 
-def _conhecimento(fala: str, campus: str = "") -> str:
+def _conhecimento(fala: str, campus: str = "", local: str = "") -> str:
+    config = carregar_config({"PEGASUS_CAMPUS_LOCAL": local})
+
     async def coleta():
         return [
             p
-            async for p in llm.gerar(
-                fala, carregar_config({}), intencao=Intencao.CONHECIMENTO, campus=campus
-            )
+            async for p in llm.gerar(fala, config, intencao=Intencao.CONHECIMENTO, campus=campus)
             if isinstance(p, str)
         ]
 
@@ -192,3 +192,85 @@ def test_ifg_nao_oferece_um_campus():
     texto = resumo.texto_ifg()
     assert texto == "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?"
     assert not any(u.chave in bloqueio.normalizar(texto) for u in campi.todas())
+
+
+# ---- Câmpus local (PEGASUS_CAMPUS_LOCAL) ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "valor, chave",
+    [
+        ("", ""),
+        ("Inhumas", "inhumas"),
+        ("câmpus Goiânia Oeste", "goiania oeste"),
+        ("jatai", "jatai"),
+    ],
+)
+def test_config_do_campus_local(valor, chave):
+    assert carregar_config({"PEGASUS_CAMPUS_LOCAL": valor}).campus_local == chave
+
+
+@pytest.mark.parametrize("valor", ["Marte", "Reitoria"])
+def test_campus_local_desconhecido_e_erro(valor):
+    with pytest.raises(ValueError, match="PEGASUS_CAMPUS_LOCAL"):
+        carregar_config({"PEGASUS_CAMPUS_LOCAL": valor})
+
+
+@pytest.mark.parametrize(
+    "fala, daqui",
+    [
+        ("tem curso de engenharia de software aqui?", True),
+        ("me fala sobre o câmpus daqui", True),
+        ("quanto este câmpus gastou?", True),
+        ("onde fica a biblioteca neste câmpus?", True),
+        ("como é nesse câmpus?", True),
+        ("quanto o câmpus gastou?", False),
+        ("onde fica a biblioteca?", False),
+    ],
+)
+def test_daqui(fala, daqui):
+    local = carregar_config({"PEGASUS_CAMPUS_LOCAL": "Inhumas"})
+    sem_local = carregar_config({})
+    simples = bloqueio.normalizar(fala)
+    assert (turno._daqui(simples, local) is not None) is daqui
+    assert turno._daqui(simples, sem_local) is None
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "onde fica a biblioteca do câmpus?",  # "o câmpus" + algo físico
+        "como é a biblioteca do câmpus?",
+        "como é a biblioteca aqui?",
+        "como é a biblioteca deste câmpus?",
+    ],
+)
+def test_campus_local_nas_perguntas_fisicas(monkeypatch, fala):
+    vistos = []
+
+    async def fluxo(cliente, modelo, mensagens, config, *a, **kw):
+        vistos.append(mensagens[-1]["content"])
+        yield "Tem sala de estudos."
+
+    monkeypatch.setattr(llm, "_preparar", _preparar_falso)
+    monkeypatch.setattr(llm, "_fluxo", fluxo)
+    assert _conhecimento(fala, local="Inhumas") == "Tem sala de estudos."
+    assert vistos and "sala de estudos" in vistos[0]
+    # Com outro câmpus local, os fatos de Inhumas não servem.
+    assert _conhecimento(fala, local="Jataí") == (
+        "Ainda não tenho informações sobre o câmpus Jataí."
+    )
+    # Sem câmpus local, continua a pergunta.
+    assert _conhecimento(fala) == campi.DE_QUAL
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "onde fica a biblioteca do câmpus já tá aí?",  # nome não reconhecido
+        "onde fica a biblioteca?",  # sem "o câmpus" nem "aqui"
+        "quantos professores tem o câmpus?",  # não é algo físico
+    ],
+)
+def test_resto_continua_de_qual_campus(fala):
+    assert _conhecimento(fala, local="Inhumas") == campi.DE_QUAL

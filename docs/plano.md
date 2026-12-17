@@ -262,7 +262,7 @@ Desde 2026-12-17 o Pegasus não privilegia nenhum câmpus (`servidor/app/campi.p
 - Toda lista falada de unidades vai em ordem alfabética.
 - Cursos ficam em `servidor/dados/cursos/` (`fatos_manuais.toml` prevalece sobre `fatos.toml`), um resumo curto (≤ 5 s, meta) e uma lista por nível (técnicos integrados, EJA, graduação, pós) por câmpus.
 
-- Base de fatos (2026-12-17): todo fato revisado tem o câmpus a que se refere (`campus`, ou `"ifg"` para o instituto inteiro) e a busca filtra pelo câmpus da fala ou da conversa. "Câmpus" sem nome reconhecido ("a biblioteca do câmpus já tá aí"), ou pergunta sem câmpus cujos fatos são de um câmpus só → "De qual câmpus?". Consequência aceita: "tem curso de Engenharia de Software aqui?" também pergunta o câmpus (a bateria independente perde esse caso).
+- Base de fatos (2026-12-17): todo fato revisado tem o câmpus a que se refere (`campus`, ou `"ifg"` para o instituto inteiro) e a busca filtra pelo câmpus da fala ou da conversa. "Câmpus" sem nome reconhecido ("a biblioteca do câmpus já tá aí"), ou pergunta sem câmpus cujos fatos são de um câmpus só → "De qual câmpus?". Câmpus local (2026-12-17, `PEGASUS_CAMPUS_LOCAL`): "aqui", "neste câmpus" e "o câmpus" numa pergunta sobre algo físico resolvem para o câmpus onde o robô está; "tem curso de Engenharia de Software aqui?" volta a responder.
 - Voz (2026-12-17): os 14 nomes no vocabulário do Whisper e as variações ouvidas no dicionário de grafias; bateria em voz 177/208 → 191/210.
 
 ### Pendência: cursos dos outros 13 câmpus
