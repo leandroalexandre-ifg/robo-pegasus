@@ -138,7 +138,12 @@ def _distancia(a: str, b: str) -> int:
 
 @cache
 def _chaves() -> tuple[tuple[str, Unidade], ...]:
-    return tuple((chave_fonetica(u.chave), u) for u in todas() if u.campus)
+    return tuple((chave_fonetica(_sem_cedilha(n)), u) for n, u in zip(NOMES, todas(), strict=False))
+
+
+def _sem_cedilha(texto: str) -> str:
+    """Normalizado, com o ç como s antes de tirar os acentos ("Uruaçu" → "uruasu")."""
+    return bloqueio.normalizar(texto.casefold().replace("ç", "s"))
 
 
 def _parecido(palavras: str) -> "Unidade | None":
@@ -180,7 +185,7 @@ def corrigir_nome(texto: str) -> str:
         if encontrar(seguinte) is not None:
             continue  # o nome já veio certo
         for k in range(len(palavras), 0, -1):
-            simples = bloqueio.normalizar(" ".join(w for w, _ in palavras[:k]))
+            simples = _sem_cedilha(" ".join(w for w, _ in palavras[:k]))
             if (u := _parecido(simples)) is not None:
                 pedacos.append(texto[pos : m.start()] + u.nome)
                 pos = palavras[k - 1][1]

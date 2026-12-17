@@ -284,6 +284,7 @@ def test_resto_continua_de_qual_campus(fala):
     [
         ("Me fala do Campus Lusiane", "Me fala do câmpus Luziânia"),
         ("Me fala do campo Uruassu", "Me fala do câmpus Uruaçu"),
+        ("Me fala do Campo Zubuassu", "Me fala do câmpus Uruaçu"),
         ("me fala do campus ao paraíso", "me fala do câmpus Valparaíso"),
         ("Me fala do campus Valparaizo.", "Me fala do câmpus Valparaíso."),
         ("me fala do campus Senador Caneto", "me fala do câmpus Senador Canedo"),
