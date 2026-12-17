@@ -171,6 +171,9 @@ def test_grafias_da_transcricao(ouvido, corrigido):
         ("Pegasus, o que você sabe sobre li o IFG?", "Pegasus, o que você sabe sobre o IFG?"),
         ("O que você sabe só lê o câmpus?", "o que você sabe sobre o câmpus?"),
         ("eu li o livro", "eu li o livro"),
+        ("quando afinados?", "quando é Finados?"),
+        ("Isto ano?", "e este ano?"),
+        ("os violões afinados", "os violões afinados"),
     ],
 )
 def test_correcao_so_no_inicio_da_fala(ouvido, corrigido):
@@ -189,3 +192,23 @@ def test_dicionario_invalido(tmp_path):
     caminho.write_text("[grafias\n", encoding="utf-8")
     with pytest.raises(DicionarioInvalido):
         ler_dicionario(caminho)
+
+
+def test_devagar_ouvido_errado():
+    from app.pipeline import regras
+    from app.pipeline.voz import corrigir_grafia
+
+    assert corrigir_grafia("Fala mais de VADAR") == "Fala mais devagar"
+    assert corrigir_grafia("Fala, Devadar, que eu não") == "Fala, devagar, que eu não"
+    assert regras.classificar(corrigir_grafia("Fala mais de VADAR")) is regras.Intencao.DEVAGAR
+
+
+def test_unidades_ouvidas_errado():
+    from app.pipeline.voz import corrigir_grafia
+
+    assert corrigir_grafia("Qual é o endereço do Campo Zilmas?") == (
+        "Qual é o endereço do câmpus Inhumas?"
+    )
+    assert corrigir_grafia("O que você sabe do campus da Nápoles?") == (
+        "O que você sabe do campus Anápolis?"
+    )

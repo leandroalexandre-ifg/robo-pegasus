@@ -192,3 +192,13 @@ def test_emocao_do_llm(nome, fala, esperado):
 def test_clima_e_conta_tem_emocao_fixa():
     assert emocao_fixa("vai chover amanhã?") == "neutro"
     assert emocao_fixa("quanto é 7 vezes 8?") == "feliz"
+
+
+@pytest.mark.parametrize("fala", ["CORAE", "Corae.", "Pegasus, CORAE?"])
+def test_so_corae_e_alucinacao_do_whisper(fala):
+    # "quero" e "hã?" ouvidos como "CORAE" (palavra do initial_prompt): não entendi.
+    assert classificar(fala) is Intencao.NAO_ENTENDI
+
+
+def test_pergunta_com_corae_continua_valendo():
+    assert classificar("onde fica a CORAE?") is not Intencao.NAO_ENTENDI

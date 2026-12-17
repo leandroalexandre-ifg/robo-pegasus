@@ -115,7 +115,12 @@ class Config:
 # "foda-se", "o quê?"); sem "Inhumas" e "câmpus", também 400. "custeio" entrou em
 # 2026-12-16: 839 de 894 áudios com a regra certa, contra 838 sem (447 frases × 2
 # sínteses, Whisper na CPU), 1 melhora e nenhuma piora (docs/ferramentas.md).
-WHISPER_PROMPT = "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus, custeio"
+# Anápolis, Goiânia Oeste e Reitoria (2026-12-16): mesmo áudio das baterias (516 falas),
+# regra certa em 498 contra 494 sem elas; só "como tranco o meu curso?" piorou.
+WHISPER_PROMPT = (
+    "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus, custeio, "
+    "Anápolis, Goiânia Oeste, Reitoria"
+)
 
 # Classificador por sentido: modelo medido e calibrado (licença e medições em
 # docs/licencas.md e docs/ferramentas.md). Desligado por padrão desde 2026-12-09: na

@@ -257,6 +257,10 @@ _HESITACAO = frozenset(
     }
 )
 
+# O Whisper às vezes devolve só uma palavra do vocabulário do initial_prompt numa fala
+# curta ("quero" e "hã?" viraram "CORAE" na bateria em voz, 2026-12-16): não é pergunta.
+_SO_VOCABULARIO = ["corae"]
+
 # "e amanhã?", "e em Goiânia?" logo depois de uma pergunta de clima.
 _CONTINUACAO = re.compile(r"^e\s+\w+")
 
@@ -276,7 +280,8 @@ def classificar(
         return Intencao.DEVAGAR
     if simples and _REPETIR.match(simples):
         return Intencao.REPETIR
-    if not [p for p in simples.split() if p not in _HESITACAO]:
+    palavras = [p for p in simples.split() if p not in _HESITACAO]
+    if not palavras or palavras == _SO_VOCABULARIO:
         return Intencao.NAO_ENTENDI
     if bloqueio.crise(texto):
         return Intencao.CRISE

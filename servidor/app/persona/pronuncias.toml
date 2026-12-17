@@ -10,6 +10,12 @@
 "Goias" = "Goiás"       # sem acento, o espeak lê "GÓias"
 "Pérasus" = "Pegasus"   # o Whisper ouviu assim a voz do Piper (2026-12-09)
 "Perasus" = "Pegasus"
+# "devagar" ouvido como "de vadar"/"devadar" (bateria em voz, 2026-12-16)
+"de vadar" = "devagar"
+"devadar" = "devagar"
+# Nomes de unidades ouvidos errado na bateria em voz (2026-12-16)
+"Campo Zilmas" = "câmpus Inhumas"
+"da Nápoles" = "Anápolis"
 # O Whisper ouviu "IFG de Inhumas" como "IFG Dilma's" e "IFG Inhumas" como "IFG1"
 # (2026-12-09). Só com o IFG na frente: "Dilma" sozinha não é trocada.
 "IFG Dilma's" = "IFG Inhumas"
@@ -47,6 +53,9 @@
 "o que você sabe sobre lio" = "o que você sabe sobre o"
 "o que você sabe sob ri o" = "o que você sabe sobre o"
 "o que você sabe sobrio" = "o que você sabe sobre o"
+# Outros começos ouvidos errado na bateria em voz (2026-12-16).
+"quando afinados" = "quando é Finados"
+"isto ano" = "e este ano"
 
 # Só a voz: o texto do tablet fica como está.
 [pronuncias]
