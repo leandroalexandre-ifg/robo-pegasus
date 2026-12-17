@@ -68,6 +68,7 @@ class Intencao(StrEnum):
     SUGESTAO = "sugestao"  # pedido de curiosidade: o robô oferece o que sabe
     TRANSPARENCIA = "transparencia"
     RESUMO = "resumo_campus"
+    IFG = "ifg"  # "o que você sabe sobre o IFG?": apresentação do IFG, do servidor
     CURSOS = "cursos"  # listas dos cursos: continuação do resumo ou "quais os técnicos?"
     CONHECIMENTO = "conhecimento"
     CONTA = "conta"
@@ -101,6 +102,7 @@ EMOCAO_FIXA = {
     Intencao.CLIMA: "neutro",
     Intencao.TRANSPARENCIA: "neutro",
     Intencao.RESUMO: "feliz",
+    Intencao.IFG: "feliz",
     Intencao.CURSOS: "feliz",
 }
 # Respostas fixas do servidor, sem o LLM (texto em persona/bloqueio.toml).
@@ -134,6 +136,7 @@ RESPOSTA_FIXA = frozenset(
         Intencao.TRANSPARENCIA,
         Intencao.RESUMO,
         Intencao.CURSOS,
+        Intencao.IFG,
     }
 )
 # A fala e a resposta destas intenções não entram na memória da sessão. Os valores da
@@ -316,6 +319,10 @@ def classificar(
         return Intencao.CONHECIMENTO  # encaminhamento à CAE (encaminhamento.toml)
     if resumo.lista(simples, anterior, na_conversa) is not None:
         return Intencao.CURSOS  # "técnicos" depois do resumo; "quais os cursos técnicos?"
+    if resumo.aceita_o_campus(simples, anterior, na_conversa):
+        return Intencao.RESUMO  # "sim" a "Quer saber de Inhumas?"
+    if resumo.pede_ifg(simples):
+        return Intencao.IFG
     if resumo.pede(simples):
         return Intencao.RESUMO  # "o que você sabe do câmpus?": resumo curto, do servidor
     if transparencia.pedido(simples, regra_anterior, anterior, tipo_anterior):

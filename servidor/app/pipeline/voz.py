@@ -296,18 +296,25 @@ def ler_dicionario(caminho: Path = DICIONARIO) -> dict[str, dict[str, str]]:
     return secoes
 
 
-def _compilar(tabela: dict[str, str]) -> tuple[re.Pattern, dict[str, str]] | None:
+def _compilar(
+    tabela: dict[str, str], pontuacao_livre: bool = False
+) -> tuple[re.Pattern, dict[str, str]] | None:
+    """Uma regex com todas as chaves. Com `pontuacao_livre` ([inicio_da_fala]), qualquer
+    pontuação ou espaço vale entre as palavras ("o que você sabe, só li o")."""
     if not tabela:
         return None
     chaves = sorted(tabela, key=len, reverse=True)  # "Aparecida de Goiânia" antes de "Goiânia"
-    alternativas = "|".join(re.escape(c) for c in chaves)
+    if pontuacao_livre:
+        alternativas = "|".join(r"\W+".join(map(re.escape, c.split())) for c in chaves)
+    else:
+        alternativas = "|".join(re.escape(c) for c in chaves)
     return re.compile(rf"(?<!\w)(?:{alternativas})(?!\w)", re.IGNORECASE), tabela
 
 
 def _trocar(secao: str, texto: str) -> str:
     if secao not in _trocas:
         for nome, tabela in ler_dicionario().items():
-            _trocas[nome] = _compilar(tabela)
+            _trocas[nome] = _compilar(tabela, nome == "inicio_da_fala")
     if not (troca := _trocas[secao]):
         return texto
     padrao, tabela = troca
@@ -327,7 +334,8 @@ def corrigir_inicio(texto: str) -> str:
     m = padrao.match(texto, inicio)
     if m is None:
         return texto
-    return texto[:inicio] + tabela[m.group(0).casefold()] + texto[m.end() :]
+    chave = " ".join(re.findall(r"\w+", m.group(0))).casefold()
+    return texto[:inicio] + tabela[chave] + texto[m.end() :]
 
 
 def corrigir_grafia(texto: str) -> str:

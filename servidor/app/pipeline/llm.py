@@ -457,7 +457,7 @@ def _fala_pronta(consultas: Sequence[Consulta], texto_usuario: str) -> str | Non
 # Pedido junto da fala sobre o câmpus: só os fatos da base, nada de memória do modelo.
 SO_DADOS = (
     "[responda só com os fatos dos DADOS EXTERNOS abaixo, em no máximo duas frases curtas; "
-    'se a resposta não estiver neles, diga só "Isso eu ainda não sei.", sem comentar '
+    'se a resposta não estiver neles, diga só "Ainda não tenho essa informação.", sem comentar '
     "os dados]"
 )
 ACOLHER = (
@@ -535,7 +535,8 @@ async def _do_campus(
     texto_usuario: str, config: Config, historico: Historico
 ) -> AsyncIterator[str]:
     """Pergunta sobre o câmpus: encaminhamento (frase fixa), senão os fatos revisados
-    da base (BM25, até 3) para o LLM, sem ferramentas; sem fato, "ainda não sei"."""
+    da base (BM25, até 3) para o LLM, sem ferramentas; sem fato, "Ainda não tenho essa
+    informação."."""
     if (frase := encaminhamento.resposta(texto_usuario)) is not None:
         yield frase
         return
@@ -616,6 +617,11 @@ async def gerar(
         ms = round((time.perf_counter() - inicio) * 1000)
         yield Consulta("resumo_campus", r.ok, "", None, ms)
         yield r.texto
+        return
+
+    if intencao is Intencao.IFG:
+        # Apresentação do IFG: o fato manual aprovado, sem o LLM.
+        yield resumo.texto_ifg() or encaminhamento.frase("sem_fato")
         return
 
     if intencao is Intencao.CURSOS:

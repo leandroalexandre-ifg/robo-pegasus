@@ -7,6 +7,9 @@ cursos técnicos?" dá a lista a qualquer momento. Tudo dito pelo servidor, sem 
 sem gastos (o gasto só quando a pergunta é sobre dinheiro), com as frases aprovadas de
 persona/cursos.toml.
 
+"O que você sabe sobre o IFG?" tem resposta própria (o fato aprovado ifg-apresentacao,
+"…Quer saber de Inhumas?"); com "sim", segue para o resumo do câmpus.
+
 A mesma pergunta para outra unidade (Reitoria, Anápolis, outro câmpus) recebe o aviso de
 que as informações são só do câmpus padrão.
 """
@@ -18,7 +21,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
-from app import transparencia
+from app import conhecimento, transparencia
 from app.config import Config
 from app.persona import bloqueio
 from app.pipeline import transparencia as gastos
@@ -59,12 +62,47 @@ def _padrao() -> re.Pattern:
         rf"|{campus}( do ifg)?( (de |do )?({nome}|daqui))?( do ifg)?"
         r"|reitoria( do ifg)?)"
     )
-    return re.compile(rf"^(pegasus )?{_PEDIDO} {alvo}( pegasus)?$")
+    # Até 2 palavras curtas a mais antes do câmpus: um tropeço da transcrição ("o que
+    # você sabe só li o câmpus Inhumas") não tira a pergunta do resumo.
+    return re.compile(rf"^(pegasus )?{_PEDIDO}{_TROPECO} {alvo}( pegasus)?$")
+
+
+# Palavras de tropeço: curtas e sem "do/da/de" (assim "a sala do câmpus" não vira o
+# resumo).
+_TROPECO = r"( (?!(do|da|de|dos|das)\b)[a-z]{1,4}){0,2}?( (o|a))?"
+
+# "Quais cursos tem no câmpus?": a pergunta geral dos cursos também recebe o resumo, que
+# diz as três categorias e pergunta qual a pessoa quer (as listas vêm na continuação).
+_QUAIS_CURSOS_GERAL = re.compile(
+    r"^(pegasus )?(quais|que) (sao )?(os )?cursos( que)?"
+    r" (tem|ha|existem|oferece|voces tem|o campus tem|o campus oferece|o ifg tem)"
+    r"( (no|neste|nesse|do|aqui no) (campus|ifg)( (de |do )?inhumas)?| aqui)?( pegasus)?$"
+)
 
 
 def pede(simples: str) -> bool:
     """A fala (já normalizada) é a pergunta ampla sobre o câmpus ou outra unidade."""
-    return bool(_padrao().match(simples))
+    return bool(_padrao().match(simples) or _QUAIS_CURSOS_GERAL.match(simples))
+
+
+# "O que você sabe sobre o IFG?", "me fala do IFG": o IFG inteiro, sem câmpus.
+_IFG = re.compile(
+    rf"^(pegasus )?({_PEDIDO}|o que (e|significa)|quem e){_TROPECO}"
+    r" (ifg|instituto federal( de goias)?)( pegasus)?$"
+)
+IFG_ID = "ifg-apresentacao"
+
+
+def pede_ifg(simples: str) -> bool:
+    return bool(_IFG.match(simples))
+
+
+def texto_ifg(pasta: Path | None = None) -> str | None:
+    """A apresentação do IFG: o fato manual aprovado `ifg-apresentacao`."""
+    for fato in conhecimento.ler(pasta):
+        if fato.id == IFG_ID:
+            return fato.texto
+    return None
 
 
 # Continuação depois do resumo: aceitar, recusar ou escolher a lista.
@@ -123,10 +161,32 @@ def lista(simples: str, anterior: str = "", na_conversa: bool = False) -> str | 
     return None
 
 
+def _depois_do_ifg(anterior: str) -> bool:
+    ifg = texto_ifg()
+    return bool(ifg) and bloqueio.normalizar(anterior) == bloqueio.normalizar(ifg)
+
+
+def aceita_o_campus(simples: str, anterior: str, na_conversa: bool) -> bool:
+    """ "Sim" logo depois de "Quer saber de Inhumas?" (apresentação do IFG), na janela
+    de conversa: segue para o resumo do câmpus."""
+    palavras = simples.split()
+    return (
+        na_conversa
+        and bool(palavras)
+        and all(p in _ACEITE for p in palavras)
+        and _depois_do_ifg(anterior)
+    )
+
+
 def recusa(texto: str, anterior: str) -> bool:
-    """ "Não" logo depois de "Quer saber quais?" (ou da pergunta): encerra a conversa."""
+    """ "Não" logo depois de "Quer saber quais?", da pergunta dos cursos ou de "Quer
+    saber de Inhumas?": encerra a conversa."""
     palavras = bloqueio.normalizar(texto).split()
-    return "nao" in palavras and all(p in _RECUSA for p in palavras) and _no_menu(anterior)
+    return (
+        "nao" in palavras
+        and all(p in _RECUSA for p in palavras)
+        and (_no_menu(anterior) or _depois_do_ifg(anterior))
+    )
 
 
 @dataclass(frozen=True)

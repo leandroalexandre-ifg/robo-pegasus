@@ -163,6 +163,14 @@ def test_grafias_da_transcricao(ouvido, corrigido):
         ("Que a gente criou?", "quem te criou?"),
         ("Pegasus, que a gente criou?", "Pegasus, quem te criou?"),
         ("o bolo que a gente criou ficou bom", "o bolo que a gente criou ficou bom"),
+        # "sobre o" ouvido como "só li o" (2026-12-16), com ou sem pontuação no meio.
+        (
+            "o que você sabe, só li o campus Inhumas",
+            "o que você sabe sobre o campus Inhumas",
+        ),
+        ("Pegasus, o que você sabe sobre li o IFG?", "Pegasus, o que você sabe sobre o IFG?"),
+        ("O que você sabe só lê o câmpus?", "o que você sabe sobre o câmpus?"),
+        ("eu li o livro", "eu li o livro"),
     ],
 )
 def test_correcao_so_no_inicio_da_fala(ouvido, corrigido):

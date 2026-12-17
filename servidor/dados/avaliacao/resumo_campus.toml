@@ -220,9 +220,9 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "quais cursos tem no IFG Inhumas?"
+texto = "tem curso de Agroindústria?"
 regra = "conhecimento"
-contem_algum = ["Agroindústria", "Engenharia de Software", "Química"]
+contem = ["Agroindústria"]
 [[casos]]
 categoria = "cursos"
 resposta = ""

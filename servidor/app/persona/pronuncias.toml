@@ -36,6 +36,17 @@
 # uma frase pode ser isso mesmo).
 [inicio_da_fala]
 "que a gente criou" = "quem te criou"   # "quem te criou?" ouvido assim (2026-12-09)
+# "o que você sabe sobre o câmpus" ouvido como "…sabe, só li o câmpus" (2026-12-16).
+# A pontuação entre as palavras não importa ("sabe, só li o").
+"o que você sabe só li o" = "o que você sabe sobre o"
+"o que você sabe só lê o" = "o que você sabe sobre o"
+"o que você sabe só lio" = "o que você sabe sobre o"
+"o que você sabe só li" = "o que você sabe sobre"
+"o que você sabe sobre li o" = "o que você sabe sobre o"
+"o que você sabe sobre lê o" = "o que você sabe sobre o"
+"o que você sabe sobre lio" = "o que você sabe sobre o"
+"o que você sabe sob ri o" = "o que você sabe sobre o"
+"o que você sabe sobrio" = "o que você sabe sobre o"
 
 # Só a voz: o texto do tablet fica como está.
 [pronuncias]

@@ -7,7 +7,7 @@ regra = "conhecimento"
 sem_ferramenta = true
 
 perguntas = [
-    "quais cursos tem no IFG Inhumas?",
+    "o IFG Inhumas tem curso de Agroindústria?",  # "quais cursos tem…?" é o resumo
     "o câmpus Inhumas tem curso técnico?",
     "o câmpus tem curso superior?",  # "quais são os cursos superiores?" é da regra cursos
     "tem curso de informática no IFG de Inhumas?",

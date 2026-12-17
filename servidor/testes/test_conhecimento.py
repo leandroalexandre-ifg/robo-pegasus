@@ -71,7 +71,7 @@ def test_base_real_valida():
 @pytest.mark.parametrize(
     "fala",
     [
-        "quais cursos tem no IFG Inhumas?",
+        "tem curso técnico no IFG Inhumas?",  # "quais cursos tem…?" é o resumo
         "onde fica a biblioteca?",
         "quando começam as aulas?",
         "o que é o NumbERS?",

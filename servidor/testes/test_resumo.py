@@ -288,3 +288,119 @@ def test_turno_na_janela_continua_os_cursos(tmp_path, monkeypatch):
     assert asyncio.run(rodar("o que você sabe do câmpus?")) == (Intencao.RESUMO, RESUMO)
     assert asyncio.run(rodar("sim")) == (Intencao.CURSOS, PERGUNTA)
     assert asyncio.run(rodar("técnicos")) == (Intencao.CURSOS, T["tecnicos"])
+
+
+# Regressão (2026-12-16): as 5 falas exatas que o tablet respondia com "não sei".
+
+IFG = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
+REGRESSAO = [
+    ("o que você sabe sobre o câmpus Inhumas?", Intencao.RESUMO, RESUMO),
+    ("o que você sabe do câmpus?", Intencao.RESUMO, RESUMO),
+    ("o que você sabe sobre o IFG?", Intencao.IFG, IFG),
+    ("me fala do IFG", Intencao.IFG, IFG),
+    ("quais cursos tem no câmpus?", Intencao.RESUMO, RESUMO),
+]
+
+
+@pytest.mark.parametrize(("fala", "intencao", "resposta"), REGRESSAO)
+def test_regressao_cinco_falas(tmp_path, sem_llm, fala, intencao, resposta):
+    assert regras.classificar(fala) is intencao
+    pedacos = [p for p in _gerar(fala, _config(tmp_path)) if isinstance(p, str)]
+    assert pedacos == [resposta]
+    assert "recepção" not in resposta
+
+
+def test_ifg_vem_do_fato_aprovado():
+    assert resumo.texto_ifg() == IFG
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "o que você sabe, só li o campus Inhumas",  # como o Whisper ouviu
+        "o que você sabe so li o campus inhumas",
+        "o que você sabe sobre li o câmpus Inhumas?",
+    ],
+)
+def test_tropeco_da_transcricao_ainda_e_o_resumo(fala):
+    from app.pipeline import voz
+
+    assert regras.classificar(fala) is Intencao.RESUMO  # tolerância de 2 palavras
+    assert regras.classificar(voz.corrigir_inicio(fala)) is Intencao.RESUMO
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "o que você sabe da sala do câmpus?",
+        "me fala da cantina do câmpus",
+        "o que você sabe sobre os cursos do câmpus?",
+    ],
+)
+def test_tolerancia_nao_pega_outras_perguntas(fala):
+    assert regras.classificar(fala) not in (Intencao.RESUMO, Intencao.IFG)
+
+
+def test_ifg_de_outro_campus_e_o_resumo_com_aviso():
+    assert regras.classificar("o que você sabe do IFG Anápolis?") is Intencao.RESUMO
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "o que você sabe sobre o IFG?",
+        "me fala do IFG",
+        "o que é o IFG?",
+        "Pegasus, me conta sobre o Instituto Federal de Goiás",
+        "o que você sabe sobre o instituto federal?",
+    ],
+)
+def test_pergunta_do_ifg(fala):
+    assert regras.classificar(fala) is Intencao.IFG
+
+
+def test_sim_depois_do_ifg_vai_ao_resumo_e_nao_encerra():
+    assert regras.classificar("sim", IFG, na_conversa=True) is Intencao.RESUMO
+    assert regras.classificar("quero", IFG, na_conversa=True) is Intencao.RESUMO
+    assert regras.classificar("sim", IFG, na_conversa=False) is not Intencao.RESUMO
+    assert resumo.recusa("não", IFG)
+    assert not resumo.recusa("sim", IFG)
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quais cursos tem no câmpus?",
+        "quais são os cursos que o câmpus oferece?",
+        "que cursos tem aqui?",
+    ],
+)
+def test_pergunta_geral_dos_cursos_e_o_resumo(fala):
+    assert regras.classificar(fala) is Intencao.RESUMO
+
+
+def test_turno_ifg_sim_resumo_sim_pergunta(tmp_path, monkeypatch):
+    from app.pipeline import tts
+    from app.pipeline import turno as turno_mod
+
+    async def sintetizar(texto, config, lento=False):
+        return texto.encode(), 22_050
+
+    monkeypatch.setattr(tts, "sintetizar", sintetizar)
+    config = _config(tmp_path)
+    conversa = turno_mod.Conversa(6)
+
+    async def rodar(fala):
+        t = turno_mod.Turno(texto_usuario=fala)
+        t.na_conversa = True
+        frases = [
+            b.frase
+            async for b in turno_mod.falar(fala, config, t, conversa=conversa)
+            if isinstance(b, turno_mod.BlocoAudio)
+        ]
+        conversa.lembrar(t)
+        return t.regra, " ".join(frases)
+
+    assert asyncio.run(rodar("o que você sabe sobre o IFG?")) == (Intencao.IFG, IFG)
+    assert asyncio.run(rodar("sim")) == (Intencao.RESUMO, RESUMO)
+    assert asyncio.run(rodar("sim")) == (Intencao.CURSOS, PERGUNTA)

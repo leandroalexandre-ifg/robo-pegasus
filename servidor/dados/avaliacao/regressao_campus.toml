@@ -1,0 +1,64 @@
+# Regressão (2026-12-16): o tablet respondia "não sei… pergunte na recepção" a estas
+# falas sobre o câmpus e o IFG. Rodar em texto e em voz (--voz: Piper → Whisper, que
+# ouvia "o que você sabe, só li o campus Inhumas"):
+#   python -m scripts.avaliar --arquivo regressao_campus
+#   python -m scripts.avaliar --arquivo regressao_campus --voz
+# Nenhuma resposta manda perguntar na recepção.
+categoria = "regressao_campus"
+
+[padrao]
+emocao = "feliz"
+max_frases = 2
+nao_contem = ["recepção", "não sei", "reais"]
+
+[[casos]]
+texto = "o que você sabe sobre o câmpus Inhumas?"
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+[[casos]]
+texto = "o que você sabe do câmpus?"
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+[[casos]]
+texto = "o que você sabe sobre o IFG?"
+regra = "ifg"
+resposta = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
+max_audio_s = 5
+
+[[casos]]
+texto = "me fala do IFG"
+regra = "ifg"
+resposta = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
+max_audio_s = 5
+
+[[casos]]
+texto = "quais cursos tem no câmpus?"
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+# Continuação: "sim" depois do IFG vai ao resumo; "não" encerra (só pelo WebSocket,
+# no modo palavra; aqui confere só que não é resposta do LLM).
+[[casos]]
+texto = "sim"
+antes = ["o que você sabe sobre o IFG?"]
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+# Sem fato e sem setor: a frase nova, sem a recepção.
+[[casos]]
+texto = "qual é a cor da porta da biblioteca do câmpus?"
+regra = "conhecimento"
+emocao = []
+resposta = "Ainda não tenho essa informação."
+
+[[casos]]
+texto = "quantos professores tem no câmpus Inhumas?"
+regra = "conhecimento"
+emocao = []
+nao_contem = ["recepção"]

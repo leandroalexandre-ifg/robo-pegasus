@@ -66,3 +66,14 @@ texto = "A biblioteca tem sala de estudos e computadores com internet."
 url = ""
 data_coleta = 2026-12-16
 revisado = true
+
+# "O que você sabe sobre o IFG?", "me fala do IFG": resposta própria do servidor, sem o
+# LLM, em até 5 s de áudio (4,9 s medidos); com "sim" segue para o resumo do câmpus.
+# Aprovado em 2026-12-16. Também entra na base para outras perguntas sobre o IFG.
+[[fatos]]
+id = "ifg-apresentacao"
+tema = "IFG Instituto Federal de Goiás"
+texto = "O IFG tem 14 câmpus e cursos gratuitos. Quer saber de Inhumas?"
+url = ""
+data_coleta = 2026-12-16
+revisado = true

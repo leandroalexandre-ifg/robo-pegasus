@@ -5,7 +5,8 @@
 
 [frases]
 encaminhar = "Para isso, procure {setor}."
-sem_fato = "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
+# Sem fato e sem setor: o robô nunca manda perguntar na recepção (2026-12-16).
+sem_fato = "Ainda não tenho essa informação."
 
 [[setores]]
 setor = "a CORAE"
