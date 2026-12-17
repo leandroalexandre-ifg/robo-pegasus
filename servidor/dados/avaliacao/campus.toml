@@ -31,5 +31,5 @@ perguntas = [
 texto = "o IFG Inhumas tem engenharia de software?"
 contem = ["Engenharia de Software"]
 [[casos]]
-texto = "qual é o turno do bacharelado em engenharia de software?"
+texto = "qual é o turno do bacharelado em engenharia de software do câmpus Inhumas?"
 contem = ["noturno"]

@@ -531,33 +531,41 @@ def _bloqueado(consultas: Sequence[Consulta]) -> bool:
     return any(c.ok and c.nome in _DE_PAGINAS and bloqueio.dados(c.texto) for c in consultas)
 
 
-# A base de conhecimento (dados/conhecimento) foi coletada das páginas do câmpus Inhumas:
-# um fato que não diz o câmpus é de lá. Fatos de outro câmpus dizem o nome dele.
-CAMPUS_DA_BASE = "inhumas"
-
-
-def _campus_do_fato(texto: str) -> str:
-    unidade = campi.encontrar(bloqueio.normalizar(texto))
-    return unidade.chave if unidade is not None else CAMPUS_DA_BASE
+# "câmpus" dito sem um nome reconhecido ("a biblioteca do câmpus já tá aí"): o Whisper
+# ouve "campus" ou "campos".
+_PALAVRA_CAMPUS = re.compile(r"\b(?:campus|campos|campi)\b")
 
 
 async def _do_campus(
-    texto_usuario: str, config: Config, historico: Historico
+    texto_usuario: str, config: Config, historico: Historico, campus: str = ""
 ) -> AsyncIterator[str]:
     """Pergunta sobre o câmpus: encaminhamento (frase fixa), senão os fatos revisados
     da base (BM25, até 3) para o LLM, sem ferramentas; sem fato, "Ainda não tenho essa
-    informação."."""
+    informação.".
+
+    Isonomia: só os fatos do câmpus pedido (o nome dito, senão o da conversa, `campus`)
+    e os do IFG inteiro. Com "câmpus" sem nome reconhecido, ou sem câmpus nenhum e só
+    fatos de um câmpus, o robô pergunta "De qual câmpus?": nunca usa os de outro."""
     if (frase := encaminhamento.resposta(texto_usuario)) is not None:
         yield frase
         return
-    fatos = conhecimento.buscar(texto_usuario, k=3, minimo=config.conhecimento_minimo)
-    if (unidade := campi.encontrar(bloqueio.normalizar(texto_usuario))) is not None:
-        # Isonomia: só fatos da unidade pedida; nunca os de outro câmpus.
-        fatos = [f for f in fatos if _campus_do_fato(f.texto) == unidade.chave]
-        if not fatos:
-            log.info("base de conhecimento: nenhum fato da unidade pedida")
-            yield campi.sem_informacao(unidade)
-            return
+    simples = bloqueio.normalizar(texto_usuario)
+    unidade = campi.encontrar(simples) or (campi.por_chave(campus) if campus else None)
+    if unidade is None and _PALAVRA_CAMPUS.search(simples):
+        log.info("base de conhecimento: câmpus sem nome reconhecido")
+        yield campi.DE_QUAL
+        return
+    permitidos = frozenset({conhecimento.TODOS, unidade.chave}) if unidade else None
+    minimo = config.conhecimento_minimo
+    fatos = conhecimento.buscar(texto_usuario, k=3, minimo=minimo, campus=permitidos)
+    if unidade is None and any(f.campus != conhecimento.TODOS for f in fatos):
+        log.info("base de conhecimento: fatos de um câmpus, sem o câmpus da fala")
+        yield campi.DE_QUAL
+        return
+    if unidade is not None and not fatos and not conhecimento.tem_campus(unidade.chave):
+        log.info("base de conhecimento: nenhum fato da unidade pedida")
+        yield campi.sem_informacao(unidade)
+        return
     if not fatos:
         log.info("base de conhecimento: nenhum fato para a fala")
         yield encaminhamento.frase("sem_fato")
@@ -655,7 +663,7 @@ async def gerar(
         return
 
     if intencao is Intencao.CONHECIMENTO:
-        async for pedaco in _do_campus(texto_usuario, config, historico):
+        async for pedaco in _do_campus(texto_usuario, config, historico, campus):
             yield pedaco
         return
 

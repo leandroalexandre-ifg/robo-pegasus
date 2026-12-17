@@ -7,6 +7,7 @@
 # no fatos.toml).
 [[fatos]]
 id = "campus-engenharia-de-software"
+campus = "inhumas"
 tema = "cursos superiores bacharelado"
 texto = "O curso de Engenharia de Software do câmpus Inhumas é um bacharelado que dura 4 anos e meio, no turno noturno."
 url = ""
@@ -15,6 +16,7 @@ revisado = true
 
 [[fatos]]
 id = "campus-ciencia-tecnologia-alimentos"
+campus = "inhumas"
 tema = "cursos superiores bacharelado"
 texto = "O curso de Ciência e Tecnologia de Alimentos do câmpus Inhumas é um bacharelado que dura 4 anos."
 url = ""
@@ -23,6 +25,7 @@ revisado = true
 
 [[fatos]]
 id = "campus-licenciatura-quimica"
+campus = "inhumas"
 tema = "cursos superiores licenciatura"
 texto = "O curso superior de Química do câmpus Inhumas é uma licenciatura que dura 4 anos."
 url = ""
@@ -31,6 +34,7 @@ revisado = true
 
 [[fatos]]
 id = "campus-tecnicos-integrados"
+campus = "inhumas"
 tema = "cursos técnicos integrados ensino médio"
 texto = "O câmpus Inhumas oferece cursos técnicos integrados ao ensino médio em Agroindústria, Química e Informática para Internet, e em Inteligência Artificial com ingresso em 2027."
 url = ""
@@ -39,6 +43,7 @@ revisado = true
 
 [[fatos]]
 id = "campus-eja-panificacao"
+campus = "inhumas"
 tema = "cursos EJA educação de jovens e adultos"
 texto = "Na Educação de Jovens e Adultos, o câmpus Inhumas oferece o curso Técnico em Panificação, integrado ao ensino médio."
 url = ""
@@ -51,6 +56,7 @@ revisado = true
 # a pergunta recebe "Isso eu ainda não sei. Você pode perguntar na recepção do câmpus."
 [[fatos]]
 id = "diretor_geral"
+campus = "inhumas"
 tema = "direção diretor-geral"
 texto = ""
 url = ""
@@ -61,6 +67,7 @@ revisado = false
 # em dados/cursos (as de Inhumas, aprovadas em 2026-12-16).
 [[fatos]]
 id = "resumo-biblioteca"
+campus = "inhumas"
 tema = "biblioteca"
 texto = "A biblioteca tem sala de estudos e computadores com internet."
 url = ""
@@ -72,6 +79,7 @@ revisado = true
 # oferecer um câmpus. Também entra na base para outras perguntas sobre o IFG.
 [[fatos]]
 id = "ifg-apresentacao"
+campus = "ifg"
 tema = "IFG Instituto Federal de Goiás"
 texto = "O IFG tem 14 câmpus e cursos gratuitos. Sobre qual câmpus você quer saber?"
 url = ""

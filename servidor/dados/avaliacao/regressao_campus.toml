@@ -66,7 +66,7 @@ max_audio_s = 6.5
 
 # Sem fato e sem setor: a frase nova, sem a recepção.
 [[casos]]
-texto = "qual é a cor da porta da biblioteca do câmpus?"
+texto = "qual é a cor da porta da biblioteca do câmpus Inhumas?"
 regra = "conhecimento"
 emocao = []
 resposta = "Ainda não tenho essa informação."

@@ -312,9 +312,11 @@ async def extrair_fatos(pagina: Pagina, cliente, modelo: str) -> list[dict]:
     return fatos
 
 
-def juntar(fonte: str, arquivo: Path, coletados: list[dict], resumo: Resumo) -> None:
+def juntar(
+    fonte: str, arquivo: Path, coletados: list[dict], resumo: Resumo, campus: str = ""
+) -> None:
     """Junta os fatos coletados ao fatos.toml: os existentes ficam (com a revisão), os
-    descartados não voltam e os novos entram com revisado = false."""
+    descartados não voltam e os novos entram com revisado = false e o câmpus da fonte."""
     dados = tomllib.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
     descartados = set(dados.get("descartados", []))
     fatos = list(dados.get("fatos", []))
@@ -330,6 +332,7 @@ def juntar(fonte: str, arquivo: Path, coletados: list[dict], resumo: Resumo) -> 
         fatos.append(
             {
                 "id": id_,
+                **({"campus": campus} if campus else {}),
                 "tema": fato["tema"],
                 "texto": fato["texto"],
                 "url": fato["url"],
@@ -391,7 +394,8 @@ async def coletar_fonte(
         for fato in await extrair_fatos(pagina, cliente, modelo):
             coletados.append(fato | {"url": url})
     if llm is not None and resumo.paginas:
-        juntar(fonte, pasta / fonte / "fatos.toml", coletados, resumo)
+        arquivo = pasta / fonte / "fatos.toml"
+        juntar(fonte, arquivo, coletados, resumo, str(conf.get("campus", "")))
     return resumo
 
 

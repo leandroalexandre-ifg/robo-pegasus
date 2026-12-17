@@ -52,6 +52,8 @@ def _cursos(fala, anterior="", na_conversa=True):
         "me fala sobre o câmpus daqui",
         "quero conhecer o câmpus Inhumas",
         "me fala do campos Inhumas",  # o Whisper às vezes escreve "campos"
+        "me fala do campo, Senador Canedo",  # ou "campo", sempre com o nome
+        "me fala do campo Cidade de Goiás",
         "o que você sabe da Reitoria?",
         "me fala do câmpus Goiânia Oeste",
         "o que você sabe do câmpus Anápolis?",
@@ -69,6 +71,8 @@ def test_pergunta_ampla_e_o_resumo(fala):
         "me fala da biblioteca do câmpus",
         "quanto o câmpus gastou?",
         "me fala de Anápolis",
+        "me fala do campo",  # "campo" sem o nome de um câmpus é outra coisa
+        "me fala do campo de futebol",
         "o que você sabe do IFG?",
         "como está o tempo em Inhumas?",
     ],

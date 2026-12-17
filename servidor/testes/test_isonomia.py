@@ -2,15 +2,18 @@
 unidades diferentes tem resposta do mesmo tipo e nenhuma resposta sobre outro câmpus
 menciona Inhumas."""
 
+import asyncio
 import re
 from datetime import date
 
 import pytest
 
-from app import campi, transparencia
+from app import campi, conhecimento, transparencia
+from app.config import carregar_config
 from app.persona import bloqueio
 from app.pipeline import llm, resumo
 from app.pipeline import transparencia as tp
+from app.pipeline.regras import Intencao
 from app.transparencia import banco, exemplo
 
 HOJE = date(2026, 12, 16)
@@ -127,9 +130,62 @@ def test_campus_sem_dados_de_cursos(unidade):
     assert resumo.cursos(f"quais os cursos técnicos do {unidade.nome}?").texto == texto
 
 
-def test_fato_sem_campus_e_do_campus_da_base():
-    assert llm._campus_do_fato("A biblioteca tem sala de estudos.") == llm.CAMPUS_DA_BASE
-    assert llm._campus_do_fato("O câmpus Formosa tem biblioteca.") == "formosa"
+def test_todo_fato_revisado_tem_campus():
+    fatos = conhecimento.ler()
+    assert fatos and all(conhecimento.campus_valido(f.campus) for f in fatos)
+    assert {f.campus for f in fatos} <= {conhecimento.TODOS, "inhumas"}
+
+
+def _conhecimento(fala: str, campus: str = "") -> str:
+    async def coleta():
+        return [
+            p
+            async for p in llm.gerar(
+                fala, carregar_config({}), intencao=Intencao.CONHECIMENTO, campus=campus
+            )
+            if isinstance(p, str)
+        ]
+
+    return "".join(asyncio.run(coleta()))
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "onde fica a biblioteca do câmpus já tá aí?",  # nome não reconhecido
+        "onde fica a biblioteca do campos?",
+        "onde fica a biblioteca?",  # sem câmpus: os fatos são de um câmpus só
+    ],
+)
+def test_sem_campus_reconhecido_pergunta_qual(fala):
+    assert _conhecimento(fala) == campi.DE_QUAL
+
+
+def test_fatos_so_do_campus_pedido(monkeypatch):
+    vistos = []
+
+    async def fluxo(cliente, modelo, mensagens, config, *a, **kw):
+        vistos.append(mensagens[-1]["content"])
+        yield "Tem sala de estudos."
+
+    monkeypatch.setattr(llm, "_preparar", _preparar_falso)
+    monkeypatch.setattr(llm, "_fluxo", fluxo)
+    # Jataí: nenhum fato dele na base, nunca os de Inhumas.
+    assert _conhecimento("como é a biblioteca do câmpus Jataí?") == (
+        "Ainda não tenho informações sobre o câmpus Jataí."
+    )
+    assert _conhecimento("como é a biblioteca?", campus="jatai") == (
+        "Ainda não tenho informações sobre o câmpus Jataí."
+    )
+    assert not vistos
+    # Inhumas (dito ou da conversa): os fatos dele.
+    assert _conhecimento("como é a biblioteca do câmpus Inhumas?") == "Tem sala de estudos."
+    assert _conhecimento("como é a biblioteca?", campus="inhumas") == "Tem sala de estudos."
+    assert all("sala de estudos" in v for v in vistos)
+
+
+async def _preparar_falso(config):
+    return None, "modelo"
 
 
 def test_ifg_nao_oferece_um_campus():

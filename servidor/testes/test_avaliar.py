@@ -19,7 +19,8 @@ def test_arquivos_da_bateria_tem_20_por_categoria():
     assert contagem.pop("isonomia_gastos") == 16
     assert contagem.pop("isonomia_cursos") == 8
     assert contagem.pop("isonomia_sem_nome") == 4
-    assert contagem.pop("isonomia_base") == 4
+    assert contagem.pop("isonomia_base") == 6
+    assert contagem.pop("isonomia_nomes") == 14
     assert len(contagem) == 20
     assert set(contagem.values()) == {20}
 

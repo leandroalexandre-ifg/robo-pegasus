@@ -8,6 +8,7 @@ descartados = ["campus-72e53ab357", "campus-7975cbff73"]
 
 [[fatos]]
 id = "campus-81eec170af"
+campus = "inhumas"
 tema = "história"
 texto = "O Câmpus Inhumas foi inaugurado em 20 de março de 2007 como uma Unidade Descentralizada de Ensino."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -16,6 +17,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-cc807c69fb"
+campus = "inhumas"
 tema = "história"
 texto = "Em dezembro de 2008, a antiga Uned transformou-se em Câmpus Inhumas com a conversão do Cefet-GO em IFG."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -24,6 +26,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-10d21481eb"
+campus = "inhumas"
 tema = "cursos"
 texto = "Na modalidade Educação de Jovens e Adultos, o câmpus oferta o curso Técnico em Panificação."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -32,6 +35,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-4518950155"
+campus = "inhumas"
 tema = "cursos"
 texto = "O Câmpus Inhumas promove cursos de Formação Inicial e Continuada (FIC) de trabalhadores."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -40,6 +44,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-9809f00133"
+campus = "inhumas"
 tema = "infraestrutura"
 texto = "A estrutura do câmpus inclui laboratórios de Informática, Química, Bromatologia, Tecnologia de Carnes e de Derivados de Leite."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -48,6 +53,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-c66a95bd2b"
+campus = "inhumas"
 tema = "infraestrutura"
 texto = "O câmpus conta com laboratórios de práticas nas áreas de Panificação, Análise Sensorial, Biologia, Microbiologia, Microscopia, Física e Matemática."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -56,6 +62,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-5910c552d9"
+campus = "inhumas"
 tema = "infraestrutura"
 texto = "A biblioteca possui sala de estudos, acervo atualizado e computadores com acesso à Internet."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -64,6 +71,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-7974cd83c8"
+campus = "inhumas"
 tema = "infraestrutura"
 texto = "O campus dispõe de instrumentos musicais, equipamentos esportivos, quadra coberta, pista de atletismo e campo de futebol."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"
@@ -72,6 +80,7 @@ revisado = false
 
 [[fatos]]
 id = "campus-d41e9038ff"
+campus = "ifg"
 tema = "regional"
 texto = "O Instituto Federal de Goiás atende mais de 13 mil alunos nos seus 14 câmpus em funcionamento."
 url = "https://www.ifg.edu.br/inhumas/apresentacao"

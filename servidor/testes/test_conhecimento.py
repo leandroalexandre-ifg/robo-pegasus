@@ -29,8 +29,30 @@ def _base(tmp_path):
         '[[fatos]]\nid = "campus-5"\ntexto = ""\nrevisado = false\n',
         encoding="utf-8",
     )
+    # O câmpus dos coletados vem da fonte; o manual diz o seu.
+    (tmp_path / "fontes.toml").write_text('[campus]\ncampus = "inhumas"\nurls = []\n')
     conhecimento.recarregar()
     return tmp_path
+
+
+def test_fato_revisado_sem_campus_e_erro(tmp_path):
+    pasta = tmp_path / "x"
+    pasta.mkdir()
+    (pasta / "fatos.toml").write_text('[[fatos]]\nid = "x-1"\ntexto = "A."\nrevisado = true\n')
+    with pytest.raises(conhecimento.BaseInvalida, match="sem câmpus"):
+        conhecimento.ler(tmp_path)
+    (pasta / "fatos.toml").write_text(
+        '[[fatos]]\nid = "x-1"\ncampus = "marte"\ntexto = "A."\nrevisado = true\n'
+    )
+    with pytest.raises(conhecimento.BaseInvalida, match="desconhecido"):
+        conhecimento.ler(tmp_path)
+
+
+def test_busca_filtra_pelo_campus(tmp_path):
+    pasta = _base(tmp_path)
+    fala = "qual é o horário da biblioteca?"
+    assert conhecimento.buscar(fala, pasta=pasta, campus=frozenset({"inhumas"}))
+    assert conhecimento.buscar(fala, pasta=pasta, campus=frozenset({"jatai", "ifg"})) == []
 
 
 def test_so_revisados_manual_substitui_e_descartados_saem(tmp_path):
@@ -158,7 +180,8 @@ def test_fatos_vao_como_dados_externos_sem_ferramentas(monkeypatch):
         pedidos.append((mensagens, args, kwargs))
         yield "Fica aberta das 7h às 22h."
 
-    fato = conhecimento.Fato("campus-1", "A Biblioteca Atena abre das 7h às 22h.", "campus")
+    texto = "A Biblioteca Atena abre das 7h às 22h."
+    fato = conhecimento.Fato("campus-1", texto, "campus", campus=conhecimento.TODOS)
     monkeypatch.setattr(llm, "_preparar", preparar)
     monkeypatch.setattr(llm, "_fluxo", fluxo)
     monkeypatch.setattr(llm.conhecimento, "buscar", lambda *a, **k: [fato])

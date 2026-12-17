@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from app import campi, config
 from app.config import MODELOS, SENTIDO_MODELO, SERVIDOR, carregar_config, resumo_publico
 
 
@@ -11,10 +12,14 @@ def test_padroes():
     assert c.llm_modelo is None
     assert c.whisper_gpu == "1"
     assert c.whisper_idioma == "pt"
-    assert c.whisper_prompt == (
+    assert c.whisper_prompt == config.WHISPER_PROMPT
+    assert c.whisper_prompt.startswith(
         "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus, custeio, "
         "Anápolis, Goiânia Oeste, Reitoria"
     )
+    # Os 14 câmpus no vocabulário do Whisper (isonomia, 2026-12-17).
+    for u in campi.todas():
+        assert u.nome.removeprefix("câmpus ") in c.whisper_prompt
     assert c.piper_voz == MODELOS / "piper" / "pt_BR-faber-medium.onnx"
 
 

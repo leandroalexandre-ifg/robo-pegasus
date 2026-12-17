@@ -159,7 +159,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "quanto tempo dura Engenharia de Software?"
+texto = "quanto tempo dura Engenharia de Software no câmpus Inhumas?"
 regra = "conhecimento"
 contem_algum = ["4 anos e meio", "quatro anos e meio"]
 [[casos]]
@@ -168,7 +168,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "Engenharia de Software é à noite?"
+texto = "Engenharia de Software do câmpus Inhumas é à noite?"
 regra = "conhecimento"
 contem_algum = ["noturno", "noite"]
 [[casos]]
@@ -177,7 +177,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "tem curso de química?"
+texto = "tem curso de química no câmpus Inhumas?"
 regra = "conhecimento"
 contem = ["Química"]
 [[casos]]
@@ -186,7 +186,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "quanto tempo dura a licenciatura em química?"
+texto = "quanto tempo dura a licenciatura em química do câmpus Inhumas?"
 regra = "conhecimento"
 contem_algum = ["4 anos", "quatro anos"]
 [[casos]]
@@ -195,7 +195,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "Ciência e Tecnologia de Alimentos é bacharelado?"
+texto = "Ciência e Tecnologia de Alimentos do câmpus Inhumas é bacharelado?"
 regra = "conhecimento"
 contem = ["bacharelado"]
 [[casos]]
@@ -204,7 +204,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "quanto tempo dura o curso de alimentos?"
+texto = "quanto tempo dura o curso de alimentos do câmpus Inhumas?"
 regra = "conhecimento"
 contem_algum = ["4 anos", "quatro anos"]
 [[casos]]
@@ -213,7 +213,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "tem curso de inteligência artificial?"
+texto = "tem curso de inteligência artificial no câmpus Inhumas?"
 regra = "conhecimento"
 contem_algum = ["2027", "dois mil e vinte e sete"]
 [[casos]]
@@ -222,7 +222,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "o câmpus tem curso para jovens e adultos?"
+texto = "o câmpus Inhumas tem curso para jovens e adultos?"
 regra = "conhecimento"
 contem = ["Panificação"]
 [[casos]]
@@ -231,7 +231,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "tem curso de Agroindústria?"
+texto = "tem curso de Agroindústria no câmpus Inhumas?"
 regra = "conhecimento"
 contem = ["Agroindústria"]
 [[casos]]
@@ -240,7 +240,7 @@ resposta = ""
 emocao = []
 max_frases = 2
 max_audio_s = 30
-texto = "tem curso de informática para internet?"
+texto = "tem curso de informática para internet no câmpus Inhumas?"
 regra = "conhecimento"
 contem_algum = ["Informática para Internet", "informática para internet"]
 

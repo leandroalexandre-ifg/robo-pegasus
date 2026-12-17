@@ -2,9 +2,12 @@
 # as URLs listadas (sem rastrear links), respeita o robots.txt, faz 1 requisição por
 # segundo e para a fonte se o site responder com proteção contra robôs (não contorna).
 # js = true: a página precisa de JavaScript (Playwright; sem ele, a fonte é pulada).
+# campus: o câmpus dos fatos coletados da fonte (chave de app/campi.py, ou "ifg" para o
+# instituto inteiro); a busca filtra por ele (isonomia entre câmpus).
 # Nunca: PDFs de editais, listas com nomes de pessoas, CPFs, e-mails e telefones.
 
 [campus]
+campus = "inhumas"
 urls = [
     "https://www.ifg.edu.br/inhumas/apresentacao",
     "https://www.ifg.edu.br/inhumas/biblioteca",
@@ -19,12 +22,14 @@ urls = [
 ]
 
 [calendario]
+campus = "ifg"
 urls = [
     "https://www.ifg.edu.br/calendario-academico",
     "https://www.ifg.edu.br/estudenoifg",
 ]
 
 [numbers]
+campus = "inhumas"  # o NumbERS é um núcleo do câmpus Inhumas
 urls = [
     "https://numbers.ifg.edu.br/",
     "https://numbers.ifg.edu.br/api/public/v1/start",

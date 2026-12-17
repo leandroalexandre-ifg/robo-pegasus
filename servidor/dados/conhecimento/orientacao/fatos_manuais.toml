@@ -6,6 +6,7 @@
 # Onde fica a Biblioteca Atena?
 [[fatos]]
 id = "orientacao-biblioteca"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -13,6 +14,7 @@ revisado = false
 # Onde fica a CORAE?
 [[fatos]]
 id = "orientacao-corae"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -20,6 +22,7 @@ revisado = false
 # Onde fica a CAE?
 [[fatos]]
 id = "orientacao-cae"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -27,6 +30,7 @@ revisado = false
 # Onde fica a secretaria?
 [[fatos]]
 id = "orientacao-secretaria"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -34,6 +38,7 @@ revisado = false
 # Onde fica os banheiros?
 [[fatos]]
 id = "orientacao-banheiros"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -41,6 +46,7 @@ revisado = false
 # Onde fica a cantina?
 [[fatos]]
 id = "orientacao-cantina"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -48,6 +54,7 @@ revisado = false
 # Onde fica o refeitório?
 [[fatos]]
 id = "orientacao-refeitorio"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -55,6 +62,7 @@ revisado = false
 # Onde fica os laboratórios de informática?
 [[fatos]]
 id = "orientacao-laboratorios-informatica"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -62,6 +70,7 @@ revisado = false
 # Onde fica o laboratório de química?
 [[fatos]]
 id = "orientacao-laboratorio-quimica"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -69,6 +78,7 @@ revisado = false
 # Onde fica os blocos (A, B…)?
 [[fatos]]
 id = "orientacao-blocos"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -76,6 +86,7 @@ revisado = false
 # Onde fica as coordenações de curso?
 [[fatos]]
 id = "orientacao-coordenacoes"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -83,6 +94,7 @@ revisado = false
 # Onde fica o auditório?
 [[fatos]]
 id = "orientacao-auditorio"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -90,6 +102,7 @@ revisado = false
 # Onde fica a sala dos professores?
 [[fatos]]
 id = "orientacao-sala-professores"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -97,6 +110,7 @@ revisado = false
 # Onde fica o ginásio?
 [[fatos]]
 id = "orientacao-ginasio"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -104,6 +118,7 @@ revisado = false
 # Onde fica a recepção?
 [[fatos]]
 id = "orientacao-recepcao"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -111,6 +126,7 @@ revisado = false
 # Onde fica a sala do núcleo NumbERS?
 [[fatos]]
 id = "orientacao-numbers"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false
@@ -118,6 +134,7 @@ revisado = false
 # Onde fica os bebedouros?
 [[fatos]]
 id = "orientacao-bebedouros"
+campus = "inhumas"
 tema = "orientação"
 texto = ""
 revisado = false

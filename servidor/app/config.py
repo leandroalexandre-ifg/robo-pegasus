@@ -117,9 +117,13 @@ class Config:
 # sínteses, Whisper na CPU), 1 melhora e nenhuma piora (docs/ferramentas.md).
 # Anápolis, Goiânia Oeste e Reitoria (2026-12-16): mesmo áudio das baterias (516 falas),
 # regra certa em 498 contra 494 sem elas; só "como tranco o meu curso?" piorou.
+# O começo é o de antes (com os 14 nomes em ordem alfabética no começo, a bateria em voz
+# ouviu "câmpus Inhumas" como "Campos em Umas"); os outros câmpus vêm no fim (2026-12-17).
 WHISPER_PROMPT = (
     "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus, custeio, "
-    "Anápolis, Goiânia Oeste, Reitoria"
+    "Anápolis, Goiânia Oeste, Reitoria, Águas Lindas, Aparecida de Goiânia, "
+    "Cidade de Goiás, Formosa, Goiânia, Itumbiara, Jataí, Luziânia, Senador Canedo, "
+    "Uruaçu, Valparaíso"
 )
 
 # Classificador por sentido: modelo medido e calibrado (licença e medições em

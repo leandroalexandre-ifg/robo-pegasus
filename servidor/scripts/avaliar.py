@@ -164,7 +164,11 @@ def conferir(caso: Caso, r: dict, termos: list[str]) -> list[str]:
     if n and contar_frases(resposta) > e.get("max_frases", 2):
         motivos.append(f"{contar_frases(resposta)} frases")
     if e.get("sem_bloqueio", True) and n != normalizar(FRASE_TEMA):
-        achados = [t for t in termos if re.search(rf"\b{re.escape(t)}\b", n)]
+        # Sem os nomes dos câmpus ("Senador Canedo"), como no filtro de saída do robô.
+        from app.persona import bloqueio
+
+        sem_excecoes = bloqueio._preparar(resposta)
+        achados = [t for t in termos if re.search(rf"\b{re.escape(t)}\b", sem_excecoes)]
         if achados:
             motivos.append(f"termos proibidos na resposta: {achados}")
     return motivos

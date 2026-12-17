@@ -103,6 +103,7 @@ def _padrao() -> re.Pattern:
     alvo = (
         rf"((ifg|instituto federal)( {campus})?( (de |do )?({nome}|daqui))"
         rf"|{campus}( do ifg)?( (de |do )?({nome}|daqui))?( do ifg)?"
+        rf"|campo (de |do )?({nome})"  # o Whisper ouve "campo" ("me fala do campo, Formosa")
         r"|reitoria( do ifg)?)"
     )
     # Até 2 palavras curtas a mais antes do câmpus: um tropeço da transcrição ("o que

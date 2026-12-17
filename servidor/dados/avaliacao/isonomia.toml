@@ -235,3 +235,131 @@ categoria = "isonomia_base"
 regra = "conhecimento"
 resposta = "Ainda não tenho informações sobre o câmpus Jataí."
 nao_contem = ["Inhumas"]
+
+# Fato de um câmpus sem o câmpus reconhecido: "De qual câmpus?", nunca os de Inhumas. Em
+# --voz, o dicionário de grafias pode reconhecer Jataí: aí vale "Ainda não tenho…".
+[[casos]]
+texto = "onde fica a biblioteca do câmpus já tá aí?"
+categoria = "isonomia_base"
+regra = "conhecimento"
+contem_algum = ["De qual câmpus?", "Ainda não tenho informações sobre o câmpus Jataí."]
+nao_contem = ["Inhumas", "estudos"]
+
+[[casos]]
+texto = "onde fica a biblioteca?"
+categoria = "isonomia_base"
+regra = "conhecimento"
+resposta = "De qual câmpus?"
+
+# ---- Os 14 nomes (medição do vocabulário do Whisper; em --voz, o Piper fala o nome) ----
+
+[[casos]]
+texto = "me fala do câmpus Águas Lindas"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Águas Lindas."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Anápolis"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Anápolis."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Aparecida de Goiânia"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Aparecida de Goiânia."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Cidade de Goiás"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Cidade de Goiás."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Formosa"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Formosa."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Goiânia"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Goiânia."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Goiânia Oeste"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Goiânia Oeste."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Inhumas"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+
+[[casos]]
+texto = "me fala do câmpus Itumbiara"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Itumbiara."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Jataí"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Jataí."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Luziânia"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Luziânia."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Senador Canedo"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Senador Canedo."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Uruaçu"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Uruaçu."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
+
+[[casos]]
+texto = "me fala do câmpus Valparaíso"
+categoria = "isonomia_nomes"
+regra = "resumo_campus"
+resposta = "Ainda não tenho informações sobre o câmpus Valparaíso."
+max_audio_s = 6.5
+nao_contem = ["Inhumas"]
