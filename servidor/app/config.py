@@ -122,6 +122,9 @@ class Config:
 # regra certa em 498 contra 494 sem elas; só "como tranco o meu curso?" piorou.
 # O começo é o de antes (com os 14 nomes em ordem alfabética no começo, a bateria em voz
 # ouviu "câmpus Inhumas" como "Campos em Umas"); os outros câmpus vêm no fim (2026-12-17).
+# Repetir "câmpus Uruaçu, câmpus Luziânia, câmpus Valparaíso" no fim (2026-12-17) fez o
+# Whisper ouvir "Uruaçu" no lugar de "Inhumas": o reforço desses nomes ficou na
+# correção aproximada depois de "câmpus" (campi.corrigir_nome) e nas grafias.
 WHISPER_PROMPT = (
     "robô, Pegasus, IFG, Inhumas, CORAE, NumbERS, câmpus, custeio, "
     "Anápolis, Goiânia Oeste, Reitoria, Águas Lindas, Aparecida de Goiânia, "

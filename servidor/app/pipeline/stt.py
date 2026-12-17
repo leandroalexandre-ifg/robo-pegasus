@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from app import campi
 from app.config import Config
 from app.pipeline.voz import corrigir_grafia, corrigir_inicio
 
@@ -98,5 +99,6 @@ async def transcrever(audio: np.ndarray, config: Config) -> Transcricao:
     texto = await asyncio.to_thread(_transcrever, modelo, audio, config)
     # O Whisper também erra a grafia ("prefeito de Guiânia"): o dicionário corrige aqui,
     # antes da palavra de ativação, das regras, do Wikidata e do LLM.
-    corrigido = corrigir_grafia(corrigir_inicio(texto))
+    # Depois, o nome do câmpus ouvido com erro ("campus Lusiane" → "câmpus Luziânia").
+    corrigido = campi.corrigir_nome(corrigir_grafia(corrigir_inicio(texto)))
     return Transcricao(corrigido, getattr(texto, "confianca", None))

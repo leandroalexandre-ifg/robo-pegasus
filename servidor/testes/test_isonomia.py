@@ -274,3 +274,37 @@ def test_campus_local_nas_perguntas_fisicas(monkeypatch, fala):
 )
 def test_resto_continua_de_qual_campus(fala):
     assert _conhecimento(fala, local="Inhumas") == campi.DE_QUAL
+
+
+# ---- Nome do câmpus ouvido com erro (transcrição) -------------------------------------
+
+
+@pytest.mark.parametrize(
+    "ouvido, certo",
+    [
+        ("Me fala do Campus Lusiane", "Me fala do câmpus Luziânia"),
+        ("Me fala do campo Uruassu", "Me fala do câmpus Uruaçu"),
+        ("me fala do campus ao paraíso", "me fala do câmpus Valparaíso"),
+        ("Me fala do campus Valparaizo.", "Me fala do câmpus Valparaíso."),
+        ("me fala do campus Senador Caneto", "me fala do câmpus Senador Canedo"),
+        ("Me fala do campus Inumas, por favor", "Me fala do câmpus Inhumas, por favor"),
+    ],
+)
+def test_nome_parecido_depois_de_campus(ouvido, certo):
+    assert campi.corrigir_nome(ouvido) == certo
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "O campus tem biblioteca?",
+        "Me fala do campo de futebol",
+        "O campo está molhado",
+        "quanto o campus Inhumas gastou",
+        "Me fala do campus Goiania Oeste",
+        "Onde fica o campus?",
+        "a Luziana foi ao campo",  # nome de pessoa, sem "câmpus" antes
+    ],
+)
+def test_sem_nome_parecido_fica_igual(fala):
+    assert campi.corrigir_nome(fala) == fala
