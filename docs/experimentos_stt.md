@@ -2,8 +2,10 @@
 
 Medidos em 2026-12-17 com `python -m scripts.experimento_stt -o ~/avaliacao/stt` no servidor:
 bateria em voz (Piper → Whisper → turno), 216 casos de `isonomia`, `regressao_campus`,
-`resumo_campus`, `independente` e `transparencia`. A produção não mudou: a escolha é do
-responsável pelo projeto.
+`resumo_campus`, `independente` e `transparencia`. **Em produção desde 2026-12-17:** large-v3 em int8_float16
+(`PEGASUS_WHISPER_MODELO=large-v3`, `PEGASUS_WHISPER_PRECISAO=int8_float16` no
+`pegasus.env`). A API ficou com 2,4 GB na GPU (antes 2,6 GB). Bateria em voz depois do
+reinício: 199/216, 1º áudio sem VAD 147 ms (mediana; Whisper 105 ms).
 
 - **Latência:** "Whisper" é só a transcrição; "1º áudio sem VAD" soma a transcrição ao
   resto do turno até o primeiro áudio da resposta (o VAD é igual em todas).
@@ -67,9 +69,10 @@ responsável pelo projeto.
 - **noisereduce** (MIT): na voz limpa não muda; com ruído piora muito (170 contra 184
   sem ele): a subtração espectral deforma a voz para o Whisper. Não usar. Alternativa a
   testar com voz real, se o ruído do câmpus for problema: DeepFilterNet (MIT/Apache-2.0).
-- Para trocar (depois da escolha): `PEGASUS_WHISPER_MODELO=large-v3` e
-  `PEGASUS_WHISPER_PRECISAO=int8_float16` no `pegasus.env` e reinício da API; o modelo
-  (Systran/faster-whisper-large-v3, MIT) já está em `modelos/hub`.
+- O modelo (Systran/faster-whisper-large-v3, MIT) está em `modelos/hub`. A API roda com
+  `HF_HUB_OFFLINE=1`: modelo novo precisa ser baixado antes para essa pasta (o
+  experimento baixou numa cópia temporária, e a 1ª subida falhou e voltou ao turbo).
+  Para voltar ao turbo: tirar as duas linhas do `pegasus.env` e reiniciar a API.
 
 ## Voz real
 
