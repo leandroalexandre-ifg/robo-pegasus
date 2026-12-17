@@ -4,7 +4,9 @@ Escrito só pelo coletor; a API abre somente para leitura. Os valores são guard
 por documento (empenho, liquidação e pagamento) para a coleta poder repetir os dias
 recentes sem somar duas vezes. No pagamento, `exercicio` e `rap` separam o pago do
 orçamento do ano e os restos a pagar pagos no ano (de /despesas/empenhos-impactados);
-o "pago no ano" é a soma dos dois, que é o `valor` do documento.
+o "pago no ano" é a soma dos dois, que é o `valor` do documento. Pagamento sem
+empenho ligado no portal (a consulta volta vazia) fica com `sem_empenho = 1`, sem a
+separação, e a coleta não o consulta de novo.
 """
 
 import sqlite3
@@ -31,6 +33,7 @@ CREATE TABLE IF NOT EXISTS documentos (
     valor REAL NOT NULL,
     exercicio REAL,
     rap REAL,
+    sem_empenho INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (codigo, fase)
 );
 CREATE INDEX IF NOT EXISTS documentos_ug_fase_data ON documentos (ug, fase, data);
@@ -52,6 +55,10 @@ def abrir(caminho: Path) -> sqlite3.Connection:
     con = sqlite3.connect(caminho)
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(_ESQUEMA)
+    colunas = {c[1] for c in con.execute("PRAGMA table_info(documentos)")}
+    if "sem_empenho" not in colunas:  # banco criado antes de 2026-12-17
+        with con:
+            con.execute("ALTER TABLE documentos ADD COLUMN sem_empenho INTEGER NOT NULL DEFAULT 0")
     return con
 
 
@@ -66,9 +73,10 @@ def gravar(con: sqlite3.Connection, ug: str, fase: int, dia: date, docs: list[Do
     """Os documentos de um dia e fase (substitui a coleta anterior do mesmo dia)."""
     with con:
         antigos = {
-            codigo: (exercicio, rap)
-            for codigo, exercicio, rap in con.execute(
-                "SELECT codigo, exercicio, rap FROM documentos WHERE ug=? AND fase=? AND data=?",
+            codigo: (exercicio, rap, sem_empenho)
+            for codigo, exercicio, rap, sem_empenho in con.execute(
+                "SELECT codigo, exercicio, rap, sem_empenho FROM documentos "
+                "WHERE ug=? AND fase=? AND data=?",
                 (ug, fase, dia.isoformat()),
             )
         }
@@ -76,7 +84,7 @@ def gravar(con: sqlite3.Connection, ug: str, fase: int, dia: date, docs: list[Do
             "DELETE FROM documentos WHERE ug=? AND fase=? AND data=?", (ug, fase, dia.isoformat())
         )
         con.executemany(
-            "INSERT OR REPLACE INTO documentos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO documentos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     d.codigo,
@@ -91,7 +99,7 @@ def gravar(con: sqlite3.Connection, ug: str, fase: int, dia: date, docs: list[Do
                     d.cnpj,
                     d.razao_social,
                     d.valor,
-                    *antigos.get(d.codigo, (None, None)),
+                    *antigos.get(d.codigo, (None, None, 0)),
                 )
                 for d in docs
             ],
@@ -110,12 +118,13 @@ def dia_coletado(con: sqlite3.Connection, ug: str, fase: int, dia: date) -> bool
 
 
 def sem_restos(con: sqlite3.Connection, ug: str) -> list[str]:
-    """Pagamentos ainda sem a separação entre exercício e restos a pagar."""
+    """Pagamentos ainda sem a separação entre exercício e restos a pagar (menos os
+    sem empenho ligado, que não têm o que separar)."""
     return [
         c
         for (c,) in con.execute(
             "SELECT codigo FROM documentos WHERE ug=? AND fase=? AND exercicio IS NULL "
-            "AND valor > 0 ORDER BY data",
+            "AND valor > 0 AND sem_empenho = 0 ORDER BY data",
             (ug, PAGAMENTO),
         )
     ]
@@ -126,6 +135,14 @@ def gravar_restos(con: sqlite3.Connection, codigo: str, exercicio: float, rap: f
         con.execute(
             "UPDATE documentos SET exercicio=?, rap=? WHERE codigo=? AND fase=?",
             (exercicio, rap, codigo, PAGAMENTO),
+        )
+
+
+def marcar_sem_empenho(con: sqlite3.Connection, codigo: str) -> None:
+    """Pagamento sem empenho ligado no portal: a coleta não consulta mais a separação."""
+    with con:
+        con.execute(
+            "UPDATE documentos SET sem_empenho=1 WHERE codigo=? AND fase=?", (codigo, PAGAMENTO)
         )
 
 

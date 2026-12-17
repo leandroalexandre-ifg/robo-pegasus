@@ -831,6 +831,57 @@ def test_coletor_pagina_e_separa_restos(tmp_path):
     assert texto.startswith("# cabeçalho")
 
 
+def test_pagamento_sem_empenho_nao_e_consultado_de_novo(tmp_path):
+    from scripts import coletar_transparencia as coletor
+
+    caminho, _ = exemplo.criar(tmp_path, HOJE)
+    con = banco.abrir(caminho)
+    dia = HOJE - timedelta(days=4)
+    docs = [
+        _doc(1, 100.0, "3", "39"),  # empenho ligado: separa
+        _doc(2, 200.0, None, None, "Sem informação"),  # sem empenho ligado: marca
+        _doc(3, 300.0, "3", "39"),  # falha no portal: tenta de novo
+    ]
+    banco.gravar(con, exemplo.UG, banco.PAGAMENTO, dia, docs)
+    consultados = []
+
+    def responder(request: httpx.Request) -> httpx.Response:
+        codigo = request.url.params["codigoDocumento"]
+        consultados.append(codigo)
+        if codigo == docs[0].codigo:
+            return httpx.Response(200, json=[{"valorPago": "60,00", "valorRestoPago": "40,00"}])
+        if codigo == docs[1].codigo:
+            return httpx.Response(200, json=[])
+        return httpx.Response(404)  # falha sem as novas tentativas (com espera)
+
+    cliente = httpx.Client(base_url=portal.URL, transport=httpx.MockTransport(responder))
+    api = coletor.Portal("segredo", 10**9, cliente)
+    assert coletor.separar(api, con, exemplo.UG) == (1, 1, 1)
+    consultados.clear()
+    assert coletor.separar(api, con, exemplo.UG) == (0, 0, 1)
+    assert consultados == [docs[2].codigo]
+    # Regravar o dia (coleta dos dias recentes) mantém a marca.
+    banco.gravar(con, exemplo.UG, banco.PAGAMENTO, dia, docs)
+    assert banco.sem_restos(con, exemplo.UG) == [docs[2].codigo]
+    con.close()
+
+
+def test_banco_antigo_ganha_a_coluna_sem_empenho(tmp_path):
+    import sqlite3
+
+    caminho = tmp_path / "antigo.db"
+    antigo = sqlite3.connect(caminho)
+    antigo.executescript(
+        banco._ESQUEMA.replace("    sem_empenho INTEGER NOT NULL DEFAULT 0,\n", "")
+    )
+    antigo.close()
+    con = banco.abrir(caminho)
+    colunas = {c[1] for c in con.execute("PRAGMA table_info(documentos)")}
+    assert "sem_empenho" in colunas
+    banco.gravar(con, exemplo.UG, banco.PAGAMENTO, HOJE, [_doc(1, 10.0, "3", "39")])
+    con.close()
+
+
 def test_revisao_dos_fornecedores_fica_fora_do_git(tmp_path):
     import tomllib
 

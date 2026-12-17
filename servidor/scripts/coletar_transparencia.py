@@ -111,6 +111,32 @@ def documentos_do_dia(api: Portal, ug: str, gestao: str, fase: int, dia: date):
         pagina += 1
 
 
+def separar(api: Portal, con, ug: str) -> tuple[int, int, int]:
+    """Separa exercício e RAP dos pagamentos pendentes da UG. Sem empenho ligado (a
+    consulta volta vazia): marca `sem_empenho` e não consulta mais. Falha: tenta de novo
+    na próxima coleta. Devolve (separados, sem empenho, falhas)."""
+    separados = sem_empenho = falhas = 0
+    for codigo_doc in banco.sem_restos(con, ug):
+        codigo, itens = api.obter(
+            "/despesas/empenhos-impactados",
+            {"codigoDocumento": codigo_doc, "fase": banco.PAGAMENTO, "pagina": 1},
+        )
+        if codigo == 200 and isinstance(itens, list) and itens:
+            banco.gravar_restos(con, codigo_doc, *portal.restos(itens))
+            separados += 1
+        elif codigo == 200 and isinstance(itens, list):
+            banco.marcar_sem_empenho(con, codigo_doc)
+            sem_empenho += 1
+        else:
+            falhas += 1
+    print(
+        f"UG {ug}: {separados} pagamentos separados em exercício e RAP, {sem_empenho} sem "
+        f"empenho ligado, {falhas} com falha (de novo na próxima coleta)",
+        flush=True,
+    )
+    return separados, sem_empenho, falhas
+
+
 def _dias(inicio: date, fim: date):
     dia = inicio
     while dia <= fim:
@@ -244,15 +270,7 @@ def coletar(
                         f" ({falhas} dias com falha)",
                         flush=True,
                     )
-            pendentes = banco.sem_restos(con, unidade.codigo)
-            for codigo_doc in pendentes:
-                codigo, itens = api.obter(
-                    "/despesas/empenhos-impactados",
-                    {"codigoDocumento": codigo_doc, "fase": banco.PAGAMENTO, "pagina": 1},
-                )
-                if codigo == 200 and isinstance(itens, list) and itens:
-                    banco.gravar_restos(con, codigo_doc, *portal.restos(itens))
-            print(f"UG {unidade.codigo}: {len(pendentes)} pagamentos separados em exercício e RAP")
+            separar(api, con, unidade.codigo)
         print(f"empresas novas para revisar: {novas_empresas(con, fornecedores)}")
         print(f"requisições: {api.requisicoes}")
     finally:
