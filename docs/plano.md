@@ -230,6 +230,19 @@ A separação de cada pagamento em exercício e restos a pagar (`/despesas/empen
 
 A fala usa só o total (a soma dos documentos, com os estornos negativos), que bate com a consulta detalhada do portal. A separação fica no banco só para conferência e não é corrigida à mão.
 
+**Pagamentos sem empenho ligado (`sem_empenho`, desde 2026-12-17).** Quando `/despesas/empenhos-impactados` volta vazio (HTTP 200, sem empenho), o pagamento é marcado com `sem_empenho = 1` no banco e a coleta semanal não consulta mais a separação dele; falha do portal continua pendente para a próxima coleta. Na marcação de 2026-12-17 (521 consultas, nenhuma separada, nenhuma falha), todos os pendentes eram desse tipo: sem grupo, sem elemento e com ação "Sem informação". Por isso **nenhum entra no total falado** (só no total bruto, que já bateu com o portal):
+
+| UG | Ano | Sem empenho | Valor (bruto) | No total falado |
+| --- | --- | ---: | ---: | --- |
+| 158432 câmpus Inhumas | 2025 | 35 | R$ 32.163,12 | R$ 0,00 de R$ 2.749.325,25 (0,00%) |
+| 158432 câmpus Inhumas | 2026 | 26 | R$ 18.858,21 | R$ 0,00 de R$ 2.982.926,53 (0,00%) |
+| 158153 Reitoria | 2025 | 126 | R$ 2.910.386,58 | R$ 0,00 de R$ 68.713.709,40 (0,00%) |
+| 158153 Reitoria | 2026 | 191 | R$ 7.280.930,25 | R$ 0,00 de R$ 84.174.153,08 (0,00%) |
+| 158522 câmpus Anápolis | 2025 | 7 | R$ 4.461,75 | R$ 0,00 de R$ 3.208.778,32 (0,00%) |
+| 158522 câmpus Anápolis | 2026 | 14 | R$ 113.961,76 | R$ 0,00 de R$ 3.537.071,74 (0,00%) |
+| 158641 câmpus Goiânia Oeste | 2025 | 62 | R$ 88.400,20 | R$ 0,00 de R$ 2.224.279,21 (0,00%) |
+| 158641 câmpus Goiânia Oeste | 2026 | 60 | R$ 164.952,66 | R$ 0,00 de R$ 2.545.363,14 (0,00%) |
+
 ### Pendências
 
 1. Cadastrar a chave da API e gravar em `PEGASUS_TRANSPARENCIA_CHAVE` no `pegasus.env`.
