@@ -49,6 +49,7 @@ String helloTablet({
   required String token,
   required String deviceId,
   bool camera = false,
+  String? captura,
 }) => jsonEncode({
   'type': 'hello',
   'version': versaoProtocolo,
@@ -62,6 +63,9 @@ String helloTablet({
   },
   // Atende camera_request (visão sob demanda); só vai quando há câmera.
   if (camera) 'camera': true,
+  // Configuração do microfone (informativa): o servidor a grava no registro
+  // de cada turno, para comparar as configurações.
+  'captura': ?captura,
 });
 
 String listenStart() => jsonEncode({'type': 'listen_start'});

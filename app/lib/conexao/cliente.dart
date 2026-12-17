@@ -178,6 +178,7 @@ class Cliente {
         token: _config.token,
         deviceId: _config.deviceId,
         camera: temCamera,
+        captura: _config.captura.codigo,
       ),
     );
     await fim.future;

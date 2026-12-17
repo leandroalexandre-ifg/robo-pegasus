@@ -12,6 +12,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 
@@ -156,6 +157,15 @@ def _validar_hello(mensagem: dict, config: Config) -> tuple[int, str] | str:
     return tablet
 
 
+_CAPTURA = re.compile(r"[A-Za-z0-9_-]{1,8}")
+
+
+def _captura(valor: object) -> str:
+    """O código da configuração de captura do hello (opcional, informativo); um valor
+    fora do formato é ignorado."""
+    return valor if isinstance(valor, str) and _CAPTURA.fullmatch(valor) else ""
+
+
 async def _receber_json(ws: WebSocket, tempo_s: float) -> dict | None:
     """Recebe um quadro de texto JSON; None se a conexão fechou."""
     quadro = await asyncio.wait_for(ws.receive(), tempo_s)
@@ -228,7 +238,14 @@ async def conexao(ws: WebSocket) -> None:
         return
     monitor: saude.MonitorLLM = ws.app.state.monitor
     # O tablet diz no hello se tem câmera; sem ela, perguntas de visão têm frase fixa.
-    sessao = Sessao(ws, config, tablet, monitor, camera=hello.get("camera") is True)
+    sessao = Sessao(
+        ws,
+        config,
+        tablet,
+        monitor,
+        camera=hello.get("camera") is True,
+        captura=_captura(hello.get("captura")),
+    )
     # Registra já, sem await no meio: duas conexões ao mesmo tempo não passam juntas
     # pelas verificações acima.
     por_tablet[tablet] = sessao

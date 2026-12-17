@@ -951,6 +951,41 @@ def test_turno_registra_tempos_sem_texto(cliente, pipeline, caplog):
         assert trecho not in caplog.text
 
 
+def _conectar_com(ws, hello):
+    ws.send_json(hello)
+    assert ws.receive_json()["type"] == "hello"
+    assert ws.receive_json() == {"type": "state", "state": "ocioso"}
+
+
+def test_captura_do_hello_vai_ao_registro(cliente, pipeline):
+    # Campo opcional, para comparar configurações do microfone do tablet.
+    with cliente.websocket_connect("/ws") as ws:
+        _conectar_com(ws, _hello(captura="D"))
+        _falar(ws)
+        _receber_ate_ocioso(ws)
+    [r] = _registros(pipeline)
+    assert r["captura"] == "D"
+    assert "captura" not in _registro_sem_captura(cliente, pipeline)
+
+
+def _registro_sem_captura(cliente, pipeline):
+    pipeline["turnos"].write_text("")
+    with cliente.websocket_connect("/ws") as ws:
+        _conectar(ws)
+        _falar(ws)
+        _receber_ate_ocioso(ws)
+    [r] = _registros(pipeline)
+    return r
+
+
+@pytest.mark.parametrize(
+    "valor, esperado",
+    [("A", "A"), ("teste-1", "teste-1"), (7, ""), ("muito-longo", ""), ("a b", ""), (None, "")],
+)
+def test_captura_invalida_e_ignorada(valor, esperado):
+    assert main._captura(valor) == esperado
+
+
 def test_falha_registra_a_etapa(cliente, pipeline):
     pipeline["pedacos"] = [openai.APIConnectionError(request=httpx.Request("POST", "http://x"))]
     with cliente.websocket_connect("/ws") as ws:

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
 import '../conexao/protocolo.dart';
+import 'perfil_captura.dart';
 
 /// Capta o microfone em PCM 16 kHz mono e entrega blocos de 20 ms (640 bytes).
 class Captura {
@@ -12,6 +14,14 @@ class Captura {
   final _sobra = BytesBuilder(copy: false);
 
   bool _querAtiva = false;
+
+  /// A configuração de captura em uso (fonte e efeitos); vale na próxima
+  /// abertura do microfone.
+  PerfilCaptura perfil = PerfilCaptura.padrao;
+
+  /// O microfone da última abertura: "interno" ou o nome do USB-C. Aparece
+  /// na tela de configuração.
+  final microfone = ValueNotifier<String>('interno');
 
   /// Abrir e fechar o gravador ficam em fila: no modo contínuo o microfone
   /// fecha e reabre a cada fala do robô, e duas aberturas ao mesmo tempo
@@ -50,19 +60,11 @@ class Captura {
       return false;
     }
     _sobra.clear();
-    final fluxo = await _gravador.startStream(
-      const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: taxaEntrada,
-        numChannels: 1,
-        // Tira do microfone a voz do próprio robô: o microfone fica aberto
-        // enquanto ele fala, para perceber quando a pessoa o interrompe.
-        echoCancel: true,
-        androidConfig: AndroidRecordConfig(
-          audioSource: AndroidAudioSource.voiceRecognition,
-        ),
-      ),
-    );
+    // Microfone externo USB-C: procurado a cada abertura (o microfone reabre
+    // a cada fala do robô), assim um ligado ou tirado vale logo.
+    final usb = await _procurarUsb();
+    microfone.value = usb?.label ?? 'interno';
+    final fluxo = await _gravador.startStream(perfil.configuracao(usb));
     _assinatura = fluxo.listen((dados) {
       _sobra.add(dados);
       if (_sobra.length < bytesPorBloco) return;
@@ -76,6 +78,15 @@ class Captura {
       }
     });
     return true;
+  }
+
+  Future<InputDevice?> _procurarUsb() async {
+    try {
+      return microfoneUsb(await _gravador.listInputDevices());
+    } on Object catch (e) {
+      debugPrint('[Captura] não consegui listar os microfones: $e');
+      return null;
+    }
   }
 
   Future<void> _fechar() async {

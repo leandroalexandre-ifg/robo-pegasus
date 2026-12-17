@@ -141,7 +141,8 @@ Primeira mensagem da conexão, obrigatória em até 5 s.
   "token": "segredo-do-tablet",
   "device_id": "tablet-sala-01",
   "audio": {"format": "pcm_s16le", "sample_rate": 16000, "channels": 1, "frame_ms": 20},
-  "camera": true
+  "camera": true,
+  "captura": "A"
 }
 ```
 
@@ -149,6 +150,7 @@ Primeira mensagem da conexão, obrigatória em até 5 s.
 - `device_id`: informativo. O servidor identifica o tablet pelo token, e é esse nome que aparece nos registros.
 - `audio`: formato que o tablet vai enviar; na versão 1 só `pcm_s16le`, 16 kHz, mono.
 - `camera` (opcional, padrão `false`): o tablet tem câmera frontal e atende `camera_request` (ver "Visão sob demanda"). Sem ele, uma pergunta de visão recebe uma frase fixa ("Eu não consigo ver agora…").
+- `captura` (opcional, informativo): o código da configuração do microfone do tablet (de 1 a 8 letras, números, `-` ou `_`; hoje `A`, `B`, `D` ou `E`, ver "Configurações de captura" no app, `app/lib/audio/perfil_captura.dart`). O servidor só o grava no registro de cada turno (`turnos.jsonl`, campo `captura`, junto com a confiança da transcrição), para comparar as configurações; um valor fora do formato é ignorado.
 
 ### `listen_start`
 

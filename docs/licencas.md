@@ -61,3 +61,4 @@ Modelos, vozes e bibliotecas usados pelo Robô Pegasus. Confira a licença antes
 | camera | 0.12.2 | BSD-3-Clause | Visão sob demanda: câmera frontal ligada só quando o servidor pede fotos (`camera_android_camerax` 0.7.6, também BSD-3-Clause). |
 | wakelock_plus | 1.8.2 | BSD-3-Clause | Tela sempre ligada. |
 | shared_preferences | 2.5.6 | BSD-3-Clause | Guarda o endereço do servidor e o token. |
+| path_provider | 2.1.6 | BSD-3-Clause | Pasta do app para as gravações de teste (só no tablet). |

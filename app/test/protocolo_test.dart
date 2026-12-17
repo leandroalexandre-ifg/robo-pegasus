@@ -8,6 +8,15 @@ void main() {
     expect(bytesPorBloco, 640);
   });
 
+  test('hello leva a configuração de captura quando há uma', () {
+    final json = jsonDecode(
+      helloTablet(token: 'abc', deviceId: 'tablet-01', captura: 'D'),
+    );
+    expect(json['captura'], 'D');
+    final sem = jsonDecode(helloTablet(token: 'abc', deviceId: 'tablet-01'));
+    expect(sem.containsKey('captura'), isFalse);
+  });
+
   test('hello do tablet segue docs/protocolo.md', () {
     final json = jsonDecode(helloTablet(token: 'abc', deviceId: 'tablet-01'));
     expect(json, {

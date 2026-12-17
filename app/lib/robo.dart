@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'audio/captura.dart';
+import 'audio/gravacao.dart';
 import 'audio/interrupcao.dart';
 import 'audio/reproducao.dart';
 import 'camera/olhos.dart';
@@ -29,7 +30,14 @@ import 'rosto/estado_rosto.dart';
 /// microfone fica fechado. Tocar enquanto o robô pensa ou fala envia `abort`
 /// e volta a ouvir.
 class Robo {
-  Robo(this._config) : _cliente = Cliente(_config);
+  Robo(this._config, {GravacaoTeste? gravacao})
+    : _cliente = Cliente(_config),
+      gravacao = gravacao ?? GravacaoTeste() {
+    _captura.perfil = _config.captura;
+  }
+
+  /// Modo de gravação de teste (toque longo, com consentimento).
+  final GravacaoTeste gravacao;
 
   Config _config;
   final Cliente _cliente;
@@ -79,6 +87,9 @@ class Robo {
 
   Config get config => _config;
 
+  /// O microfone em uso ("interno" ou o USB-C), para a configuração.
+  ValueListenable<String> get microfone => _captura.microfone;
+
   bool get _continuo => _cliente.ativacao == Ativacao.palavra;
 
   static const _semLinguagem = 'Servidor de linguagem fora do ar';
@@ -101,6 +112,9 @@ class Robo {
 
   Future<void> trocarConfig(Config config) async {
     _config = config;
+    // A nova configuração de captura vale na reabertura do microfone, que
+    // acontece na reconexão abaixo.
+    _captura.perfil = config.captura;
     await config.salvar();
     _cliente.trocarConfig(config);
   }
@@ -136,6 +150,7 @@ class Robo {
     _timerReabrir?.cancel();
     _vozDoRobo = false;
     _cliente.enviarTexto(listenStart());
+    gravacao.novaFala();
     final ok = await _captura.iniciar(_aoMicrofone);
     if (!ok) {
       _cliente.enviarTexto(abort());
@@ -145,6 +160,7 @@ class Robo {
   }
 
   Future<void> liberar() async {
+    gravacao.desativar();
     _timerEmocao?.cancel();
     _timerReabrir?.cancel();
     for (final a in _assinaturas) {
@@ -195,9 +211,16 @@ class Robo {
             aviso.value == _semLinguagem) {
           aviso.value = null;
         }
-      case Stt():
-        // A fala reconhecida não é desenhada nem guardada como aviso.
-        break;
+      case Stt(:final texto):
+        // A fala reconhecida não é desenhada nem guardada como aviso; com a
+        // gravação de teste ligada, vai junto com o WAV, só no tablet.
+        unawaited(
+          gravacao.cortar(
+            texto,
+            captura: _config.captura.codigo,
+            microfone: _captura.microfone.value,
+          ),
+        );
       case TtsStart(:final taxa):
         // Resto do turno interrompido: o áudio dele será descartado.
         if (_aguardandoEscuta) break;
@@ -215,6 +238,10 @@ class Robo {
       case MudaEmocao(emocao: final e):
         emocao.value = e;
       case Conversa(estado: final c, :final prazo):
+        // Fim da conversa (despedida ou silêncio): a gravação de teste desliga.
+        if (_conversando && c == EstadoConversa.esperandoNome) {
+          gravacao.desativar();
+        }
         _conversando = c == EstadoConversa.conversando;
         debugPrint(
           '[Robo] conversa: ${c.name}'
@@ -310,6 +337,7 @@ class Robo {
   void _aoMicrofone(Uint8List bloco) {
     if (!_vozDoRobo) {
       _cliente.enviarAudio(bloco);
+      gravacao.bloco(bloco);
       return;
     }
     final falou = _detector.processar(bloco, _reproducao.nivel());
@@ -340,8 +368,10 @@ class Robo {
     _timerEmocao?.cancel();
     emocao.value = Emocao.neutro;
     _cliente.enviarTexto(listenStart());
+    gravacao.novaFala();
     for (final bloco in inicio) {
       _cliente.enviarAudio(bloco);
+      gravacao.bloco(bloco);
     }
     _atualizar();
   }

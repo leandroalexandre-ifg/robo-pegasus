@@ -105,8 +105,10 @@ class Sessao:
         device_id: str,
         monitor: MonitorLLM | None = None,
         camera: bool = False,
+        captura: str = "",
     ):
         self.monitor = monitor
+        self.captura = captura  # configuração do microfone do tablet (hello), informativa
         self.camera = camera  # o tablet tem câmera (hello)
         # Pedidos de fotos em andamento (camera_request), pelo id.
         self._olhares: dict[str, asyncio.Future[list[bytes]]] = {}
@@ -727,6 +729,8 @@ class Sessao:
                 "ms": ms,
             }
             | ({"teste": True} if registro.e_teste(self.device_id) else {})
+            | ({"captura": self.captura} if self.captura else {})
+            | ({"confianca": round(turno.confianca, 3)} if turno.confianca is not None else {})
             | ({"bloqueio": turno.bloqueio} if turno.bloqueio else {})
             | self._sentido(turno)
             | self._ferramentas(turno)

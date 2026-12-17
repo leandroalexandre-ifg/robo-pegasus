@@ -34,6 +34,8 @@ CAMPOS = frozenset(
         "etapa",
         "erro",
         "teste",  # turno de um tablet de teste (bateria, teste-*): fora do resumo
+        "captura",  # configuração de captura do microfone (hello), para comparar
+        "confianca",  # confiança média da transcrição (avg_logprob), nunca o texto
     }
 )
 # Tablets dos clientes de teste (scripts.tokens): o "bateria" das baterias pelo

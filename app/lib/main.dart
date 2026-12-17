@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -45,6 +46,37 @@ class AppPegasus extends StatelessWidget {
   }
 }
 
+/// Ponto vermelho discreto no canto enquanto a gravação de teste está
+/// ligada: a única marca fora do rosto (aprovada em 2026-12-17), para quem
+/// fala saber que está sendo gravado.
+class PontoGravando extends StatelessWidget {
+  const PontoGravando({super.key, required this.ativa});
+  final ValueListenable<bool> ativa;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: ativa,
+      builder: (context, gravando, _) => gravando
+          ? const Positioned(
+              top: 16,
+              right: 16,
+              child: SizedBox.square(
+                key: Key('ponto-gravando'),
+                dimension: 12,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color(0xCCE53935),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
 /// A única tela: o rosto em tela cheia. Tocar inicia ou encerra a escuta;
 /// toque longo abre a configuração do servidor.
 class TelaRosto extends StatelessWidget {
@@ -53,7 +85,12 @@ class TelaRosto extends StatelessWidget {
   final Robo robo;
 
   Future<void> _configurar(BuildContext context) async {
-    final nova = await editarConfig(context, robo.config, aviso: robo.aviso);
+    final nova = await editarConfig(
+      context,
+      robo.config,
+      aviso: robo.aviso,
+      teste: ControlesTeste(microfone: robo.microfone, gravacao: robo.gravacao),
+    );
     if (nova != null) await robo.trocarConfig(nova);
   }
 
@@ -64,18 +101,24 @@ class TelaRosto extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: robo.aoTocar,
         onLongPress: () => _configurar(context),
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            robo.estado,
-            robo.emocao,
-            robo.esperandoNome,
-          ]),
-          builder: (context, _) => Rosto(
-            estado: robo.estado.value,
-            emocao: robo.emocao.value,
-            nivelVoz: robo.nivelVoz,
-            esperandoNome: robo.esperandoNome.value,
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                robo.estado,
+                robo.emocao,
+                robo.esperandoNome,
+              ]),
+              builder: (context, _) => Rosto(
+                estado: robo.estado.value,
+                emocao: robo.emocao.value,
+                nivelVoz: robo.nivelVoz,
+                esperandoNome: robo.esperandoNome.value,
+              ),
+            ),
+            PontoGravando(ativa: robo.gravacao.ativa),
+          ],
         ),
       ),
     );
