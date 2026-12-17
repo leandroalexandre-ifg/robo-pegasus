@@ -276,7 +276,7 @@ def classificar(
     """A intenção da fala. `anterior` é a última resposta do robô e `regra_anterior`, a
     intenção da fala anterior, na mesma conversa. `na_conversa`: a fala veio na janela
     de conversa (continuações como "sim" depois do resumo do câmpus). `menu_repetido`:
-    o robô já repetiu "Técnicos, EJA ou graduação?" por não entender a escolha."""
+    o robô já repetiu "Técnicos, jovens e adultos ou graduação?" por não entender a escolha."""
     simples = bloqueio.normalizar(texto)
     if _DEVAGAR.search(simples):
         return Intencao.DEVAGAR

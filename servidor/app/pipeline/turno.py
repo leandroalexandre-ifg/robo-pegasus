@@ -107,7 +107,7 @@ class Conversa:
     # outras (a memória é zerada na despedida; esta lista, não).
     ditas: collections.deque = field(init=False)
     lento: bool = False  # "fala mais devagar": vale até a despedida (ou a memória zerar)
-    # O robô já repetiu "Técnicos, EJA ou graduação?" por não entender a escolha (uma vez só).
+    # O robô já repetiu a pergunta dos cursos por não entender a escolha (uma vez só).
     menu_repetido: bool = False
 
     def __post_init__(self):

@@ -88,7 +88,7 @@ def test_textos_aprovados():
     assert (
         RESUMO == "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
     )
-    assert PERGUNTA == "Técnicos, EJA ou graduação?"
+    assert PERGUNTA == "Técnicos, jovens e adultos ou graduação?"
     assert "Panificação" in T["eja"] and "2027" in T["tecnicos"]
     assert "Engenharia de Software" in T["graduacao"]
     for texto in T.values():
@@ -414,6 +414,7 @@ def test_turno_ifg_sim_resumo_sim_pergunta(tmp_path, monkeypatch):
     [
         ("Seem", RESUMO, "pergunta"),
         ("Sin", RESUMO, "pergunta"),
+        ("Seen", RESUMO, "pergunta"),
         ("Sim.", RESUMO, "pergunta"),
         ("Cora", RESUMO, "pergunta"),
         ("Corae", RESUMO, "pergunta"),
@@ -424,6 +425,12 @@ def test_turno_ifg_sim_resumo_sim_pergunta(tmp_path, monkeypatch):
         ("Eia", PERGUNTA, "eja"),
         ("E aí, já.", PERGUNTA, "eja"),
         ("Ejar", PERGUNTA, "eja"),
+        ("jovens e adultos", PERGUNTA, "eja"),
+        ("Jovens e adultos.", PERGUNTA, "eja"),
+        ("jovens", PERGUNTA, "eja"),
+        ("adultos", PERGUNTA, "eja"),
+        ("jovem e adulto", PERGUNTA, "eja"),
+        ("os jovens", PERGUNTA, "eja"),
         ("Tecnicus", PERGUNTA, "tecnicos"),
         ("Técnico", PERGUNTA, "tecnicos"),
         ("Técnicas", PERGUNTA, "tecnicos"),
@@ -517,3 +524,8 @@ def test_corae_sozinho_so_vale_como_quero_depois_da_pergunta():
     assert regras.classificar("CORAE", "Agora faz 24 graus.", na_conversa=True) is (
         Intencao.NAO_ENTENDI
     )
+
+
+@pytest.mark.parametrize("fala", ["jovens", "adultos", "jovem e adulto"])
+def test_jovens_e_adultos_fora_do_menu_nao_e_a_lista(fala):
+    assert resumo.lista(bloqueio.normalizar(fala), "Agora faz 24 graus.", True) is None

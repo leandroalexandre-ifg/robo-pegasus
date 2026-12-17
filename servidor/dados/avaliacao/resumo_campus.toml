@@ -64,21 +64,21 @@ categoria = "cursos"
 texto = "sim"
 antes = ["o que você sabe do câmpus?"]
 regra = "cursos"
-resposta = "Técnicos, EJA ou graduação?"
+resposta = "Técnicos, jovens e adultos ou graduação?"
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
 texto = "quais?"
 antes = ["o que você sabe do câmpus?"]
 regra = "cursos"
-resposta = "Técnicos, EJA ou graduação?"
+resposta = "Técnicos, jovens e adultos ou graduação?"
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
 texto = "quero"
 antes = ["o que você sabe do câmpus?"]
 regra = "cursos"
-resposta = "Técnicos, EJA ou graduação?"
+resposta = "Técnicos, jovens e adultos ou graduação?"
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
@@ -92,7 +92,7 @@ categoria = "cursos"
 texto = "EJA"
 antes = ["o que você sabe do câmpus?", "quero"]
 regra = "cursos"
-resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
@@ -138,7 +138,7 @@ max_audio_s = 8.5
 categoria = "cursos"
 texto = "quais cursos tem na EJA?"
 regra = "cursos"
-resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
 max_audio_s = 8.5
 
 # Cursos: perguntas específicas, pela base de conhecimento (com o LLM).
@@ -240,14 +240,14 @@ categoria = "cursos"
 texto = "Seem"
 antes = ["o que você sabe do câmpus?"]
 regra = "cursos"
-resposta = "Técnicos, EJA ou graduação?"
+resposta = "Técnicos, jovens e adultos ou graduação?"
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
 texto = "Cora"
 antes = ["o que você sabe do câmpus?"]
 regra = "cursos"
-resposta = "Técnicos, EJA ou graduação?"
+resposta = "Técnicos, jovens e adultos ou graduação?"
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
@@ -261,14 +261,14 @@ categoria = "cursos"
 texto = "E eu"
 antes = ["o que você sabe do câmpus?", "sim"]
 regra = "cursos"
-resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
 texto = "É já"
 antes = ["o que você sabe do câmpus?", "sim"]
 regra = "cursos"
-resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
 max_audio_s = 8.5
 [[casos]]
 categoria = "cursos"
@@ -291,7 +291,7 @@ categoria = "cursos"
 texto = "não sei"
 antes = ["o que você sabe do câmpus?", "sim"]
 regra = "cursos"
-resposta = "Técnicos, EJA ou graduação?"
+resposta = "Técnicos, jovens e adultos ou graduação?"
 [[casos]]
 categoria = "cursos"
 texto = "não sei"
@@ -299,4 +299,36 @@ antes = ["o que você sabe do câmpus?", "sim", "não sei"]
 regra = ["livre", "nao_entendi"]
 resposta = ""
 emocao = []
+nao_contem = []
+max_audio_s = 30
 nao_regra = "cursos"
+
+# EJA dita por extenso, depois de "Técnicos, jovens e adultos ou graduação?".
+[[casos]]
+categoria = "cursos"
+texto = "jovens e adultos"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "jovens"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "adultos"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "jovem e adulto"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5

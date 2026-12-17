@@ -6,7 +6,7 @@
 # dados/conhecimento/campus/fatos_manuais.toml.
 resumo = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
 # Resposta a "sim", "quais?", "quero" logo depois do resumo, na janela de conversa.
-pergunta = "Técnicos, EJA ou graduação?"
+pergunta = "Técnicos, jovens e adultos ou graduação?"
 tecnicos = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
-eja = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+eja = "Na Educação de Jovens e Adultos, tem o técnico em Panificação integrado ao ensino médio."
 graduacao = "As graduações são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."

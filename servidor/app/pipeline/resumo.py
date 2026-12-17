@@ -1,7 +1,7 @@
 """Resumo do câmpus e os cursos: "o que você sabe do câmpus Inhumas?", "me fala do câmpus".
 
 O resumo é curto (~6 s de áudio) e termina com "Quer saber quais?". Na janela de
-conversa, "sim"/"quais?"/"quero" pergunta "Técnicos, EJA ou graduação?", e a escolha dá
+conversa, "sim"/"quais?"/"quero" pergunta "Técnicos, jovens e adultos ou graduação?", e a escolha dá
 a lista (até ~8 s); "não" encerra a conversa como uma despedida (sessao.py). "Quais os
 cursos técnicos?" dá a lista a qualquer momento. Tudo dito pelo servidor, sem o LLM e
 sem gastos (o gasto só quando a pergunta é sobre dinheiro), com as frases aprovadas de
@@ -111,15 +111,18 @@ _ACEITE = frozenset(
     "beleza uhum aham isso por favor me diz diga pra mim la entao".split()
 )
 _RECUSA = frozenset("pegasus nao quero precisa agora obrigado obrigada brigado valeu".split())
-# Como o Whisper ouve as respostas curtas (bateria em voz, 2026-12-16): "Sim." → "Seem",
+# Como o Whisper ouve as respostas curtas (bateria em voz, 2026-12-16): "Sim." → "Seem", "Seen",
 # "Sin"; "quero" → "Cora", "Corae", "Quer". Só valem na janela de conversa, logo depois de uma
 # pergunta de sim/não do robô.
-_ACEITE_OUVIDO = frozenset("seem sin si cora corae quer".split())
+_ACEITE_OUVIDO = frozenset("seem seen sin si cora corae quer".split())
 # "EJA" ouvido como "E eu", "Eja", "É já", "E aí, já", "Ejar", "Eje", "Eia", "IJA".
-_EJA_OUVIDO = re.compile(r"^(pegasus )?(e eu|eja|e ja|e ai ja|ejar|eje|eia|ija)( pegasus)?$")
+_EJA_OUVIDO = re.compile(
+    r"^(pegasus )?(e eu|eja|e ja|e ai ja|ejar|eje|eia|ija"
+    r"|((a |o |os |as )?(jovem|jovens|adultos?)( e (adultos?|jovem|jovens))?))( pegasus)?$"
+)
 # "técnicos" e "graduação" com 1 ou 2 letras erradas ("Tecnicus", "graduaçam").
 _OPCOES_APROXIMADAS = {"tecnicos": "tecnicos", "tecnico": "tecnicos", "graduacao": "graduacao"}
-_EJA = re.compile(r"\b(eja|e ja|jovens e adultos|panificacao)\b")
+_EJA = re.compile(r"\b(eja|e ja|(jovem|jovens) e adultos?|panificacao)\b")
 _TECNICOS = re.compile(r"\btecnicos?\b|\bintegrados?\b|\bensino medio\b")
 _GRADUACAO = re.compile(r"\b(graduac\w*|superior(es)?|faculdades?|bacharelados?)\b")
 _PERGUNTA_ESPECIFICA = re.compile(r"\b(quanto|dura|tempo|onde|quando|como|horario|turno)\b")
@@ -173,7 +176,7 @@ def _aceite(simples: str) -> bool:
 
 
 def _no_menu(anterior: str) -> bool:
-    """A última resposta do robô foi o resumo ou a pergunta "Técnicos, EJA ou graduação?"."""
+    """A última resposta do robô foi o resumo ou a pergunta dos cursos ("Técnicos, …?")."""
     t = textos()
     return bloqueio.normalizar(anterior) in {
         bloqueio.normalizar(t["resumo"]),
@@ -202,7 +205,7 @@ def lista(simples: str, anterior: str = "", na_conversa: bool = False) -> str | 
 
 
 def repergunta(simples: str, anterior: str, na_conversa: bool, ja_repetiu: bool) -> bool:
-    """Uma resposta curta ao resumo ou a "Técnicos, EJA ou graduação?" que não bate com
+    """Uma resposta curta ao resumo ou a "Técnicos, jovens e adultos ou graduação?" que não bate com
     nenhuma opção: o robô repete a pergunta, uma vez só (`ja_repetiu`). Só para o que
     as outras regras não reconheceram (regras.classificar chama por último)."""
     return (
@@ -216,7 +219,7 @@ def repergunta(simples: str, anterior: str, na_conversa: bool, ja_repetiu: bool)
 
 def pergunta_do_robo(anterior: str) -> bool:
     """A última resposta foi uma pergunta de sim/não ou de escolha do robô ("Quer saber
-    quais?", "Técnicos, EJA ou graduação?", "Quer saber de Inhumas?")."""
+    quais?", "Técnicos, jovens e adultos ou graduação?", "Quer saber de Inhumas?")."""
     return _no_menu(anterior) or _depois_do_ifg(anterior)
 
 
