@@ -16,26 +16,32 @@ padrao = true
 
 # Unidades novas (2026-12-16; códigos achados pelos pagamentos do IFG, gestão 26429).
 # `responde = false`: a coleta já inclui a UG, mas a API ainda dá o aviso de escopo,
-# até a conferência dos dados e as falas por unidade. "Goiânia Oeste" não é o câmpus
+# até a conferência dos dados. Conferência (2026-12-17): total bruto pago do banco (todos
+# os documentos) contra a soma de /despesas/recursos-recebidos do portal, por ano; até 1%
+# de diferença em 2025 e 2026 libera a UG. `cita_fornecedores = false`: o
+# ranking não cita nomes, nem de empresas aprovadas para Inhumas; só o total. "Goiânia Oeste" não é o câmpus
 # Goiânia (158430, fora): só o apelido com "oeste" escolhe esta unidade.
 [[unidades]]
-codigo = "158153"  # INST.FED.DE EDUC.,CIENC.E TEC.DE GOIAS: a Reitoria (a confirmar pelos pagamentos)
+codigo = "158153"  # INST.FED.DE EDUC.,CIENC.E TEC.DE GOIAS: a Reitoria (paga a folha do IFG)
 nome = "Reitoria"
 artigo = "a"  # "A Reitoria pagou…", "da Reitoria"
 apelidos = ["reitoria"]
-responde = false
+responde = true  # conferida em 2026-12-17: 2025 +0,000%, 2026 -0,030%
+cita_fornecedores = false  # só o total a fornecedores até a revisão dos nomes
 
 [[unidades]]
 codigo = "158522"  # INST.FED.DE GOIAS/CAMPUS ANAPOLIS
 nome = "câmpus Anápolis"
 apelidos = ["anapolis"]
-responde = false
+responde = true  # conferida em 2026-12-17: 2025 +0,000%, 2026 -0,281%
+cita_fornecedores = false  # só o total a fornecedores até a revisão dos nomes
 
 [[unidades]]
 codigo = "158641"  # INST.FED.DE GOIAS/CAMPUS GOIANIA OESTE
 nome = "câmpus Goiânia Oeste"
 apelidos = ["goiania oeste"]
-responde = false
+responde = false  # 2026-12-17: 2025 -0,000%, 2026 -1,094% (diferença toda em dezembro)
+cita_fornecedores = false  # só o total a fornecedores até a revisão dos nomes
 
 # Total falado (2026-12-17, para todas as UGs): custeio e investimento (grupos 3 e 4)
 # e, só no total, documentos sem grupo de ação conhecida (como 20RL, funcionamento) que

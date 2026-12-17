@@ -259,7 +259,7 @@ def test_tipo_ano_e_escopo():
     assert tp.escopo("quanto o ifg inhumas gastou", d).codigo == "158432"
     assert tp.escopo("quanto o ifg gastou no campus", d).codigo == "158432"
     assert tp.escopo("quanto o ifg gastou", d) is None
-    assert tp.escopo("quanto a reitoria pagou", d) is None
+    assert tp.escopo("quanto o campus goiania oeste pagou", d) is None
     assert tp.escopo("quanto o campus goiania gastou", d) is None
 
 
@@ -626,7 +626,7 @@ def test_escopo_fora_de_inhumas(dados):
         f"{aviso} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar "
         "salários, até dezembro de 2026."
     )
-    assert _resposta(dados, "Quanto a reitoria pagou?").texto.startswith(aviso)
+    assert _resposta(dados, "Quanto o câmpus Goiânia Oeste pagou?").texto.startswith(aviso)
     assert _resposta(dados, "Quanto o câmpus Goiânia gastou?").texto.startswith(aviso)
     # Fornecedores do IFG não se respondem com os de Inhumas.
     assert _resposta(dados, "Quais os maiores fornecedores do IFG?").texto == aviso
@@ -959,13 +959,20 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
         assert not bloqueio.saida(texto)
 
 
+def test_unidade_que_ainda_nao_responde_fica_fora_do_escopo():
+    # Já coletada (responde = false), mas sem resposta até a conferência.
+    fala = bloqueio.normalizar("e o câmpus Goiânia Oeste?")
+    assert tp.escopo(fala, transparencia.definicoes()) is None
+
+
 @pytest.mark.parametrize(
-    "fala",
-    ["quanto o câmpus Anápolis gastou?", "quanto a Reitoria pagou?", "e o câmpus Goiânia Oeste?"],
+    ("fala", "codigo"),
+    [("quanto o câmpus Anápolis gastou?", "158522"), ("quanto a Reitoria pagou?", "158153")],
 )
-def test_unidade_que_ainda_nao_responde_fica_fora_do_escopo(fala):
-    # Já coletadas (responde = false), mas sem resposta até a conferência.
-    assert tp.escopo(bloqueio.normalizar(fala), transparencia.definicoes()) is None
+def test_unidades_conferidas_respondem(fala, codigo):
+    # Conferidas contra o portal em 2026-12-17 (responde = true).
+    unidade = tp.escopo(bloqueio.normalizar(fala), transparencia.definicoes())
+    assert unidade is not None and unidade.codigo == codigo
 
 
 # ---- Total falado, Reitoria e benefícios dos servidores (2026-12-17) ------------------
@@ -1027,10 +1034,14 @@ def test_total_falado_soma_custeio_e_investimento(dados):
     assert "sem contar salários" in _resposta(dados, "Quanto o câmpus gastou este ano?").texto
 
 
-def _reitoria():
+def _reitoria(cita: bool = True):
     d = transparencia.definicoes()
     return dataclasses.replace(
-        d, unidades=tuple(dataclasses.replace(u, responde=True) for u in d.unidades)
+        d,
+        unidades=tuple(
+            dataclasses.replace(u, responde=True, cita_fornecedores=cita or u.padrao)
+            for u in d.unidades
+        ),
     )
 
 
@@ -1145,3 +1156,25 @@ def test_total_falado_inclui_sem_grupo_de_acao_conhecida(dados, tmp_path):
     d = transparencia.definicoes()
     custeio = banco.pago(con, exemplo.UG, 2026, ["3"], None, d.acoes_fora).total
     assert custeio == banco.pago(con, exemplo.UG, 2026, ["3"]).total
+
+
+def test_unidade_sem_citar_fornecedores_da_so_o_total(dados, tmp_path):
+    # Mesmo com a empresa aprovada (para Inhumas), a Reitoria não cita nomes.
+    d = transparencia.definicoes()
+    assert not any(u.cita_fornecedores for u in d.unidades if not u.padrao)
+    assert d.padrao.cita_fornecedores
+    _gravar(
+        tmp_path,
+        "158153",
+        [_doc(1, 1_000_000.0, "3", "39", "20RL", ug="158153", fav=exemplo.APROVADO[:2])],
+    )
+    con, _ = dados
+    aprovados = {exemplo.APROVADO[0]: exemplo.APROVADO[2]}
+    r = tp.montar(
+        "quais os maiores fornecedores da reitoria", con, _reitoria(False), aprovados, HOJE, 45
+    )  # noqa: E501
+    assert r.texto == "Até dezembro de 2026, a Reitoria pagou 1 milhão de reais a fornecedores."
+    assert exemplo.APROVADO[2] not in r.texto
+    # Inhumas continua citando os aprovados.
+    r = _montar(dados, RANKING, TODOS)
+    assert r.texto.startswith("Em 2026, os maiores fornecedores do câmpus Inhumas foram")

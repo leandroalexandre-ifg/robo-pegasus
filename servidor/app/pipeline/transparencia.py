@@ -466,6 +466,8 @@ def _citados(
         # Defesa extra: um nome aprovado que caia no filtro de saída não é dito.
         if cnpj in aprovados and not bloqueio.saida(aprovados[cnpj])
     ]
+    if not unidade.cita_fornecedores:
+        citados = []  # até a revisão dos fornecedores desta unidade: só o total
     return maiores, citados
 
 

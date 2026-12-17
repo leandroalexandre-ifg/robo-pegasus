@@ -41,6 +41,8 @@ class Unidade:
     # Falso: a coleta inclui a UG, mas a API ainda não responde por ela (aviso de escopo).
     responde: bool = True
     artigo: str = "o"  # "a" para a Reitoria
+    # Falso: o ranking não cita nomes (nem aprovados); a fala dá só o total a fornecedores.
+    cita_fornecedores: bool = True
 
     @property
     def o(self) -> str:
@@ -123,6 +125,7 @@ def definicoes(pasta: Path = PASTA) -> Definicoes:
             u.get("padrao", False),
             u.get("responde", True),
             u.get("artigo", "o"),
+            u.get("cita_fornecedores", True),
         )
         for u in dados["unidades"]
     )
