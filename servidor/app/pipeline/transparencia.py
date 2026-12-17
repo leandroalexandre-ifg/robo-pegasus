@@ -343,9 +343,9 @@ def _nada(unidade: Unidade, periodo: str, oque: str) -> str:
 
 # (o que vem depois do valor, o que vem em "não encontrei pagamentos …")
 _OQUE = {
-    # Total falado: só custeio e investimento (grupos 3 e 4), sem as ações de folha e
-    # aposentadoria (unidades.toml, [total_falado]); "sem contar salários" vale por
-    # definição, também na Reitoria, que paga a folha do IFG.
+    # Total falado: custeio e investimento (grupos 3 e 4) e documentos sem grupo de ação
+    # conhecida, sem as ações de folha e aposentadoria (unidades.toml, [total_falado]);
+    # "sem contar salários" vale por definição, também na Reitoria, que paga a folha.
     "total": (", sem contar salários,", ""),
     "custeio": (" em custeio, que são as despesas do dia a dia,", "de custeio"),
     "investimento": (" em investimentos, como obras e equipamentos,", "de investimentos"),
@@ -410,7 +410,8 @@ def montar(
             grupos = definicoes.investimento
         elif t == "terceirizados":
             elementos = definicoes.terceirizados
-        v = banco.pago(con, unidade.codigo, a, grupos, elementos, fora).total
+        # No total, documento sem grupo entra se a ação é conhecida e não é de folha.
+        v = banco.pago(con, unidade.codigo, a, grupos, elementos, fora, t == "total").total
         if v < 1 and t == "investimento":
             quando = "Neste ano" if a == dia.year else f"Em {a}"
             if unidade.padrao:

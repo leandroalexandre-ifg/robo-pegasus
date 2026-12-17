@@ -1121,3 +1121,27 @@ def test_fornecedores_sem_previdencia_nem_plano_de_saude(dados, tmp_path):
         "Até dezembro de 2026, o câmpus Inhumas pagou cerca de 10 milhões e 800 mil reais a "
         "fornecedores."
     )
+
+
+def test_total_falado_inclui_sem_grupo_de_acao_conhecida(dados, tmp_path):
+    antes = _resposta(dados, "Quanto o câmpus gastou este ano?").texto
+    assert "12 milhões e 600 mil" in antes
+    _gravar(
+        tmp_path,
+        exemplo.UG,
+        [
+            _doc(811, 1_000_000.0, None, None, "20RL"),  # funcionamento sem grupo: entra
+            _doc(812, 5_000_000.0, None, None, "-14 - Múltiplo"),  # fora
+            _doc(813, 5_000_000.0, None, None, "Sem informaç"),  # ação desconhecida: fora
+            _doc(814, 5_000_000.0, None, None, "20TP"),  # folha: fora
+            _doc(815, 5_000_000.0, None, None, "0181"),  # aposentadoria: fora
+            _doc(816, 5_000_000.0, None, None, None),  # sem ação: fora
+        ],
+    )
+    assert "13 milhões e 600 mil" in _resposta(dados, "Quanto o câmpus gastou este ano?").texto
+    # Custeio e investimento continuam só pelo grupo.
+    assert "custeio" in _resposta(dados, "Quanto o câmpus gastou com custeio?").texto
+    con, _ = dados
+    d = transparencia.definicoes()
+    custeio = banco.pago(con, exemplo.UG, 2026, ["3"], None, d.acoes_fora).total
+    assert custeio == banco.pago(con, exemplo.UG, 2026, ["3"]).total

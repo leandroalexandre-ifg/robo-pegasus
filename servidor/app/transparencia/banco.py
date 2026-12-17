@@ -169,6 +169,10 @@ def _filtro(campo: str, valores: Iterable[str] | None) -> tuple[str, list[str]]:
     return f" AND {campo} IN ({','.join('?' * len(valores))})", valores
 
 
+# Código de ação orçamentária conhecido (como portal.documento guarda: "20RL", "2994").
+_ACAO = "[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]"
+
+
 @dataclass(frozen=True)
 class Pago:
     total: float  # exercício + restos a pagar (o que a fala usa)
@@ -183,10 +187,15 @@ def pago(
     grupos: Iterable[str] | None = None,
     elementos: Iterable[str] | None = None,
     sem_acoes: Iterable[str] = (),
+    sem_grupo_com_acao: bool = False,
 ) -> Pago:
     """O que a UG pagou no ano, com filtro opcional de grupo e elemento; as ações
-    `sem_acoes` (folha, aposentadoria) ficam de fora."""
+    `sem_acoes` (folha, aposentadoria) ficam de fora. Com `sem_grupo_com_acao`, o filtro
+    de grupo também aceita documentos sem grupo de ação conhecida (código de 4 letras ou
+    números, como 20RL); "Múltiplo" e "Sem informação" continuam fora."""
     f_grupo, p_grupo = _filtro("grupo", grupos)
+    if sem_grupo_com_acao and f_grupo:
+        f_grupo = f" AND ({f_grupo[5:]} OR (grupo IS NULL AND acao GLOB '{_ACAO}'))"
     f_elem, p_elem = _filtro("elemento", elementos)
     f_acao, p_acao = _exclusao("acao", sem_acoes)
     total, exercicio, rap, pendentes = con.execute(

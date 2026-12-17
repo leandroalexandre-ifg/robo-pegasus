@@ -37,10 +37,11 @@ nome = "câmpus Goiânia Oeste"
 apelidos = ["goiania oeste"]
 responde = false
 
-# Total falado (2026-12-17, para todas as UGs): só custeio e investimento (grupos 3 e
-# 4). Ficam fora das falas, mas continuam no banco: pessoal (grupo 1), documentos sem
-# grupo/elemento (os "Múltiplo" e "Sem informação" da folha) e as ações de folha,
-# aposentadoria e benefícios dos servidores abaixo. Assim "sem contar salários" é
+# Total falado (2026-12-17, para todas as UGs): custeio e investimento (grupos 3 e 4)
+# e, só no total, documentos sem grupo de ação conhecida (como 20RL, funcionamento) que
+# não está abaixo. Ficam fora das falas, mas continuam no banco: pessoal (grupo 1),
+# documentos sem grupo "Múltiplo" ou "Sem informação" (na Reitoria, quase só folha) e
+# as ações de folha, aposentadoria e benefícios dos servidores abaixo. Assim "sem contar salários" é
 # verdade por definição, também na Reitoria, que paga a folha do IFG inteiro.
 # Vale para o total, custeio, investimento, terceirizados e bolsas/auxílios; o total "a
 # fornecedores" e o ranking não usam este filtro (ver beneficios.toml).
