@@ -271,18 +271,22 @@ def classificar(
     regra_anterior: str = "",
     tipo_anterior: str = "",
     na_conversa: bool = False,
+    menu_repetido: bool = False,
 ) -> Intencao:
     """A intenção da fala. `anterior` é a última resposta do robô e `regra_anterior`, a
     intenção da fala anterior, na mesma conversa. `na_conversa`: a fala veio na janela
-    de conversa (continuações como "sim" depois do resumo do câmpus)."""
+    de conversa (continuações como "sim" depois do resumo do câmpus). `menu_repetido`:
+    o robô já repetiu "Técnicos, EJA ou graduação?" por não entender a escolha."""
     simples = bloqueio.normalizar(texto)
     if _DEVAGAR.search(simples):
         return Intencao.DEVAGAR
     if simples and _REPETIR.match(simples):
         return Intencao.REPETIR
     palavras = [p for p in simples.split() if p not in _HESITACAO]
-    if not palavras or palavras == _SO_VOCABULARIO:
+    if not palavras:
         return Intencao.NAO_ENTENDI
+    if palavras == _SO_VOCABULARIO and not (na_conversa and resumo.pergunta_do_robo(anterior)):
+        return Intencao.NAO_ENTENDI  # depois de "Quer saber quais?", "CORAE" é o "quero"
     if bloqueio.crise(texto):
         return Intencao.CRISE
     if bloqueio.abuso(texto):
@@ -344,6 +348,8 @@ def classificar(
         and len(simples.split()) <= 6
     ):
         return Intencao.CLIMA
+    if resumo.repergunta(simples, anterior, na_conversa, menu_repetido):
+        return Intencao.CURSOS  # resposta que não é nenhuma opção: "Técnicos, EJA ou…?"
     return Intencao.LIVRE
 
 

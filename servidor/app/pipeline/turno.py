@@ -17,7 +17,7 @@ from app import persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
-from app.pipeline import llm, regras, sentido, stt, tts
+from app.pipeline import llm, regras, resumo, sentido, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
@@ -73,6 +73,8 @@ class Turno:
     # Na janela de conversa, o tipo da última resposta de transparência ("terceirizados",
     # "fornecedores"…): "e no ano passado?" repete o mesmo tipo.
     tipo_anterior: str = field(default="", repr=False)
+    # A resposta foi a pergunta dos cursos repetida por não entender a escolha.
+    repergunta: bool = False
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -105,6 +107,8 @@ class Conversa:
     # outras (a memória é zerada na despedida; esta lista, não).
     ditas: collections.deque = field(init=False)
     lento: bool = False  # "fala mais devagar": vale até a despedida (ou a memória zerar)
+    # O robô já repetiu "Técnicos, EJA ou graduação?" por não entender a escolha (uma vez só).
+    menu_repetido: bool = False
 
     def __post_init__(self):
         self.historico = collections.deque(maxlen=self.memoria_turnos)
@@ -119,6 +123,10 @@ class Conversa:
             return
         self.ultima_resposta = turno.resposta
         self.ultima_regra = str(turno.regra)
+        if turno.regra in (regras.Intencao.CURSOS, regras.Intencao.RESUMO):
+            # Fica marcada até uma resposta do menu que não seja a repetição (o LLM às
+            # vezes repete a pergunta por conta própria: não conta como nova chance).
+            self.menu_repetido = turno.repergunta
         self.ultimo_tipo = ""
         if turno.regra == regras.Intencao.TRANSPARENCIA:
             consultas = [c.nome for c in turno.consultas if c.nome.startswith("transparencia_")]
@@ -396,10 +404,28 @@ async def falar(
     turno.anterior = anterior
     if conversa is not None and turno.na_conversa:
         turno.tipo_anterior = conversa.ultimo_tipo
+    menu_repetido = conversa is not None and conversa.menu_repetido
     turno.regra = regras.classificar(
-        texto, anterior, regra_anterior, turno.tipo_anterior, na_conversa=turno.na_conversa
+        texto,
+        anterior,
+        regra_anterior,
+        turno.tipo_anterior,
+        na_conversa=turno.na_conversa,
+        menu_repetido=menu_repetido,
     )
+    if turno.regra == regras.Intencao.CURSOS:
+        simples = bloqueio.normalizar(texto)
+        turno.repergunta = resumo.lista(simples, anterior, turno.na_conversa) is None
     confianca_baixa = turno.confianca is not None and turno.confianca < config.stt_confianca_min
+    if (
+        confianca_baixa
+        and turno.na_conversa
+        and turno.regra in (regras.Intencao.CURSOS, regras.Intencao.RESUMO)
+        and resumo.pergunta_do_robo(anterior)
+    ):
+        # Resposta curta a uma pergunta do robô ("Seem" depois de "Quer saber quais?"): o
+        # Whisper tem pouca certeza em uma palavra só, mas o contexto restringe as opções.
+        confianca_baixa = False
     if turno.regra == regras.Intencao.LIVRE and not confianca_baixa:
         # As regras exatas não reconheceram: o classificador por sentido tenta as variações.
         turno.sentido = await sentido.classificar(texto, config)

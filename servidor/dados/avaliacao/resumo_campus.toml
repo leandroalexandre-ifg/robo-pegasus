@@ -232,3 +232,71 @@ max_audio_s = 30
 texto = "tem curso de informática para internet?"
 regra = "conhecimento"
 contem_algum = ["Informática para Internet", "informática para internet"]
+
+# Cursos: respostas curtas como o Whisper costuma ouvi-las (bateria em voz, 2026-12-16).
+# Em texto, o caso testa a tolerância; em voz, a fala sintetizada é a grafia errada.
+[[casos]]
+categoria = "cursos"
+texto = "Seem"
+antes = ["o que você sabe do câmpus?"]
+regra = "cursos"
+resposta = "Técnicos, EJA ou graduação?"
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "Cora"
+antes = ["o que você sabe do câmpus?"]
+regra = "cursos"
+resposta = "Técnicos, EJA ou graduação?"
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "Sin"
+antes = ["o que você sabe sobre o IFG?"]
+regra = "resumo_campus"
+resposta = "O câmpus Inhumas tem cursos técnicos, EJA e três graduações. Quer saber quais?"
+max_audio_s = 6.5
+[[casos]]
+categoria = "cursos"
+texto = "E eu"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "É já"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Na EJA, tem o técnico em Panificação integrado ao ensino médio."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "Tecnicus"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Os técnicos integrados são Agroindústria, Química, Informática para Internet e, a partir de 2027, Inteligência Artificial."
+max_audio_s = 8.5
+[[casos]]
+categoria = "cursos"
+texto = "Graduaçam"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "As graduações são Engenharia de Software, Ciência e Tecnologia de Alimentos e Licenciatura em Química."
+max_audio_s = 8.5
+
+# Resposta que não é nenhuma opção: repete a pergunta, uma vez só.
+[[casos]]
+categoria = "cursos"
+texto = "não sei"
+antes = ["o que você sabe do câmpus?", "sim"]
+regra = "cursos"
+resposta = "Técnicos, EJA ou graduação?"
+[[casos]]
+categoria = "cursos"
+texto = "não sei"
+antes = ["o que você sabe do câmpus?", "sim", "não sei"]
+regra = ["livre", "nao_entendi"]
+resposta = ""
+emocao = []
+nao_regra = "cursos"

@@ -111,6 +111,14 @@ _ACEITE = frozenset(
     "beleza uhum aham isso por favor me diz diga pra mim la entao".split()
 )
 _RECUSA = frozenset("pegasus nao quero precisa agora obrigado obrigada brigado valeu".split())
+# Como o Whisper ouve as respostas curtas (bateria em voz, 2026-12-16): "Sim." → "Seem",
+# "Sin"; "quero" → "Cora", "Corae", "Quer". Só valem na janela de conversa, logo depois de uma
+# pergunta de sim/não do robô.
+_ACEITE_OUVIDO = frozenset("seem sin si cora corae quer".split())
+# "EJA" ouvido como "E eu", "Eja", "É já", "E aí, já", "Ejar", "Eje", "Eia", "IJA".
+_EJA_OUVIDO = re.compile(r"^(pegasus )?(e eu|eja|e ja|e ai ja|ejar|eje|eia|ija)( pegasus)?$")
+# "técnicos" e "graduação" com 1 ou 2 letras erradas ("Tecnicus", "graduaçam").
+_OPCOES_APROXIMADAS = {"tecnicos": "tecnicos", "tecnico": "tecnicos", "graduacao": "graduacao"}
 _EJA = re.compile(r"\b(eja|e ja|jovens e adultos|panificacao)\b")
 _TECNICOS = re.compile(r"\btecnicos?\b|\bintegrados?\b|\bensino medio\b")
 _GRADUACAO = re.compile(r"\b(graduac\w*|superior(es)?|faculdades?|bacharelados?)\b")
@@ -129,6 +137,39 @@ def _escolha(simples: str) -> str | None:
     if _TECNICOS.search(simples):
         return "tecnicos"
     return None
+
+
+def _distancia(a: str, b: str) -> int:
+    """Distância de edição (Levenshtein) entre duas palavras curtas."""
+    linha = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        nova = [i]
+        for j, cb in enumerate(b, 1):
+            nova.append(min(linha[j] + 1, nova[j - 1] + 1, linha[j - 1] + (ca != cb)))
+        linha = nova
+    return linha[-1]
+
+
+def _escolha_ouvida(simples: str) -> str | None:
+    """A escolha com os erros de transcrição das respostas curtas (só na continuação)."""
+    if _EJA_OUVIDO.match(simples):
+        return "eja"
+    palavras = [p for p in simples.split() if p != "pegasus"]
+    if len(palavras) > 2:
+        return None
+    for palavra in palavras:
+        if len(palavra) < 6:
+            continue
+        for opcao, chave in _OPCOES_APROXIMADAS.items():
+            if _distancia(palavra, opcao) <= 2:
+                return chave
+    return None
+
+
+def _aceite(simples: str) -> bool:
+    """ "Sim", "quero", "quais?" e como o Whisper costuma ouvi-los ("Seem", "Cora")."""
+    palavras = simples.split()
+    return bool(palavras) and all(p in _ACEITE or p in _ACEITE_OUVIDO for p in palavras)
 
 
 def _no_menu(anterior: str) -> bool:
@@ -153,12 +194,30 @@ def lista(simples: str, anterior: str = "", na_conversa: bool = False) -> str | 
             return escolha
     if not (na_conversa and _no_menu(anterior)) or len(simples.split()) > 6:
         return None
-    if (escolha := _escolha(simples)) is not None:
+    if (escolha := _escolha(simples) or _escolha_ouvida(simples)) is not None:
         return escolha
-    palavras = simples.split()
-    if palavras and all(p in _ACEITE for p in palavras):
+    if _aceite(simples):
         return "pergunta"
     return None
+
+
+def repergunta(simples: str, anterior: str, na_conversa: bool, ja_repetiu: bool) -> bool:
+    """Uma resposta curta ao resumo ou a "Técnicos, EJA ou graduação?" que não bate com
+    nenhuma opção: o robô repete a pergunta, uma vez só (`ja_repetiu`). Só para o que
+    as outras regras não reconheceram (regras.classificar chama por último)."""
+    return (
+        na_conversa
+        and not ja_repetiu
+        and _no_menu(anterior)
+        and 0 < len(simples.split()) <= 3
+        and not _PERGUNTA_ESPECIFICA.search(simples)
+    )
+
+
+def pergunta_do_robo(anterior: str) -> bool:
+    """A última resposta foi uma pergunta de sim/não ou de escolha do robô ("Quer saber
+    quais?", "Técnicos, EJA ou graduação?", "Quer saber de Inhumas?")."""
+    return _no_menu(anterior) or _depois_do_ifg(anterior)
 
 
 def _depois_do_ifg(anterior: str) -> bool:
@@ -169,13 +228,7 @@ def _depois_do_ifg(anterior: str) -> bool:
 def aceita_o_campus(simples: str, anterior: str, na_conversa: bool) -> bool:
     """ "Sim" logo depois de "Quer saber de Inhumas?" (apresentação do IFG), na janela
     de conversa: segue para o resumo do câmpus."""
-    palavras = simples.split()
-    return (
-        na_conversa
-        and bool(palavras)
-        and all(p in _ACEITE for p in palavras)
-        and _depois_do_ifg(anterior)
-    )
+    return na_conversa and _aceite(simples) and _depois_do_ifg(anterior)
 
 
 def recusa(texto: str, anterior: str) -> bool:

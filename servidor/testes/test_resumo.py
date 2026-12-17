@@ -404,3 +404,116 @@ def test_turno_ifg_sim_resumo_sim_pergunta(tmp_path, monkeypatch):
     assert asyncio.run(rodar("o que você sabe sobre o IFG?")) == (Intencao.IFG, IFG)
     assert asyncio.run(rodar("sim")) == (Intencao.RESUMO, RESUMO)
     assert asyncio.run(rodar("sim")) == (Intencao.CURSOS, PERGUNTA)
+
+
+# Continuação com os erros de transcrição das respostas curtas (bateria em voz, 2026-12-16).
+
+
+@pytest.mark.parametrize(
+    ("fala", "anterior", "chave"),
+    [
+        ("Seem", RESUMO, "pergunta"),
+        ("Sin", RESUMO, "pergunta"),
+        ("Sim.", RESUMO, "pergunta"),
+        ("Cora", RESUMO, "pergunta"),
+        ("Corae", RESUMO, "pergunta"),
+        ("Quer", RESUMO, "pergunta"),
+        ("E eu", PERGUNTA, "eja"),
+        ("Eja", PERGUNTA, "eja"),
+        ("É já", PERGUNTA, "eja"),
+        ("Eia", PERGUNTA, "eja"),
+        ("E aí, já.", PERGUNTA, "eja"),
+        ("Ejar", PERGUNTA, "eja"),
+        ("Tecnicus", PERGUNTA, "tecnicos"),
+        ("Técnico", PERGUNTA, "tecnicos"),
+        ("Técnicas", PERGUNTA, "tecnicos"),
+        ("Graduaçam", PERGUNTA, "graduacao"),
+        ("Gradação", PERGUNTA, "graduacao"),
+    ],
+)
+def test_continuacao_com_erro_de_transcricao(fala, anterior, chave):
+    assert _cursos(fala, anterior) == (Intencao.CURSOS, chave)
+
+
+@pytest.mark.parametrize("fala", ["Seem", "E eu", "Tecnicus", "Cora"])
+def test_erro_de_transcricao_fora_da_janela_nao_e_continuacao(fala):
+    assert resumo.lista(bloqueio.normalizar(fala), RESUMO, na_conversa=False) is None
+    assert resumo.lista(bloqueio.normalizar(fala), "Agora faz 24 graus.", True) is None
+
+
+def test_sim_ouvido_errado_depois_do_ifg_vai_ao_resumo():
+    assert regras.classificar("Seem", IFG, na_conversa=True) is Intencao.RESUMO
+
+
+@pytest.mark.parametrize("fala", ["banana", "sei lá", "não sei", "Gale"])
+def test_resposta_que_nao_e_opcao_repete_a_pergunta(fala):
+    assert regras.classificar(fala, PERGUNTA, na_conversa=True) is Intencao.CURSOS
+    assert regras.classificar(fala, RESUMO, na_conversa=True) is Intencao.CURSOS
+    # Uma vez só.
+    assert (
+        regras.classificar(fala, PERGUNTA, na_conversa=True, menu_repetido=True)
+        is not Intencao.CURSOS
+    )
+    # Fora da janela, não.
+    assert regras.classificar(fala, PERGUNTA) is not Intencao.CURSOS
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "quanto o câmpus gastou?",
+        "onde fica a biblioteca?",
+        "conta uma piada",
+        "quanto tempo dura?",
+        "me conta como é o câmpus de noite",
+    ],
+)
+def test_outras_perguntas_nao_repetem_o_menu(fala):
+    assert regras.classificar(fala, PERGUNTA, na_conversa=True) is not Intencao.CURSOS
+
+
+def test_turno_repete_o_menu_uma_vez_e_aceita_com_confianca_baixa(tmp_path, monkeypatch, sem_llm):
+    from app.pipeline import stt, tts
+    from app.pipeline import turno as turno_mod
+
+    async def sintetizar(texto, config, lento=False):
+        return texto.encode(), 22_050
+
+    monkeypatch.setattr(tts, "sintetizar", sintetizar)
+    config = _config(tmp_path)
+    conversa = turno_mod.Conversa(6)
+
+    async def rodar(fala, confianca=None):
+        texto = stt.Transcricao(fala, confianca)
+        t = turno_mod.Turno(texto_usuario=texto)
+        t.na_conversa = True
+        frases = [
+            b.frase
+            async for b in turno_mod.falar(texto, config, t, conversa=conversa)
+            if isinstance(b, turno_mod.BlocoAudio)
+        ]
+        conversa.lembrar(t)
+        return t.regra, " ".join(frases)
+
+    assert asyncio.run(rodar("o que você sabe do câmpus?")) == (Intencao.RESUMO, RESUMO)
+    # "Sim" ouvido como "Seem", com a confiança baixa do Whisper numa palavra só.
+    assert asyncio.run(rodar("Seem", confianca=-1.4)) == (Intencao.CURSOS, PERGUNTA)
+    assert not conversa.menu_repetido
+    assert asyncio.run(rodar("banana")) == (Intencao.CURSOS, PERGUNTA)
+    assert conversa.menu_repetido
+    # Na segunda vez, não repete: a fala segue as outras regras.
+    assert (
+        regras.classificar("banana", conversa.ultima_resposta, na_conversa=True, menu_repetido=True)
+        is not Intencao.CURSOS
+    )
+    # A escolha certa ainda vale depois da repetição, e zera a marca.
+    assert asyncio.run(rodar("EJA")) == (Intencao.CURSOS, T["eja"])
+    assert not conversa.menu_repetido
+
+
+def test_corae_sozinho_so_vale_como_quero_depois_da_pergunta():
+    assert regras.classificar("CORAE", RESUMO, na_conversa=True) is Intencao.CURSOS
+    assert regras.classificar("CORAE", RESUMO) is Intencao.NAO_ENTENDI
+    assert regras.classificar("CORAE", "Agora faz 24 graus.", na_conversa=True) is (
+        Intencao.NAO_ENTENDI
+    )
