@@ -259,7 +259,7 @@ def test_tipo_ano_e_escopo():
     assert tp.escopo("quanto o ifg inhumas gastou", d).codigo == "158432"
     assert tp.escopo("quanto o ifg gastou no campus", d).codigo == "158432"
     assert tp.escopo("quanto o ifg gastou", d) is None
-    assert tp.escopo("quanto o campus goiania oeste pagou", d) is None
+    assert tp.escopo("quanto o campus formosa pagou", d) is None
     assert tp.escopo("quanto o campus goiania gastou", d) is None
 
 
@@ -619,17 +619,61 @@ def test_banco_vazio():
     assert r.texto == tp.SEM_DADO
 
 
+AVISO = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+
+
 def test_escopo_fora_de_inhumas(dados):
-    aviso = "Por enquanto eu tenho os dados só do câmpus Inhumas."
-    r = _resposta(dados, "Quanto o IFG gastou?")
+    # IFG inteiro: só o aviso, nunca a soma das unidades como se fosse o IFG.
+    for fala in (
+        "Quanto o IFG gastou?",
+        "Quanto o Instituto Federal de Goiás investiu?",
+        "Quais os maiores fornecedores do IFG?",
+    ):
+        assert _resposta(dados, fala).texto == AVISO
+    # Outro câmpus: o aviso e o valor de Inhumas.
+    r = _resposta(dados, "Quanto o câmpus Goiânia gastou?")
     assert r.texto == (
-        f"{aviso} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar "
+        f"{AVISO} O câmpus Inhumas pagou cerca de 12 milhões e 600 mil reais, sem contar "
         "salários, até dezembro de 2026."
     )
-    assert _resposta(dados, "Quanto o câmpus Goiânia Oeste pagou?").texto.startswith(aviso)
-    assert _resposta(dados, "Quanto o câmpus Goiânia gastou?").texto.startswith(aviso)
-    # Fornecedores do IFG não se respondem com os de Inhumas.
-    assert _resposta(dados, "Quais os maiores fornecedores do IFG?").texto == aviso
+    assert _resposta(dados, "Quanto o câmpus Formosa pagou?").texto.startswith(AVISO)
+    # Fornecedores de outro câmpus não se respondem com os de Inhumas.
+    assert _resposta(dados, "Quais os maiores fornecedores do câmpus Goiânia?").texto == AVISO
+
+
+def _definicoes_com(responde: dict[str, bool]):
+    d = transparencia.definicoes()
+    unidades = tuple(
+        dataclasses.replace(u, responde=responde.get(u.codigo, u.responde)) for u in d.unidades
+    )
+    return dataclasses.replace(d, unidades=unidades)
+
+
+@pytest.mark.parametrize(
+    ("responde", "aviso"),
+    [
+        ({}, AVISO),
+        (
+            {"158641": False},
+            "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas e Anápolis.",
+        ),
+        (
+            {"158153": False, "158522": False, "158641": False},
+            "Por enquanto eu tenho os dados só do câmpus Inhumas.",
+        ),
+        (
+            {"158522": False, "158641": False},
+            "Por enquanto eu tenho os dados da Reitoria e do câmpus Inhumas.",
+        ),
+        (
+            {"158153": False, "158641": False},
+            "Por enquanto eu tenho os dados dos câmpus Inhumas e Anápolis.",
+        ),
+    ],
+)
+def test_aviso_de_escopo_das_unidades_que_respondem(responde, aviso):
+    # Uma UG liberada (responde = true) entra sozinha no aviso.
+    assert tp.aviso_de_escopo(_definicoes_com(responde)) == aviso
 
 
 PERGUNTAS = [
@@ -655,7 +699,7 @@ def test_nenhuma_resposta_cai_no_filtro_de_saida(dados, fala):
 
 
 def test_frases_fixas_passam_no_filtro():
-    for frase in (tp.SEM_DADO, "Por enquanto eu tenho os dados só do câmpus Inhumas."):
+    for frase in (tp.SEM_DADO, AVISO, tp.aviso_de_escopo(_definicoes_com({"158641": False}))):
         assert not bloqueio.saida(frase)
 
 
@@ -880,9 +924,7 @@ def test_lista_tem_os_14_campus():
 def test_senador_canedo_recebe_o_aviso_de_escopo(dados):
     fala = "Quanto o câmpus Senador Canedo gastou?"
     assert regras.classificar(fala) is Intencao.TRANSPARENCIA
-    assert _resposta(dados, fala).texto.startswith(
-        "Por enquanto eu tenho os dados só do câmpus Inhumas."
-    )
+    assert _resposta(dados, fala).texto.startswith(AVISO)
 
 
 @pytest.mark.parametrize(
@@ -948,11 +990,8 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
     )
     passado = tp.montar("quanto o campus investiu no ano passado", con, d, {}, HOJE, 45)
     assert passado.texto.startswith("Em 2025, o câmpus não pagou investimentos diretamente.")
-    escopo = tp.montar("quanto o ifg investiu", con, d, {}, HOJE, 45)
-    assert escopo.texto == (
-        "Por enquanto eu tenho os dados só do câmpus Inhumas. Neste ano, o câmpus não pagou "
-        "investimentos diretamente."
-    )
+    escopo = tp.montar("quanto o campus goiania investiu", con, d, {}, HOJE, 45)
+    assert escopo.texto == f"{AVISO} Neste ano, o câmpus não pagou investimentos diretamente."
     con.close()
     for texto in (r.texto, passado.texto, escopo.texto):
         assert "não encontrei" not in texto
@@ -962,12 +1001,16 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
 def test_unidade_que_ainda_nao_responde_fica_fora_do_escopo():
     # Já coletada (responde = false), mas sem resposta até a conferência.
     fala = bloqueio.normalizar("e o câmpus Goiânia Oeste?")
-    assert tp.escopo(fala, transparencia.definicoes()) is None
+    assert tp.escopo(fala, _definicoes_com({"158641": False})) is None
 
 
 @pytest.mark.parametrize(
     ("fala", "codigo"),
-    [("quanto o câmpus Anápolis gastou?", "158522"), ("quanto a Reitoria pagou?", "158153")],
+    [
+        ("quanto o câmpus Anápolis gastou?", "158522"),
+        ("quanto a Reitoria pagou?", "158153"),
+        ("e o câmpus Goiânia Oeste?", "158641"),
+    ],
 )
 def test_unidades_conferidas_respondem(fala, codigo):
     # Conferidas contra o portal em 2026-12-17 (responde = true).

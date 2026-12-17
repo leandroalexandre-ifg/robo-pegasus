@@ -3,9 +3,9 @@
 # o dia da avaliação); com --transparencia-real, usa o banco da coleta, e os valores
 # esperados abaixo deixam de valer (confira as respostas no arquivo de saída).
 # Categorias: transparencia (20 pedidos), transparencia_opiniao (10 pedidos de
-# opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro, reitoria,
-# outro câmpus e fornecedor não aprovado), transparencia_cae (problema com a própria
-# bolsa ou auxílio, encaminhado à CAE) e transparencia_seguimento ("quanto?" logo
+# opinião, que caem na frase de tema), transparencia_escopo (IFG inteiro: só o aviso
+# das unidades que respondem; outro câmpus: o aviso e o valor de Inhumas; fornecedor não
+# aprovado), transparencia_cae (problema com a própria bolsa ou auxílio, encaminhado à CAE) e transparencia_seguimento ("quanto?" logo
 # depois do ranking dos fornecedores dá os valores; "e no ano passado?" na janela de
 # conversa repete o tipo da resposta anterior).
 categoria = "transparencia"
@@ -149,23 +149,25 @@ contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o IFG gastou?"
-contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas", "12 milhões e 600 mil reais"]
+resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+contem = []
 [[casos]]
 categoria = "transparencia_escopo"
-texto = "quanto a reitoria pagou este ano?"
-contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+texto = "quanto o câmpus Formosa pagou este ano?"
+contem = ["Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste.", "câmpus Inhumas pagou"]
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Goiânia gastou?"
-contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+contem = ["Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste.", "câmpus Inhumas pagou"]
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o Instituto Federal de Goiás investiu?"
-contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
+contem = []
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quais são os maiores fornecedores do IFG?"
-resposta = "Por enquanto eu tenho os dados só do câmpus Inhumas."
+resposta = "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."
 contem = []
 [[casos]]
 categoria = "transparencia_escopo"
@@ -179,7 +181,7 @@ nao_contem = ["Vigilância Fictícia"]
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quanto o câmpus Senador Canedo gastou?"
-contem = ["Por enquanto eu tenho os dados só do câmpus Inhumas"]
+contem = ["Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas, Anápolis e Goiânia Oeste."]
 [[casos]]
 categoria = "transparencia_escopo"
 texto = "quais empresas o câmpus mais pagou?"

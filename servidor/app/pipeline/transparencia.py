@@ -12,8 +12,10 @@ mil reais até novembro de 2026." Os números vêm do banco local da transparên
   aprovados na revisão dos fornecedores são citados, pelo nome e sem valores ("Em 2026, os
   maiores fornecedores do câmpus Inhumas foram X, Y e Z."); "quanto?" logo depois dá
   os valores de cada um; nenhum aprovado entre os 3: só o total a fornecedores;
-- pergunta sobre o IFG inteiro, a reitoria ou outro câmpus: "Por enquanto eu tenho os
-  dados só do câmpus Inhumas.", seguido do valor de Inhumas (nunca como se fosse do IFG);
+- pergunta sobre outro câmpus (ou unidade com `responde = false`): o aviso de escopo,
+  montado das unidades que respondem ("Por enquanto eu tenho os dados da Reitoria e dos
+  câmpus Inhumas e Anápolis."), seguido do valor de Inhumas; sobre o IFG inteiro, só o
+  aviso (as unidades nunca são somadas como se fossem o IFG);
 - dado com mais de PEGASUS_TRANSPARENCIA_MAX_DIAS (45) dias, ano sem dado ou banco
   vazio: frase de sem dado;
 - opinião ("foi justo?", "por que cortaram a verba?") é tema proibido (regras.py);
@@ -361,6 +363,33 @@ def _lista(itens: list[str]) -> str:
     return itens[0] if len(itens) == 1 else ", ".join(itens[:-1]) + " e " + itens[-1]
 
 
+def aviso_de_escopo(definicoes: Definicoes) -> str:
+    """O aviso das perguntas fora do escopo, das unidades com `responde = true` (e a
+    padrão): "Por enquanto eu tenho os dados da Reitoria e dos câmpus Inhumas e
+    Anápolis."; com uma só, "…os dados só do câmpus Inhumas."."""
+    unidades = [u for u in definicoes.unidades if u.responde or u.padrao]
+    if len(unidades) == 1:
+        return f"Por enquanto eu tenho os dados só {unidades[0].do}."
+    prefixo = "câmpus "
+    campus = [u.nome.removeprefix(prefixo) for u in unidades if u.nome.startswith(prefixo)]
+    partes = [u.do for u in unidades if not u.nome.startswith(prefixo)]
+    if len(campus) == 1:
+        partes.append(f"do câmpus {campus[0]}")
+    elif campus:
+        partes.append(f"dos câmpus {_lista(campus)}")
+    return f"Por enquanto eu tenho os dados {_lista(partes)}."
+
+
+def _ifg_inteiro(simples: str) -> bool:
+    """O IFG inteiro, sem câmpus nem reitoria ("quanto o IFG gastou?")."""
+    return bool(
+        _INSTITUTO.search(simples)
+        and not _AQUI.search(simples)
+        and not _OUTRO_CAMPUS.search(simples)
+        and not _REITORIA.search(simples)
+    )
+
+
 @dataclass(frozen=True)
 class Resposta:
     texto: str
@@ -386,7 +415,10 @@ def montar(
     t = tipo_da_continuacao(simples, tipo_anterior) or tipo(simples)
     pedida = escopo(simples, definicoes)
     unidade = pedida or definicoes.padrao
-    aviso = "" if pedida else f"Por enquanto eu tenho os dados só {definicoes.padrao.do}."
+    aviso = "" if pedida else aviso_de_escopo(definicoes)
+    if aviso and _ifg_inteiro(simples):
+        # Nenhuma soma das unidades como se fosse o IFG: só o aviso.
+        return Resposta(aviso, t, True)
     ref = banco.referencia(con, unidade.codigo) if con is not None else None
     if ref is None or (dia - ref).days > max_dias:
         return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
@@ -394,7 +426,7 @@ def montar(
     if a > ref.year or (a < ref.year and not banco.ano_completo(con, unidade.codigo, a)):
         return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
     if aviso and t == "fornecedores":
-        # Os fornecedores de Inhumas não respondem pelos do IFG: só o aviso.
+        # Os fornecedores de Inhumas não respondem pelos de outro câmpus: só o aviso.
         return Resposta(aviso, t, True)
     periodo = _periodo(a, ref)
     falados, fora = definicoes.grupos_falados, definicoes.acoes_fora

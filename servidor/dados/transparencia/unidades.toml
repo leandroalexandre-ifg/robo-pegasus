@@ -40,7 +40,7 @@ cita_fornecedores = false  # só o total a fornecedores até a revisão dos nome
 codigo = "158641"  # INST.FED.DE GOIAS/CAMPUS GOIANIA OESTE
 nome = "câmpus Goiânia Oeste"
 apelidos = ["goiania oeste"]
-responde = false  # 2026-12-17: 2025 -0,000%, 2026 -1,094% (diferença toda em dezembro)
+responde = true  # conferida em 2026-12-17: 2025 -0,000%, 2026 -0,000% (dezembro recoletado)
 cita_fornecedores = false  # só o total a fornecedores até a revisão dos nomes
 
 # Total falado (2026-12-17, para todas as UGs): custeio e investimento (grupos 3 e 4)
