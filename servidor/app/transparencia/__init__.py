@@ -7,11 +7,13 @@ portal: as respostas são montadas pelo servidor (pipeline/transparencia.py) com
 totais do banco, sem o LLM escrever números.
 
 Configuração em dados/transparencia/: unidades.toml (UGs, grupos, elementos e
-modalidades) e intermediarios.toml (bancos, que recebem em nome de outros e não são
-fornecedores). A revisão dos fornecedores (empresas que podem ser citadas, aprovadas à
-mão) fica fora do Git, em ~/.local/state/robo-pegasus/fornecedores.toml
-(PEGASUS_TRANSPARENCIA_FORNECEDORES), porque a coleta semanal acrescenta empresas a ela;
-no repositório fica só o modelo fornecedores.exemplo.toml.
+modalidades, e a definição do total falado), intermediarios.toml (bancos, que recebem em
+nome de outros e não são fornecedores) e beneficios.toml (previdência complementar e
+planos de saúde dos servidores, que também não são fornecedores). A revisão dos
+fornecedores (empresas que podem ser citadas, aprovadas à mão) fica fora do Git, em
+~/.local/state/robo-pegasus/fornecedores.toml (PEGASUS_TRANSPARENCIA_FORNECEDORES),
+porque a coleta semanal acrescenta empresas a ela; no repositório fica só o modelo
+fornecedores.exemplo.toml.
 
 Este dado é a despesa executada (o que a UG pagou). Não é o da Plataforma IFG em
 Dados, que mostra as descentralizações de crédito (o orçamento repassado ao câmpus):
@@ -38,6 +40,17 @@ class Unidade:
     padrao: bool = False
     # Falso: a coleta inclui a UG, mas a API ainda não responde por ela (aviso de escopo).
     responde: bool = True
+    artigo: str = "o"  # "a" para a Reitoria
+
+    @property
+    def o(self) -> str:
+        """ "o câmpus Inhumas", "a Reitoria"."""
+        return f"{self.artigo} {self.nome}"
+
+    @property
+    def do(self) -> str:
+        """ "do câmpus Inhumas", "da Reitoria"."""
+        return f"d{self.artigo} {self.nome}"
 
 
 @dataclass(frozen=True)
@@ -53,9 +66,11 @@ def _simples(texto: str) -> str:
 
 @dataclass(frozen=True)
 class Intermediarios:
-    """Bancos e outras instituições financeiras: recebem pagamentos em nome de outros
-    (crédito em conta de estudante, conta vinculada da terceirização), então não contam
-    como fornecedores. Reconhecidos pela raiz do CNPJ (8 dígitos) ou pelo nome."""
+    """Favorecidos que não contam como fornecedores, reconhecidos pela raiz do CNPJ (8
+    dígitos) ou pelo nome. Duas listas usam esta forma: os bancos (intermediarios.toml),
+    que recebem em nome de outros (crédito em conta de estudante, conta vinculada da
+    terceirização), e os benefícios dos servidores (beneficios.toml: previdência
+    complementar, planos de saúde)."""
 
     raizes_cnpj: tuple[str, ...] = ()
     nomes: tuple[str, ...] = ()  # expressões sem acento, minúsculas, palavra inteira
@@ -77,6 +92,16 @@ class Definicoes:
     pessoa_fisica: tuple[str, ...]
     modalidades: tuple[Modalidade, ...]
     intermediarios: Intermediarios = field(default_factory=Intermediarios)
+    beneficios: Intermediarios = field(default_factory=Intermediarios)
+    # Total falado (todas as UGs): só estes grupos, sem as ações de folha, aposentadoria
+    # e benefícios dos servidores. O resto continua no banco, fora das falas.
+    grupos_falados: tuple[str, ...] = ("3", "4")
+    acoes_fora: tuple[str, ...] = ()
+
+    def nao_fornecedor(self, cnpj: str | None, razao_social: str | None) -> bool:
+        return self.intermediarios.contem(cnpj, razao_social) or self.beneficios.contem(
+            cnpj, razao_social
+        )
 
     @property
     def padrao(self) -> Unidade:
@@ -97,12 +122,14 @@ def definicoes(pasta: Path = PASTA) -> Definicoes:
             _tupla(u.get("apelidos", [])),
             u.get("padrao", False),
             u.get("responde", True),
+            u.get("artigo", "o"),
         )
         for u in dados["unidades"]
     )
     if not unidades:
         raise ValueError("unidades.toml: nenhuma unidade gestora")
     grupos, elementos = dados.get("grupos", {}), dados.get("elementos", {})
+    falado = dados.get("total_falado", {})
     return Definicoes(
         gestao=str(dados["gestao"]),
         unidades=unidades,
@@ -114,11 +141,14 @@ def definicoes(pasta: Path = PASTA) -> Definicoes:
             Modalidade(m["nome"], _tupla(m["elementos"])) for m in dados.get("modalidades", [])
         ),
         intermediarios=_intermediarios(pasta),
+        beneficios=_intermediarios(pasta, "beneficios.toml"),
+        grupos_falados=_tupla(falado.get("grupos", ["3", "4"])),
+        acoes_fora=_tupla(falado.get("acoes_fora", [])),
     )
 
 
-def _intermediarios(pasta: Path) -> Intermediarios:
-    caminho = pasta / "intermediarios.toml"
+def _intermediarios(pasta: Path, arquivo: str = "intermediarios.toml") -> Intermediarios:
+    caminho = pasta / arquivo
     if not caminho.exists():
         return Intermediarios()
     dados = tomllib.loads(caminho.read_text(encoding="utf-8"))
@@ -126,7 +156,7 @@ def _intermediarios(pasta: Path) -> Intermediarios:
     for r in dados.get("raizes_cnpj", []):
         digitos = re.sub(r"\D", "", str(r))
         if len(digitos) != 8:
-            raise ValueError(f"intermediarios.toml: raiz de CNPJ com 8 dígitos: {r!r}")
+            raise ValueError(f"{arquivo}: raiz de CNPJ com 8 dígitos: {r!r}")
         raizes.append(digitos)
     nomes = tuple(n for n in (_simples(str(x)) for x in dados.get("nomes", [])) if n)
     return Intermediarios(tuple(raizes), nomes)

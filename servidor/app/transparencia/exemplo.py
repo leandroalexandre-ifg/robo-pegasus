@@ -63,7 +63,7 @@ def criar(destino: Path, hoje: date) -> tuple[Path, Path]:
     """Cria em `destino` o banco e a pasta de configuração; devolve (banco, pasta)."""
     pasta = destino / "transparencia"
     pasta.mkdir(parents=True, exist_ok=True)
-    for nome in ("unidades.toml", "intermediarios.toml"):
+    for nome in ("unidades.toml", "intermediarios.toml", "beneficios.toml"):
         shutil.copy(PASTA / nome, pasta / nome)
     fornecedores = [
         {"id": APROVADO[0], "texto": APROVADO[2], "razao_social": APROVADO[1], "revisado": True},

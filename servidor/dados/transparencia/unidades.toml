@@ -21,6 +21,7 @@ padrao = true
 [[unidades]]
 codigo = "158153"  # INST.FED.DE EDUC.,CIENC.E TEC.DE GOIAS: a Reitoria (a confirmar pelos pagamentos)
 nome = "Reitoria"
+artigo = "a"  # "A Reitoria pagou…", "da Reitoria"
 apelidos = ["reitoria"]
 responde = false
 
@@ -35,6 +36,25 @@ codigo = "158641"  # INST.FED.DE GOIAS/CAMPUS GOIANIA OESTE
 nome = "câmpus Goiânia Oeste"
 apelidos = ["goiania oeste"]
 responde = false
+
+# Total falado (2026-12-17, para todas as UGs): só custeio e investimento (grupos 3 e
+# 4). Ficam fora das falas, mas continuam no banco: pessoal (grupo 1), documentos sem
+# grupo/elemento (os "Múltiplo" e "Sem informação" da folha) e as ações de folha,
+# aposentadoria e benefícios dos servidores abaixo. Assim "sem contar salários" é
+# verdade por definição, também na Reitoria, que paga a folha do IFG inteiro.
+# Vale para o total, custeio, investimento, terceirizados e bolsas/auxílios; o total "a
+# fornecedores" e o ranking não usam este filtro (ver beneficios.toml).
+[total_falado]
+grupos = ["3", "4"]
+acoes_fora = [
+  "20TP", # ativos civis da União (folha)
+  "0181", # aposentadorias e pensões civis
+  "09HB", # contribuição da União para o regime de previdência dos servidores
+  "212B", # benefícios obrigatórios aos servidores (alimentação, transporte, creche)
+  "2004", # assistência médica e odontológica aos servidores (plano de saúde)
+  "216H", # ajuda de custo para moradia ou auxílio-moradia
+  "00M1", # auxílio-funeral e natalidade
+]
 
 # Grupos de natureza de despesa: 3 = custeio (outras despesas correntes), 4 = investimento.
 [grupos]

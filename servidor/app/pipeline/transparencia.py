@@ -166,7 +166,7 @@ def opiniao(simples: str, regra_anterior: str = "") -> bool:
 # ano e a unidade de que a pergunta "quanto?" logo depois fala.
 _RANKING = re.compile(
     r"^Em (\d{4}), (?:os maiores fornecedores|o maior fornecedor|"
-    r"entre os maiores fornecedores) do (.+?) (?:foram|foi|estão|está) "
+    r"entre os maiores fornecedores) d[oa] (.+?) (?:foram|foi|estão|está) "
 )
 _VALORES = re.compile(r"\b(quanto|quanta|quantos reais|valor|valores)\b")
 # Na janela de conversa, a continuação pode vir só com o ano: o Whisper às vezes perde o
@@ -323,23 +323,29 @@ def _periodo(pedido_ano: int, ref: date) -> str:
     return f"em {pedido_ano}"
 
 
-def _frase_valor(nome: str, periodo: str, v: float, meio: str) -> str:
+def _maiuscula(texto: str) -> str:
+    return texto[0].upper() + texto[1:]
+
+
+def _frase_valor(unidade: Unidade, periodo: str, v: float, meio: str) -> str:
     """ "O câmpus Inhumas pagou cerca de X em custeio até novembro de 2026." `meio` vem
     logo depois do valor, já com o espaço ou a vírgula do começo."""
     if periodo.startswith("em "):
-        return f"Em {periodo[3:]}, o {nome} pagou {valor_falado(v)}{meio.rstrip(',')}."
-    return f"O {nome} pagou {valor_falado(v)}{meio} {periodo}."
+        return f"Em {periodo[3:]}, {unidade.o} pagou {valor_falado(v)}{meio.rstrip(',')}."
+    return f"{_maiuscula(unidade.o)} pagou {valor_falado(v)}{meio} {periodo}."
 
 
-def _nada(nome: str, periodo: str, oque: str) -> str:
+def _nada(unidade: Unidade, periodo: str, oque: str) -> str:
     """ "Até novembro de 2026, não encontrei pagamentos de custeio do câmpus Inhumas." """
-    inicio = periodo[0].upper() + periodo[1:]
-    return " ".join(f"{inicio}, não encontrei pagamentos {oque} do {nome}.".split())
+    inicio = _maiuscula(periodo)
+    return " ".join(f"{inicio}, não encontrei pagamentos {oque} {unidade.do}.".split())
 
 
 # (o que vem depois do valor, o que vem em "não encontrei pagamentos …")
 _OQUE = {
-    # A UG não paga a folha: o total é a despesa executada pelo câmpus, sem salários.
+    # Total falado: só custeio e investimento (grupos 3 e 4), sem as ações de folha e
+    # aposentadoria (unidades.toml, [total_falado]); "sem contar salários" vale por
+    # definição, também na Reitoria, que paga a folha do IFG.
     "total": (", sem contar salários,", ""),
     "custeio": (" em custeio, que são as despesas do dia a dia,", "de custeio"),
     "investimento": (" em investimentos, como obras e equipamentos,", "de investimentos"),
@@ -347,6 +353,7 @@ _OQUE = {
 }
 # Ano sem pagamento do grupo 4: o câmpus pode ter obras e equipamentos pagos pela reitoria.
 SEM_INVESTIMENTO = "o câmpus não pagou investimentos diretamente."
+SEM_INVESTIMENTO_UNIDADE = "{} não pagou investimentos diretamente."
 INVESTIMENTO_REITORIA = "Obras e equipamentos podem ser pagos pela Reitoria."
 
 
@@ -379,7 +386,7 @@ def montar(
     t = tipo_da_continuacao(simples, tipo_anterior) or tipo(simples)
     pedida = escopo(simples, definicoes)
     unidade = pedida or definicoes.padrao
-    aviso = "" if pedida else f"Por enquanto eu tenho os dados só do {definicoes.padrao.nome}."
+    aviso = "" if pedida else f"Por enquanto eu tenho os dados só {definicoes.padrao.do}."
     ref = banco.referencia(con, unidade.codigo) if con is not None else None
     if ref is None or (dia - ref).days > max_dias:
         return Resposta(f"{aviso} {SEM_DADO}".strip() if aviso else SEM_DADO, t, False)
@@ -390,51 +397,57 @@ def montar(
         # Os fornecedores de Inhumas não respondem pelos do IFG: só o aviso.
         return Resposta(aviso, t, True)
     periodo = _periodo(a, ref)
-    nome = unidade.nome
+    falados, fora = definicoes.grupos_falados, definicoes.acoes_fora
     if t == "fornecedores":
         corpo = _fornecedores(con, unidade, a, periodo, definicoes, aprovados)
     elif t == "auxilios":
         corpo = _auxilios(con, unidade, a, periodo, definicoes)
     else:
-        grupos = elementos = None
+        grupos, elementos = falados, None
         if t == "custeio":
             grupos = definicoes.custeio
         elif t == "investimento":
             grupos = definicoes.investimento
         elif t == "terceirizados":
             elementos = definicoes.terceirizados
-        v = banco.pago(con, unidade.codigo, a, grupos, elementos).total
+        v = banco.pago(con, unidade.codigo, a, grupos, elementos, fora).total
         if v < 1 and t == "investimento":
             quando = "Neste ano" if a == dia.year else f"Em {a}"
-            corpo = f"{quando}, {SEM_INVESTIMENTO}"
-            if not aviso:  # com o aviso de escopo, a resposta já tem duas frases
+            if unidade.padrao:
+                corpo = f"{quando}, {SEM_INVESTIMENTO}"
+            else:
+                corpo = f"{quando}, {SEM_INVESTIMENTO_UNIDADE.format(unidade.o)}"
+            # Com o aviso de escopo a resposta já tem duas frases; da própria Reitoria,
+            # a frase não faz sentido.
+            if not aviso and "reitoria" not in unidade.apelidos:
                 corpo += f" {INVESTIMENTO_REITORIA}"
         elif v < 1:
-            corpo = _nada(nome, periodo, _OQUE[t][1])
+            corpo = _nada(unidade, periodo, _OQUE[t][1])
         else:
-            corpo = _frase_valor(nome, periodo, v, _OQUE[t][0])
+            corpo = _frase_valor(unidade, periodo, v, _OQUE[t][0])
     return Resposta(f"{aviso} {corpo}".strip(), t, True)
 
 
 def _auxilios(con, unidade: Unidade, a: int, periodo: str, d: Definicoes) -> str:
     partes = []
     for m in d.modalidades:
-        v = banco.pago(con, unidade.codigo, a, None, m.elementos).total
+        v = banco.pago(con, unidade.codigo, a, d.grupos_falados, m.elementos, d.acoes_fora).total
         if v >= 1:
             partes.append(f"{valor_falado(v)} em {m.nome}")
     if not partes:
-        return _nada(unidade.nome, periodo, "de bolsas e auxílios a estudantes")
+        return _nada(unidade, periodo, "de bolsas e auxílios a estudantes")
     if periodo.startswith("em "):
-        return f"Em {periodo[3:]}, o {unidade.nome} pagou {_lista(partes)}."
-    return f"O {unidade.nome} pagou {_lista(partes)} {periodo}."
+        return f"Em {periodo[3:]}, {unidade.o} pagou {_lista(partes)}."
+    return f"{_maiuscula(unidade.o)} pagou {_lista(partes)} {periodo}."
 
 
 def _nao_fornecedores(con, d: Definicoes) -> tuple[list[str], list[str]]:
     """(elementos, CNPJ) que não contam como fornecedor. Fornecedor é quem vende ao
     câmpus: auxílios e bolsas (elementos das modalidades) não contam, nem os bancos, que
-    só recebem em nome de outros (intermediarios.toml)."""
+    só recebem em nome de outros (intermediarios.toml), nem a previdência complementar
+    e os planos de saúde dos servidores (beneficios.toml)."""
     sem_elementos = [e for m in d.modalidades for e in m.elementos]
-    sem_cnpj = [c for c, razao in banco.empresas(con) if d.intermediarios.contem(c, razao)]
+    sem_cnpj = [c for c, razao in banco.empresas(con) if d.nao_fornecedor(c, razao)]
     return sem_elementos, sem_cnpj
 
 
@@ -466,18 +479,18 @@ def _fornecedores(
         total = banco.pago_a_fornecedores(
             con, unidade.codigo, a, d.pessoa_fisica, sem_elementos, sem_cnpj
         )
-        inicio = periodo[0].upper() + periodo[1:]
+        inicio = _maiuscula(periodo)
         if total < 1:
-            return _nada(unidade.nome, periodo, "a fornecedores")
-        return f"{inicio}, o {unidade.nome} pagou {valor_falado(total)} a fornecedores."
+            return _nada(unidade, periodo, "a fornecedores")
+        return f"{inicio}, {unidade.o} pagou {valor_falado(total)} a fornecedores."
     nomes = _lista([n for n, _ in citados])
     if len(citados) < len(maiores):
         # Algum dos maiores não foi aprovado: os citados são parte dos maiores.
         verbo = "está" if len(citados) == 1 else "estão"
-        return f"Em {a}, entre os maiores fornecedores do {unidade.nome} {verbo} {nomes}."
+        return f"Em {a}, entre os maiores fornecedores {unidade.do} {verbo} {nomes}."
     if len(citados) == 1:
-        return f"Em {a}, o maior fornecedor do {unidade.nome} foi {nomes}."
-    return f"Em {a}, os maiores fornecedores do {unidade.nome} foram {nomes}."
+        return f"Em {a}, o maior fornecedor {unidade.do} foi {nomes}."
+    return f"Em {a}, os maiores fornecedores {unidade.do} foram {nomes}."
 
 
 def _valores(

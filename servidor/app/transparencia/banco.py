@@ -182,15 +182,19 @@ def pago(
     ano: int,
     grupos: Iterable[str] | None = None,
     elementos: Iterable[str] | None = None,
+    sem_acoes: Iterable[str] = (),
 ) -> Pago:
-    """O que a UG pagou no ano, com filtro opcional de grupo e elemento."""
+    """O que a UG pagou no ano, com filtro opcional de grupo e elemento; as ações
+    `sem_acoes` (folha, aposentadoria) ficam de fora."""
     f_grupo, p_grupo = _filtro("grupo", grupos)
     f_elem, p_elem = _filtro("elemento", elementos)
+    f_acao, p_acao = _exclusao("acao", sem_acoes)
     total, exercicio, rap, pendentes = con.execute(
         "SELECT COALESCE(SUM(valor),0), SUM(exercicio), SUM(rap), "
         "SUM(CASE WHEN exercicio IS NULL AND valor > 0 THEN 1 ELSE 0 END) "
-        f"FROM documentos WHERE ug=? AND fase=? AND data BETWEEN ? AND ?{f_grupo}{f_elem}",
-        (ug, PAGAMENTO, f"{ano}-01-01", f"{ano}-12-31", *p_grupo, *p_elem),
+        "FROM documentos WHERE ug=? AND fase=? AND data BETWEEN ? AND ?"
+        f"{f_grupo}{f_elem}{f_acao}",
+        (ug, PAGAMENTO, f"{ano}-01-01", f"{ano}-12-31", *p_grupo, *p_elem, *p_acao),
     ).fetchone()
     if pendentes:
         return Pago(total, None, None)

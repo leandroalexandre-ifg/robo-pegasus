@@ -1,0 +1,21 @@
+# Benefícios dos servidores: previdência complementar e planos de saúde.
+#
+# Recebem da UG em nome dos servidores (contribuição patronal à previdência
+# complementar, plano de saúde), então não contam como fornecedores: ficam fora do
+# ranking e do total "a fornecedores", em qualquer elemento. Fundações de apoio
+# continuam como fornecedores. Mesma forma de intermediarios.toml: raiz do CNPJ (8
+# dígitos, vale para todas as filiais) ou nome (sem acento, minúsculas, palavra inteira
+# na razão social).
+
+raizes_cnpj = [
+  "48307555", # Plano Executivo Federal (Funpresp-Exe)
+  "03658432", # GEAP Autogestão em Saúde
+]
+
+nomes = [
+  "funpresp",
+  "plano executivo federal",
+  "previdencia complementar",
+  "geap",
+  "autogestao em saude",
+]

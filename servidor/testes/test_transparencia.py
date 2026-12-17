@@ -1,6 +1,7 @@
 """Transparência orçamentária: leitura do portal, banco, regras e fala."""
 
 import asyncio
+import dataclasses
 import shutil
 from datetime import date, timedelta
 
@@ -965,3 +966,158 @@ def test_ano_sem_investimento_nunca_diz_nao_encontrei(tmp_path):
 def test_unidade_que_ainda_nao_responde_fica_fora_do_escopo(fala):
     # Já coletadas (responde = false), mas sem resposta até a conferência.
     assert tp.escopo(bloqueio.normalizar(fala), transparencia.definicoes()) is None
+
+
+# ---- Total falado, Reitoria e benefícios dos servidores (2026-12-17) ------------------
+
+
+def _gravar(tmp_path, ug: str, docs):
+    con = banco.abrir(tmp_path / "transparencia.db")
+    dia = docs[0].data
+    banco.gravar(con, ug, 3, dia, docs)
+    for d in docs:
+        banco.gravar_restos(con, d.codigo, d.valor, 0.0)
+    con.close()
+
+
+def _doc(n, valor, grupo, elemento, acao=None, ug=exemplo.UG, fav=BANCO):
+    d = exemplo._doc(n, HOJE - timedelta(days=4), valor, grupo, elemento, *fav)
+    return dataclasses.replace(d, acao=acao, ug=ug, codigo=f"{ug}{d.codigo[6:]}")
+
+
+@pytest.mark.parametrize(
+    "fala",
+    [
+        "Quanto o câmpus gastou este ano?",
+        "Quanto o câmpus gastou com custeio?",
+        "Quanto o câmpus investiu este ano?",
+        "Quanto o câmpus gastou com terceirizados?",
+        "Quanto o câmpus pagou em bolsas e auxílios?",
+    ],
+)
+def test_total_falado_sem_folha_nem_documentos_sem_grupo(dados, tmp_path, fala):
+    antes = _resposta(dados, fala).texto
+    _gravar(
+        tmp_path,
+        exemplo.UG,
+        [
+            _doc(801, 2_000_000.0, "1", "11", "20TP"),  # pessoal
+            _doc(802, 3_000_000.0, None, None, "-14 - Múltiplo"),  # folha sem grupo
+            _doc(803, 400_000.0, "3", "46", "212B"),  # benefício de servidor no grupo 3
+            _doc(804, 300_000.0, "3", "37", "0181"),
+            _doc(805, 200_000.0, "4", "52", "20TP"),
+            _doc(806, 100_000.0, "3", "18", "2004"),
+        ],
+    )
+    assert _resposta(dados, fala).texto == antes
+    # Os documentos continuam no banco.
+    con, _ = dados
+    assert banco.pago(con, exemplo.UG, 2026).total > 18_000_000
+
+
+def test_total_falado_soma_custeio_e_investimento(dados):
+    con, _ = dados
+    d = transparencia.definicoes()
+    assert d.grupos_falados == ("3", "4")
+    assert {"20TP", "0181"} <= set(d.acoes_fora)
+    total = banco.pago(con, exemplo.UG, 2026, d.grupos_falados, None, d.acoes_fora).total
+    custeio = banco.pago(con, exemplo.UG, 2026, ["3"]).total
+    investimento = banco.pago(con, exemplo.UG, 2026, ["4"]).total
+    assert total == pytest.approx(custeio + investimento)
+    assert "sem contar salários" in _resposta(dados, "Quanto o câmpus gastou este ano?").texto
+
+
+def _reitoria():
+    d = transparencia.definicoes()
+    return dataclasses.replace(
+        d, unidades=tuple(dataclasses.replace(u, responde=True) for u in d.unidades)
+    )
+
+
+def test_reitoria_com_artigo_feminino_e_sem_folha(dados, tmp_path):
+    reitoria = ("158153",)
+    _gravar(
+        tmp_path,
+        "158153",
+        [
+            _doc(1, 20_000_000.0, "1", "11", "20TP", ug=reitoria[0]),
+            _doc(2, 25_000_000.0, None, None, "-14 - Múltiplo", ug=reitoria[0]),
+            _doc(3, 1_000_000.0, "3", "39", "20RL", ug=reitoria[0], fav=exemplo.APROVADO[:2]),
+            _doc(4, 500_000.0, "4", "51", "15R4", ug=reitoria[0], fav=exemplo.APROVADO[:2]),
+        ],
+    )
+    con, _ = dados
+    d = _reitoria()
+    r = tp.montar("quanto a reitoria gastou este ano", con, d, {}, HOJE, 45)
+    assert r.texto == (
+        "A Reitoria pagou 1 milhão e 500 mil reais, sem contar salários, até dezembro de 2026."
+    )
+    r = tp.montar("quanto a reitoria gastou com custeio", con, d, {}, HOJE, 45)
+    assert r.texto.startswith("A Reitoria pagou 1 milhão de reais em custeio")
+    r = tp.montar("quais os maiores fornecedores da reitoria", con, d, {}, HOJE, 45)
+    assert r.texto.startswith("Até dezembro de 2026, a Reitoria pagou")
+    aprovados = {exemplo.APROVADO[0]: exemplo.APROVADO[2]}
+    r = tp.montar("quais os maiores fornecedores da reitoria", con, d, aprovados, HOJE, 45)
+    assert r.texto == f"Em 2026, o maior fornecedor da Reitoria foi {exemplo.APROVADO[2]}."
+    # "Quanto?" logo depois: o ranking "da Reitoria" é reconhecido.
+    v = tp.montar("quanto", con, d, aprovados, HOJE, 45, r.texto)
+    assert v.tipo == "fornecedores_valores" and v.ok
+    r = tp.montar("quanto a reitoria pagou em bolsas e auxilios", con, d, {}, HOJE, 45)
+    assert r.texto == (
+        "Até dezembro de 2026, não encontrei pagamentos de bolsas e auxílios a estudantes "
+        "da Reitoria."
+    )
+
+
+def test_reitoria_sem_investimento_no_ano(dados, tmp_path):
+    u = next(u for u in _reitoria().unidades if u.codigo == "158153")
+    assert (u.o, u.do) == ("a Reitoria", "da Reitoria")
+    inhumas = transparencia.definicoes().padrao
+    assert (inhumas.o, inhumas.do) == ("o câmpus Inhumas", "do câmpus Inhumas")
+    _gravar(tmp_path, "158153", [_doc(1, 1_000_000.0, "3", "39", "20RL", ug="158153")])
+    con, _ = dados
+    r = tp.montar("quanto a reitoria investiu este ano", con, _reitoria(), {}, HOJE, 45)
+    # Sem "Obras e equipamentos podem ser pagos pela Reitoria" para a própria Reitoria.
+    assert r.texto == "Neste ano, a Reitoria não pagou investimentos diretamente."
+
+
+GEAP = ("03658432000182", "GEAP AUTOGESTAO EM SAUDE")
+FUNPRESP = ("48307555000107", "PLANO EXECUTIVO FEDERAL")
+
+
+@pytest.mark.parametrize(
+    ("cnpj", "razao", "esperado"),
+    [
+        (*GEAP, True),
+        (*FUNPRESP, True),
+        ("99999999000199", "FUNPRESP-EXE FUNDACAO DE PREVIDENCIA COMPLEMENTAR", True),
+        ("99999999000199", "FUNDACAO DE APOIO A PESQUISA", False),  # fundação de apoio fica
+        ("00997151000166", "FUNDACAO DE DESENVOLVIMENTO DE TECNOPOLIS FUNTEC", False),
+    ],
+)
+def test_beneficios_dos_servidores(cnpj, razao, esperado):
+    d = transparencia.definicoes()
+    assert d.beneficios.contem(cnpj, razao) is esperado
+    assert d.nao_fornecedor(cnpj, razao) is esperado
+
+
+def test_fornecedores_sem_previdencia_nem_plano_de_saude(dados, tmp_path):
+    _gravar(
+        tmp_path,
+        exemplo.UG,
+        [
+            _doc(701, 50_000_000.0, "3", "39", "20RL", fav=GEAP),
+            _doc(702, 40_000_000.0, "3", "39", "20RL", fav=FUNPRESP),
+        ],
+    )
+    aprovados = {GEAP[0]: "Geap", FUNPRESP[0]: "Funpresp", **TODOS}
+    r = _montar(dados, RANKING, aprovados)
+    assert r.texto == (
+        "Em 2026, os maiores fornecedores do câmpus Inhumas foram Vigilância Fictícia, "
+        "Limpeza Exemplo e Equipamentos Modelo."
+    )
+    r = _montar(dados, RANKING, {})
+    assert r.texto == (
+        "Até dezembro de 2026, o câmpus Inhumas pagou cerca de 10 milhões e 800 mil reais a "
+        "fornecedores."
+    )
