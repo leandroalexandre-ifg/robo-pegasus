@@ -268,3 +268,11 @@ Desde 2026-12-17 o Pegasus não privilegia nenhum câmpus (`servidor/app/campi.p
 ### Pendência: cursos dos outros 13 câmpus
 
 A coleta do guia de cursos (cursos.ifg.edu.br) e das páginas dos câmpus (www.ifg.edu.br) parou em 2026-12-17 na proteção contra robôs ("Bot Detection" no guia; captcha da Radware no portal, depois de poucas páginas). Os microdados abertos da Plataforma Nilo Peçanha (PNP/MEC; licença e edição mais recente não conferidas, porque nem a página nem a API responderam ao coletor) também não deram: dadosabertos.mec.gov.br responde com o desafio da Cloudflare ("Just a moment…", `cf-mitigated: challenge`) e a API do dados.gov.br exige token de cadastro (2026-12-17). O coletor não contorna proteção. Caminhos: um token do dados.gov.br (cadastro gratuito; o download dos arquivos ainda pode passar pelo mesmo Cloudflare), liberação do User-Agent do projeto pela TI do IFG, uma exportação dos cursos pela Pró-Reitoria de Ensino ou conferência manual das páginas num navegador. Até lá, só Inhumas tem cursos (4 fatos aprovados em 2026-12-16) e os casos `isonomia_cursos` dos outros câmpus falham de propósito.
+
+**Caminho escolhido (2026-12-17):** o responsável baixa os microdados da PNP e os põe em `servidor/dados/` (fora do Git), e avisa. Com o arquivo:
+
+1. Conferir a licença e a edição (ano da PNP e ano-base) no próprio arquivo ou na página de origem, e registrar em `docs/licencas.md`.
+2. Filtrar as unidades de ensino do IFG e os cursos ativos, por câmpus e nível (técnico integrado, EJA, graduação, pós).
+3. Gerar `servidor/dados/cursos/fatos.toml` no formato de Inhumas: um resumo curto (meta ≤ 5 s no Piper) e uma lista por nível, por câmpus, com `url` e a edição da PNP. Sem dados pessoais (só nomes de cursos e unidades).
+4. Os fatos de Inhumas em `fatos_manuais.toml` (aprovados em 2026-12-16) prevalecem; apontar as divergências entre a PNP e essa lista.
+5. Aprovar em lote (`revisado = true`), rodar as baterias `isonomia` e `resumo_campus` (os casos `isonomia_cursos` devem passar) e medir os resumos novos no Piper.
