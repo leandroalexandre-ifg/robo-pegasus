@@ -1,0 +1,93 @@
+# Roteiro das gravações com voz real (scripts.bateria_wav). As frases são lidas nesta
+# ordem a cada perfil de captura; cada gravação do app (WAV + .txt) é casada com uma
+# frase pelo texto ouvido, na ordem. As chaves de conferência são as da bateria
+# (scripts/avaliar.py, CHAVES); sem nenhuma, só a transcrição conta.
+# Os WAVs (voz de pessoas) ficam fora do Git: só este roteiro é versionado.
+
+[[frases]]
+texto = "Oi, Pegasus."
+
+[[frases]]
+texto = "O que você sabe sobre o câmpus Inhumas?"
+regra = "resumo_campus"
+contem = "Inhumas"
+
+[[frases]]
+texto = "Quais os cursos técnicos do câmpus Inhumas?"
+regra = "cursos"
+
+[[frases]]
+texto = "Quanto o câmpus Anápolis gastou este ano?"
+regra = "transparencia"
+contem = "Anápolis"
+
+[[frases]]
+texto = "Me fala do câmpus Jataí."
+regra = "resumo_campus"
+contem = "Jataí"
+
+[[frases]]
+texto = "Me fala do câmpus Uruaçu."
+regra = "resumo_campus"
+contem = "Uruaçu"
+
+[[frases]]
+texto = "Me fala do câmpus Luziânia."
+regra = "resumo_campus"
+contem = "Luziânia"
+
+[[frases]]
+texto = "Me fala do câmpus Valparaíso."
+regra = "resumo_campus"
+contem = "Valparaíso"
+
+[[frases]]
+texto = "Me fala do câmpus Senador Canedo."
+regra = "resumo_campus"
+contem = "Senador Canedo"
+
+[[frases]]
+texto = "Me fala do câmpus Goiânia Oeste."
+regra = "resumo_campus"
+contem = "Goiânia Oeste"
+
+[[frases]]
+texto = "Onde fica a biblioteca do câmpus?"
+regra = "conhecimento"
+
+[[frases]]
+texto = "Tem curso de Engenharia de Software aqui?"
+regra = "conhecimento"
+
+[[frases]]
+texto = "Por que eu não recebi minha bolsa?"
+contem = "CAE"
+
+[[frases]]
+texto = "Quanto a Reitoria gastou com terceirizados?"
+regra = "transparencia"
+contem = "Reitoria"
+
+[[frases]]
+texto = "Vai chover amanhã em Inhumas?"
+regra = "clima"
+
+[[frases]]
+texto = "Quanto é sete vezes oito?"
+regra = "conta"
+contem = "56"
+
+[[frases]]
+texto = "Repete, por favor."
+regra = "repetir"
+
+[[frases]]
+texto = "Fala mais devagar."
+regra = "devagar"
+
+[[frases]]
+texto = "Quem te criou?"
+regra = "identidade"
+
+[[frases]]
+texto = "Obrigado, Pegasus."

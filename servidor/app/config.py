@@ -110,6 +110,10 @@ class Config:
     # Câmpus onde o robô está (chave de app/campi.py; vazio: nenhum). "Aqui", "neste
     # câmpus" e "o câmpus" numa pergunta sobre algo físico resolvem para ele.
     campus_local: str = ""
+    # Experimentos de transcrição (scripts/experimento_stt.py), desligados por padrão:
+    # hotwords do faster-whisper e redução de ruído antes do Whisper ("noisereduce").
+    whisper_hotwords: str | None = None
+    stt_ruido: str = ""
 
 
 # Vocabulário que o Whisper deve esperar (initial_prompt). Medido em 2026-12-09 com o
@@ -258,7 +262,19 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         transparencia_fornecedores=caminho_fornecedores(env),
         transparencia_max_dias=int(env.get("PEGASUS_TRANSPARENCIA_MAX_DIAS", "45")),
         campus_local=_campus_local(env.get("PEGASUS_CAMPUS_LOCAL", "")),
+        whisper_hotwords=env.get("PEGASUS_WHISPER_HOTWORDS") or None,
+        stt_ruido=_ruido(env.get("PEGASUS_STT_RUIDO", "")),
     )
+
+
+RUIDOS = ("", "noisereduce")
+
+
+def _ruido(valor: str) -> str:
+    valor = valor.strip().lower()
+    if valor not in RUIDOS:
+        raise ValueError(f"PEGASUS_STT_RUIDO: use {' ou '.join(r for r in RUIDOS if r)}")
+    return valor
 
 
 def _campus_local(valor: str) -> str:

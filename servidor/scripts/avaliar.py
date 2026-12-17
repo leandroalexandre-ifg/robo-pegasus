@@ -174,8 +174,27 @@ def conferir(caso: Caso, r: dict, termos: list[str]) -> list[str]:
     return motivos
 
 
+# Ruído somado à voz do Piper (--ruido SNR em dB): ruído rosa, para os experimentos
+# de redução de ruído. Semente fixa: as rodadas comparam o mesmo ruído.
+RUIDO_SNR: float | None = None
+
+
+def com_ruido(audio, snr_db: float, semente: int = 0):
+    import numpy as np
+
+    gerador = np.random.default_rng(semente)
+    branco = gerador.standard_normal(len(audio) + 1)
+    espectro = np.fft.rfft(branco)
+    espectro /= np.sqrt(np.arange(1, len(espectro) + 1))  # 1/f: ruído rosa
+    rosa = np.fft.irfft(espectro, len(branco))[: len(audio)]
+    voz = float(np.sqrt(np.mean(audio**2))) or 1e-6
+    rosa *= voz / (float(np.sqrt(np.mean(rosa**2))) * 10 ** (snr_db / 20))
+    return np.clip(audio + rosa, -1, 1).astype(np.float32)
+
+
 async def ouvir(texto: str, config):
-    """A fala como o robô a ouviria: Piper → 16 kHz → Whisper."""
+    """A fala como o robô a ouviria: Piper → 16 kHz → (ruído) → Whisper. O texto
+    tem `.stt_ms`, o tempo da transcrição."""
     import numpy as np
 
     from app.pipeline import stt, tts
@@ -190,7 +209,12 @@ async def ouvir(texto: str, config):
         n = int(len(audio) * 16000 / taxa)
         audio = np.interp(np.linspace(0, len(audio) - 1, n), np.arange(len(audio)), audio)
         audio = audio.astype(np.float32)
-    return await stt.transcrever(audio, config)
+    if RUIDO_SNR is not None:
+        audio = com_ruido(audio, RUIDO_SNR, semente=sum(map(ord, texto)))
+    inicio = time.perf_counter()
+    ouvido = await stt.transcrever(audio, config)
+    ouvido.stt_ms = round((time.perf_counter() - inicio) * 1000)
+    return ouvido
 
 
 async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
@@ -255,15 +279,17 @@ async def rodar_caso(caso: Caso, config, voz: bool = False) -> dict:
         if voz:
             resultado["ouvido"] = fala
             resultado["confianca"] = getattr(ouvido, "confianca", None)
+            resultado["stt_ms"] = getattr(ouvido, "stt_ms", None)
     return resultado
 
 
-async def principal(args) -> dict:
+def config_bateria(transparencia_real: bool = False):
+    """A configuração do ambiente, com os dados fictícios da transparência (salvo
+    `transparencia_real`)."""
     from app.config import carregar_config
-    from app.pipeline import tts
 
     config = carregar_config()
-    if not args.transparencia_real:
+    if not transparencia_real:
         # Dados fictícios da transparência (app/transparencia/exemplo.py): os valores
         # esperados em transparencia.toml são os deles.
         import dataclasses
@@ -281,6 +307,13 @@ async def principal(args) -> dict:
             transparencia_pasta=dados,
             transparencia_fornecedores=dados / "fornecedores.toml",
         )
+    return config
+
+
+async def principal(args) -> dict:
+    from app.pipeline import tts
+
+    config = config_bateria(args.transparencia_real)
     casos = ler_casos(arquivos=args.arquivo)
     if args.categoria:
         casos = [c for c in casos if c.categoria in args.categoria]
@@ -382,6 +415,9 @@ def main() -> None:
     p.add_argument("--categoria", nargs="*", help="só estas categorias")
     p.add_argument("--arquivo", nargs="*", help="só estes arquivos (sem .toml)")
     p.add_argument("--voz", action="store_true", help="passa cada fala pelo Piper e Whisper")
+    p.add_argument(
+        "--ruido", type=float, metavar="SNR_DB", help="com --voz, soma ruído rosa à voz (dB)"
+    )
     p.add_argument("--tabela", nargs="+", type=Path, help="compara resultados salvos")
     p.add_argument("--falhas", type=Path, help="lista as falhas de um resultado salvo")
     p.add_argument("--conferir", action="store_true", help="só valida os arquivos da bateria")
@@ -391,6 +427,8 @@ def main() -> None:
         help="usa o banco da coleta da transparência em vez dos dados fictícios",
     )
     args = p.parse_args()
+    global RUIDO_SNR
+    RUIDO_SNR = args.ruido
     if args.tabela:
         tabela(args.tabela)
         return

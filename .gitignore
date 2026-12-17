@@ -19,3 +19,7 @@ servidor/dados/conhecimento/*/bruto/
 
 # Revisão dos fornecedores da transparência: fica fora do Git (~/.local/state/robo-pegasus/)
 servidor/dados/transparencia/fornecedores.toml
+
+# Gravações com voz real (app, modo de gravação de teste): só o roteiro vai ao Git
+servidor/dados/avaliacao/voz_real/**/*.wav
+servidor/dados/avaliacao/voz_real/**/*.txt

@@ -74,7 +74,19 @@ class Transcricao(str):
         return obj
 
 
+def reduzir_ruido(audio: np.ndarray, metodo: str) -> np.ndarray:
+    """Redução de ruído antes do Whisper (experimento, PEGASUS_STT_RUIDO). noisereduce
+    (MIT): subtração espectral não estacionária, na CPU."""
+    if not metodo:
+        return audio
+    import noisereduce
+
+    limpo = noisereduce.reduce_noise(y=audio, sr=16000, stationary=False, prop_decrease=0.8)
+    return np.asarray(limpo, dtype=np.float32)
+
+
 def _transcrever(modelo, audio: np.ndarray, config: Config) -> Transcricao:
+    audio = reduzir_ruido(audio, config.stt_ruido)
     segmentos, _ = modelo.transcribe(
         audio,
         language=config.whisper_idioma,
@@ -82,6 +94,7 @@ def _transcrever(modelo, audio: np.ndarray, config: Config) -> Transcricao:
         vad_filter=False,  # o recorte da fala é feito antes, pelo Silero VAD
         condition_on_previous_text=False,
         initial_prompt=config.whisper_prompt,
+        hotwords=config.whisper_hotwords,
     )
     # transcribe() devolve um gerador: a decodificação acontece aqui, na thread.
     segmentos = list(segmentos)
