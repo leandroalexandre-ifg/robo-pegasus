@@ -1,20 +1,10 @@
-import 'package:flutter/painting.dart';
-
 import '../conexao/protocolo.dart';
 
 /// Estados do rosto. `desconectado` existe só no app.
-enum EstadoRosto {
-  ocioso(Color(0xFF4FA3E0)),
-  ouvindo(Color(0xFF3FCF7A)),
-  pensando(Color(0xFFF2B33D)),
-  falando(Color(0xFFB06CE8)),
-  desconectado(Color(0xFF5A5F66));
-
-  const EstadoRosto(this.cor);
-
-  /// Cor do círculo na versão mínima (Fase 2).
-  final Color cor;
-}
+///
+/// Os estados mudam só a forma do rosto (ver Expressao.para); a cor é sempre
+/// a mesma, [PintorRosto.cor].
+enum EstadoRosto { ocioso, ouvindo, pensando, falando, desconectado }
 
 /// Decide o que o rosto mostra a partir do que o app sabe.
 ///

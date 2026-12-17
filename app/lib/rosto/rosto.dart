@@ -6,15 +6,15 @@ import 'animador.dart';
 import 'estado_rosto.dart';
 import 'pintor_rosto.dart';
 
-/// O rosto animado em tela cheia: olhos e boca desenhados quadro a quadro,
-/// com a legenda discreta no rodapé.
+/// O rosto animado em tela cheia: só olhos e boca, desenhados quadro a quadro.
+/// Nenhum texto é desenhado (a fala e o estado chegam pelo protocolo, mas não
+/// aparecem na tela).
 class Rosto extends StatefulWidget {
   const Rosto({
     super.key,
     required this.estado,
     this.emocao = Emocao.neutro,
     this.nivelVoz,
-    this.legenda,
     this.esperandoNome = false,
   });
 
@@ -23,7 +23,6 @@ class Rosto extends StatefulWidget {
 
   /// Volume da voz que está tocando (RMS, 0 a 1), lido a cada quadro.
   final double Function()? nivelVoz;
-  final String? legenda;
 
   /// Modo palavra: microfone aberto à espera do nome (sinal discreto).
   final bool esperandoNome;
@@ -73,23 +72,11 @@ class _RostoState extends State<Rosto> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        RepaintBoundary(child: CustomPaint(painter: PintorRosto(_animador))),
-        Positioned(
-          left: 24,
-          right: 24,
-          bottom: 24,
-          child: Text(
-            widget.legenda ?? '',
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white38, fontSize: 18),
-          ),
-        ),
-      ],
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: PintorRosto(_animador),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }

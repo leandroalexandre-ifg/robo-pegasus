@@ -3,6 +3,8 @@ import 'package:robo_pegasus/conexao/protocolo.dart';
 import 'package:robo_pegasus/rosto/estado_rosto.dart';
 import 'package:robo_pegasus/rosto/expressao.dart';
 
+import 'cores_rosto.dart';
+
 void main() {
   test('cada emoção tem uma expressão própria', () {
     final vistas = <String>{};
@@ -63,5 +65,17 @@ void main() {
     expect(esperando.abertura, lessThan(ocioso.abertura));
     expect(ouvindo.abertura, greaterThan(ocioso.abertura));
     expect(ouvindo.largura, greaterThan(ocioso.largura));
+  });
+
+  // A forma de cada emoção já é diferente (primeiro teste); a cor não muda.
+  testWidgets('as emoções mudam só a forma, nunca a cor', (tester) async {
+    for (final emocao in Emocao.values) {
+      for (final estado in [EstadoRosto.ocioso, EstadoRosto.falando]) {
+        final cores = await tester.runAsync(
+          () => coresPintadas(estado, emocao, voz: 0.5),
+        );
+        expect(cores, {branco}, reason: '${estado.name} ${emocao.name}');
+      }
+    }
   });
 }

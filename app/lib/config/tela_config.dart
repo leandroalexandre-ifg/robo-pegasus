@@ -1,19 +1,65 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'config.dart';
 
 /// Diálogo para trocar o endereço do servidor, o token e o id do tablet.
 /// Abre com um toque longo no rosto; não há botão visível.
-Future<Config?> editarConfig(BuildContext context, Config atual) {
+///
+/// No topo, uma linha de estado mostra o [aviso] do robô (sem permissão do
+/// microfone, motivo da queda da conexão, "Olhando…"), para diagnóstico: o
+/// rosto não desenha texto nenhum.
+Future<Config?> editarConfig(
+  BuildContext context,
+  Config atual, {
+  ValueListenable<String?>? aviso,
+}) {
   return showDialog<Config>(
     context: context,
-    builder: (context) => _DialogoConfig(atual: atual),
+    builder: (context) => _DialogoConfig(atual: atual, aviso: aviso),
   );
 }
 
+/// A linha de estado do topo da configuração; muda junto com o aviso.
+class LinhaEstado extends StatelessWidget {
+  const LinhaEstado({super.key, required this.aviso});
+  final ValueListenable<String?> aviso;
+
+  static const semAvisos = 'Sem avisos';
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<String?>(
+      valueListenable: aviso,
+      builder: (context, texto, _) {
+        final tem = texto != null && texto.isNotEmpty;
+        return Row(
+          children: [
+            Icon(
+              tem ? Icons.info_outline : Icons.check_circle_outline,
+              size: 18,
+              color: tem ? cores.error : cores.outline,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tem ? texto : semAvisos,
+                key: const Key('linha-estado'),
+                style: TextStyle(color: tem ? cores.error : cores.outline),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _DialogoConfig extends StatefulWidget {
-  const _DialogoConfig({required this.atual});
+  const _DialogoConfig({required this.atual, this.aviso});
   final Config atual;
+  final ValueListenable<String?>? aviso;
 
   @override
   State<_DialogoConfig> createState() => _DialogoConfigState();
@@ -54,6 +100,10 @@ class _DialogoConfigState extends State<_DialogoConfig> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.aviso != null) ...[
+                LinhaEstado(aviso: widget.aviso!),
+                const SizedBox(height: 8),
+              ],
               TextFormField(
                 controller: _url,
                 decoration: const InputDecoration(

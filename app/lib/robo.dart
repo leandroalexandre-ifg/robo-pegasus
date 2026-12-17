@@ -71,8 +71,11 @@ class Robo {
   /// fica atento. Ao conectar, e depois de `esperando_nome`, é falso.
   bool _conversando = false;
 
-  /// Texto discreto no rodapé: o que foi entendido, erro ou motivo da queda.
-  final legenda = ValueNotifier<String?>(null);
+  /// Aviso para diagnóstico: sem permissão do microfone, motivo da queda da
+  /// conexão (como token inválido), servidor de linguagem fora do ar, erro
+  /// do servidor ou "Olhando…". Não aparece no rosto (só olhos e boca): fica
+  /// na linha de estado do topo da tela de configuração (toque longo).
+  final aviso = ValueNotifier<String?>(null);
 
   Config get config => _config;
 
@@ -127,7 +130,7 @@ class Robo {
     // ignorado porque já estamos aguardando a escuta.
     if (ocupado) _cliente.enviarTexto(abort());
     _aguardandoEscuta = true;
-    legenda.value = null;
+    aviso.value = null;
     _timerEmocao?.cancel();
     emocao.value = Emocao.neutro;
     _timerReabrir?.cancel();
@@ -136,7 +139,7 @@ class Robo {
     final ok = await _captura.iniciar(_aoMicrofone);
     if (!ok) {
       _cliente.enviarTexto(abort());
-      legenda.value = 'Sem permissão para usar o microfone';
+      aviso.value = 'Sem permissão para usar o microfone';
     }
     _atualizar();
   }
@@ -155,7 +158,7 @@ class Robo {
 
   Future<void> _aoMudarConexao() async {
     if (_cliente.conectado.value) {
-      legenda.value = null;
+      aviso.value = null;
       await _reproducao.preparar(_cliente.taxaSaida);
       if (_continuo) await _abrirMicrofone();
     } else {
@@ -183,17 +186,18 @@ class Robo {
           _aguardandoEscuta = false;
           _reproducao.descartar();
           if (!_continuo && _captura.ativa) unawaited(_pararMicrofone());
-          legenda.value = _semLinguagem;
+          aviso.value = _semLinguagem;
         } else if (!_continuo && !_aguardandoEscuta && _captura.ativa) {
           // O servidor saiu da escuta (pensando, ou ocioso após abort).
           unawaited(_pararMicrofone());
         }
         if (estado != EstadoServidor.desconectado &&
-            legenda.value == _semLinguagem) {
-          legenda.value = null;
+            aviso.value == _semLinguagem) {
+          aviso.value = null;
         }
-      case Stt(:final texto):
-        legenda.value = texto.isEmpty ? 'Não entendi' : texto;
+      case Stt():
+        // A fala reconhecida não é desenhada nem guardada como aviso.
+        break;
       case TtsStart(:final taxa):
         // Resto do turno interrompido: o áudio dele será descartado.
         if (_aguardandoEscuta) break;
@@ -207,7 +211,7 @@ class Robo {
           _timerReabrir?.cancel();
         }
       case Erro(:final mensagem):
-        legenda.value = mensagem;
+        aviso.value = mensagem;
       case MudaEmocao(emocao: final e):
         emocao.value = e;
       case Conversa(estado: final c, :final prazo):
@@ -249,7 +253,7 @@ class Robo {
   Future<void> _abrirMicrofone() async {
     final ok = await _captura.iniciar(_aoMicrofone);
     if (!ok && _cliente.conectado.value) {
-      legenda.value = 'Sem permissão para usar o microfone';
+      aviso.value = 'Sem permissão para usar o microfone';
     }
     _atualizar();
   }
@@ -285,9 +289,9 @@ class Robo {
   static const _olhando = 'Olhando…';
 
   /// Visão sob demanda: a pessoa pediu para o robô olhar. A câmera liga só
-  /// agora, tira as fotos pedidas e desliga; o rodapé avisa enquanto isso.
+  /// agora, tira as fotos pedidas e desliga; o aviso fica na tela de configuração.
   Future<void> _fotografar(PedidoCamera pedido) async {
-    legenda.value = _olhando;
+    aviso.value = _olhando;
     try {
       final fotos = await _olhos.fotografar(pedido.quadros, pedido.intervalo);
       _cliente.enviarTexto(cameraFrames(pedido.id, fotos));
@@ -297,7 +301,7 @@ class Robo {
       debugPrint('[Robo] falha na câmera: $e');
       _cliente.enviarTexto(cameraError(pedido.id, 'falha'));
     } finally {
-      if (legenda.value == _olhando) legenda.value = null;
+      if (aviso.value == _olhando) aviso.value = null;
     }
   }
 
@@ -332,7 +336,7 @@ class Robo {
     _timerReabrir = null;
     _vozDoRobo = false;
     _aguardandoEscuta = true;
-    legenda.value = null;
+    aviso.value = null;
     _timerEmocao?.cancel();
     emocao.value = Emocao.neutro;
     _cliente.enviarTexto(listenStart());
@@ -358,7 +362,7 @@ class Robo {
         estado.value == EstadoRosto.ocioso &&
         _captura.ativa;
     if (!_cliente.conectado.value && _cliente.motivo.value != null) {
-      legenda.value = _cliente.motivo.value;
+      aviso.value = _cliente.motivo.value;
     }
     // A emoção some um tempo depois de o rosto ficar ocioso, isto é, depois
     // que a fala terminou de tocar (não no `ocioso` do servidor, que chega

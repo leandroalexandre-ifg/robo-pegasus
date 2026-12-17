@@ -75,7 +75,6 @@ void main() {
       a.expressao.sorriso,
       closeTo(Expressao.daEmocao(Emocao.feliz).sorriso, 0.01),
     );
-    expect(a.cor.toARGB32(), EstadoRosto.ocioso.cor.toARGB32());
   });
 
   test('sinal de espera do nome só aparece ocioso e some suave', () {

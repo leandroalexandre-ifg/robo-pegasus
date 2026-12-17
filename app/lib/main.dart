@@ -6,7 +6,6 @@ import 'config/tela_config.dart';
 import 'conexao/tls.dart';
 import 'demo.dart';
 import 'robo.dart';
-import 'rosto/estado_rosto.dart';
 import 'rosto/rosto.dart';
 
 Future<void> main() async {
@@ -39,7 +38,7 @@ class AppPegasus extends StatelessWidget {
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: Colors.black,
-        colorSchemeSeed: EstadoRosto.ocioso.cor,
+        colorSchemeSeed: const Color(0xFF4FA3E0), // tela de configuração
       ),
       home: home,
     );
@@ -54,7 +53,7 @@ class TelaRosto extends StatelessWidget {
   final Robo robo;
 
   Future<void> _configurar(BuildContext context) async {
-    final nova = await editarConfig(context, robo.config);
+    final nova = await editarConfig(context, robo.config, aviso: robo.aviso);
     if (nova != null) await robo.trocarConfig(nova);
   }
 
@@ -69,14 +68,12 @@ class TelaRosto extends StatelessWidget {
           listenable: Listenable.merge([
             robo.estado,
             robo.emocao,
-            robo.legenda,
             robo.esperandoNome,
           ]),
           builder: (context, _) => Rosto(
             estado: robo.estado.value,
             emocao: robo.emocao.value,
             nivelVoz: robo.nivelVoz,
-            legenda: robo.legenda.value,
             esperandoNome: robo.esperandoNome.value,
           ),
         ),

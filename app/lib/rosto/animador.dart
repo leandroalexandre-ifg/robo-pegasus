@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 
@@ -26,9 +25,6 @@ class AnimadorRosto extends ChangeNotifier {
 
   /// Expressão atual, a caminho de [Expressao.para] do estado e da emoção.
   Expressao expressao = Expressao.para(EstadoRosto.desconectado, Emocao.neutro);
-
-  /// Cor dos traços, a caminho da cor do estado.
-  Color cor = EstadoRosto.desconectado.cor;
 
   /// Pálpebras numa piscada: 0 abertas, 1 fechadas.
   double piscada = 0;
@@ -107,7 +103,6 @@ class AnimadorRosto extends ChangeNotifier {
     dt = min(dt, 0.1); // depois de uma pausa, não pular
     tempo += dt;
     expressao = Expressao.lerp(expressao, _alvo, _passo(dt, 0.15));
-    cor = Color.lerp(cor, _estado.cor, _passo(dt, 0.25))!;
     final alvoSinal = esperandoNome && _estado == EstadoRosto.ocioso ? 1 : 0;
     sinalNome += (alvoSinal - sinalNome) * _passo(dt, 0.4);
     _animarDespertar();

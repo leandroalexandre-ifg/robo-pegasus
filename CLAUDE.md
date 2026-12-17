@@ -163,10 +163,10 @@ Regras do servidor:
 
 **Estado: pronto (Fases 3 a 5).** Não tratar como pendência:
 
-- Rosto animado completo em `app/lib/rosto/` (estados, emoções, boca pelo RMS, piscar).
+- Rosto animado completo em `app/lib/rosto/` (estados, emoções, boca pelo RMS, piscar). Desde 2026-12-16: só olhos e boca, sempre brancos (#FFFFFF, também o pontinho de espera do nome), sem nenhum texto na tela; estados e emoções mudam só a forma. Os avisos (sem permissão do microfone, queda da conexão ou token inválido, "Olhando…") ficam na linha de estado do topo da configuração (toque longo).
 - Modo palavra: escuta contínua em ocioso com meio-duplex, sinal discreto de "à espera do nome", rosto desperta ao ouvir o nome (commits `7c7b19e`, `9cb9343`, `2e87528`).
 - Mensagem `conversation` tratada (`conexao/protocolo.dart`, `robo.dart`): conversando com `timeout_ms` e esperando o nome mantêm o rosto atento (`c6b8617`, `715d20e`).
-- Visão sob demanda (`camera/olhos.dart`): a câmera frontal liga só num `camera_request` (pergunta como "o que eu estou fazendo?"), tira 1 a 3 fotos e desliga; o rodapé mostra "Olhando…". Nunca para despertar o robô nem para reconhecer pessoas.
+- Visão sob demanda (`camera/olhos.dart`): a câmera frontal liga só num `camera_request` (pergunta como "o que eu estou fazendo?"), tira 1 a 3 fotos e desliga; "Olhando…" aparece só na linha de estado da configuração. Nunca para despertar o robô nem para reconhecer pessoas.
 - wss:// com a CA interna do Caddy embutida; fechamentos 4009 e 4001 não reconectam sozinhos, 4013 espera mais (`3b1831e`, `ee5f61e`, `a46ec36`).
 
 Pacotes previstos: `web_socket_channel`, `record`, `flutter_pcm_sound` (ou `flutter_sound`), `audio_session`, `rive`, `flutter_riverpod`, `wakelock_plus`, `permission_handler`. Confirme a versão atual de cada um antes de adicionar.

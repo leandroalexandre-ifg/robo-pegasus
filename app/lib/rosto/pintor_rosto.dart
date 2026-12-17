@@ -8,8 +8,15 @@ import 'expressao.dart';
 
 /// Desenha o rosto (dois olhos e uma boca, com brilho) a partir do
 /// [AnimadorRosto]. Repinta a cada quadro do animador.
+///
+/// Olhos, boca e o sinal de espera do nome são sempre brancos ([cor]), em
+/// todos os estados e emoções,
+/// sobre o fundo preto da tela: estados e emoções mudam só a forma.
 class PintorRosto extends CustomPainter {
   PintorRosto(this.animador) : super(repaint: animador);
+
+  /// Cor dos olhos e da boca.
+  static const cor = Color(0xFFFFFFFF);
 
   final AnimadorRosto animador;
 
@@ -17,8 +24,8 @@ class PintorRosto extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final a = animador;
     final x = a.expressao;
-    // Escala do rosto: deixa margem para a boca aberta e para a legenda,
-    // em paisagem e em retrato. Um pouco acima do centro da tela.
+    // Escala do rosto: deixa margem para a boca aberta, em paisagem e em
+    // retrato. Um pouco acima do centro da tela.
     final s = min(size.width * 0.8, size.height * 1.3);
     final centro = size.center(Offset.zero) - Offset(0, 0.03 * s);
 
@@ -31,7 +38,6 @@ class PintorRosto extends CustomPainter {
     final olharY = (x.olharY + a.olharY).clamp(-1.0, 1.0);
     final desvio = Offset(olharX * 0.07 * s, olharY * 0.05 * s);
 
-    final cor = Color.lerp(a.cor, const Color(0xFFFFFFFF), 0.2)!;
     final brilho = Paint()
       ..color = cor.withValues(alpha: 0.5)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.025);
@@ -74,15 +80,15 @@ class PintorRosto extends CustomPainter {
     _sinalNome(canvas, size, centro, s);
   }
 
-  /// Sinal discreto de "ouvindo à espera do nome": um pontinho verde abaixo
-  /// da boca, pulsando devagar, como a luz de um microfone ligado.
+  /// Sinal discreto de "ouvindo à espera do nome": um pontinho branco, como
+  /// o rosto, abaixo da boca, pulsando devagar como a luz de um microfone
+  /// ligado.
   void _sinalNome(Canvas canvas, Size size, Offset centro, double s) {
     final a = animador;
     if (a.sinalNome < 0.01) return;
     final pulso = 0.5 + 0.5 * sin(a.tempo * 2 * pi / 2.4);
     final alfa = a.sinalNome * (0.3 + 0.35 * pulso);
     final ponto = centro + Offset(0, 0.36 * s);
-    final cor = EstadoRosto.ouvindo.cor;
     canvas
       ..drawCircle(
         ponto,
