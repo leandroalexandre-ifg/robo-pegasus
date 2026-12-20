@@ -64,7 +64,9 @@ def montar_pedido(caso: dict, config: Config, geracao: dict, modelo: str) -> dic
     if retorno := caso.get("retorno_ferramenta"):
         # Retorno injetado: a chamada já feita volta com o resultado, e a resposta vem
         # numa segunda requisição sem ferramentas, como no Pegasus.
-        chamadas = {0: {"id": "c1", "nome": retorno["nome"], "args": retorno.get("argumentos", "{}")}}
+        chamadas = {
+            0: {"id": "c1", "nome": retorno["nome"], "args": retorno.get("argumentos", "{}")}
+        }
         corpo["messages"] = mensagens + llm._resultado_das_chamadas(
             chamadas, {0: retorno["resultado"]}
         )
@@ -243,4 +245,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

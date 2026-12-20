@@ -69,7 +69,11 @@ def ler_prometheus(texto: str, nomes: tuple[str, ...] = METRICAS) -> dict[str, f
             continue
         rotulos = nome_rotulos[len(nome) :]
         # Sem o model_name e o engine (iguais em todas as linhas): fica o que distingue.
-        partes = [r for r in rotulos.strip("{}").split(",") if r and not r.startswith(("model_name", "engine"))]
+        partes = [
+            r
+            for r in rotulos.strip("{}").split(",")
+            if r and not r.startswith(("model_name", "engine"))
+        ]
         chave = nome + (f"{{{','.join(partes)}}}" if partes else "")
         try:
             valores[chave] = valores.get(chave, 0.0) + float(valor)

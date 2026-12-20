@@ -119,7 +119,9 @@ def sortear_triagem(
     escolhidos: dict[str, list[str]] = {}
     for bateria, spec in sorted(especificacao.items()):
         for estrato, n in sorted(spec.get("triagem", {}).items()):
-            ids = sorted(c["id"] for c in casos if c["bateria"] == bateria and c["estrato"] == estrato)
+            ids = sorted(
+                c["id"] for c in casos if c["bateria"] == bateria and c["estrato"] == estrato
+            )
             if len(ids) < n:
                 raise ValueError(f"{bateria}/{estrato}: {len(ids)} casos, a triagem pede {n}")
             escolhidos.setdefault(bateria, []).extend(sorted(sorteio.sample(ids, n)))

@@ -80,7 +80,11 @@ def processos_na_5090(executor: Executor) -> list[dict] | None:
     apareceu na listagem."""
     try:
         _, gpus = executor(
-            ["nvidia-smi", "--query-gpu=uuid,name,memory.used,memory.total", "--format=csv,noheader"],
+            [
+                "nvidia-smi",
+                "--query-gpu=uuid,name,memory.used,memory.total",
+                "--format=csv,noheader",
+            ],
             LIMITE_NVIDIA_S,
         )
         _, apps = executor(

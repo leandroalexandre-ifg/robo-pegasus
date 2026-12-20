@@ -136,7 +136,11 @@ def test_chamadas_extraidas_e_chamada_no_texto(tmp_path):
                 }
             ]
         },
-        {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'pr": "2+2"}'}}]}}]},
+        {
+            "choices": [
+                {"delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'pr": "2+2"}'}}]}}
+            ]
+        },
         {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]},
     )
     escapou = _texto("<function=calcular><parameter=expr>2+2</parameter></function>")
@@ -146,7 +150,15 @@ def test_chamadas_extraidas_e_chamada_no_texto(tmp_path):
     ]
     condicoes = {"A1": {"geracao": {}, "seeds": [1]}}
     a, b = asyncio.run(
-        bi.rodar(casos, "A1", "http://x/v1", tmp_path / "s.jsonl", CONFIG, _transporte([chamada, escapou], []), condicoes)
+        bi.rodar(
+            casos,
+            "A1",
+            "http://x/v1",
+            tmp_path / "s.jsonl",
+            CONFIG,
+            _transporte([chamada, escapou], []),
+            condicoes,
+        )
     )
     assert a.chamadas == [{"nome": "calcular", "argumentos": '{"expr": "2+2"}'}]
     assert a.finish_reason == "tool_calls" and not a.chamada_no_texto
@@ -158,8 +170,13 @@ def test_erro_http_fica_registrado(tmp_path):
     condicoes = {"A1": {"geracao": {}, "seeds": [1]}}
     (r,) = asyncio.run(
         bi.rodar(
-            casos, "A1", "http://x/v1", tmp_path / "s.jsonl", CONFIG,
-            _transporte([httpx.Response(500)], []), condicoes,
+            casos,
+            "A1",
+            "http://x/v1",
+            tmp_path / "s.jsonl",
+            CONFIG,
+            _transporte([httpx.Response(500)], []),
+            condicoes,
         )
     )
     assert r.erro == "HTTPStatusError" and r.texto == ""

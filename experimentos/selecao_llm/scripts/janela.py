@@ -230,7 +230,9 @@ def pids_experimentais(amb: Ambiente, ler: Callable[[str], set[int]] | None = No
     for unidade in unidades_do_pegasus(amb.executor) or []:
         if not unidade.startswith(PREFIXO_INFERENCIA):
             continue
-        cgroup = _saida(amb, ["systemctl", "--user", "show", "-p", "ControlGroup", "--value", unidade])
+        cgroup = _saida(
+            amb, ["systemctl", "--user", "show", "-p", "ControlGroup", "--value", unidade]
+        )
         if cgroup:
             pids |= ler(cgroup)
     return pids
@@ -417,7 +419,11 @@ def executar_janela(
     guarda_s = int(duracao_min * 60 + FOLGA_GUARDA_S)
     script = [amb.python, "-m", "scripts.janela"]
     iniciar_unidade(
-        amb, f"{PREFIXO_SUPERVISAO}guarda", [*script, "restaurar", "--motivo", "guarda"], None, guarda_s
+        amb,
+        f"{PREFIXO_SUPERVISAO}guarda",
+        [*script, "restaurar", "--motivo", "guarda"],
+        None,
+        guarda_s,
     )
     iniciar_unidade(amb, f"{PREFIXO_SUPERVISAO}vigia", [*script, "vigia"])
     resultado_r6 = None

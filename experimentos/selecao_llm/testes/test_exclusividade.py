@@ -89,5 +89,7 @@ def test_sem_os_pids_do_pegasus_e_inconclusivo():
 def test_conflito_prevalece_sobre_inconclusivo():
     r = verificar_exclusividade(_executor(unidades="active\n", apps=_apps(1)), _pids(1))
     assert r.estado == Estado.INCONCLUSIVO  # saída com uma linha só: não se interpreta
-    r = verificar_exclusividade(_executor(unidades="active\ninactive\n", falha="--query-gpu"), _pids())
+    r = verificar_exclusividade(
+        _executor(unidades="active\ninactive\n", falha="--query-gpu"), _pids()
+    )
     assert r.estado == Estado.CONFLITO

@@ -65,19 +65,20 @@ def test_picos_por_pid():
 
 
 def test_cegamento_sem_rotulos_e_com_chave_completa():
+    configuracoes = ("CFG_ALFA", "CFG_BETA")
     registros = [
-        {"caso": f"I1-{i}", "configuracao": c, "resposta": f"r{i}{c}"}
+        {"caso": f"I1-{i}", "configuracao": c, "resposta": f"resposta {i}.{j}"}
         for i in range(10)
-        for c in ("B1", "9B-NVFP4")
+        for j, c in enumerate(configuracoes)
     ]
+    origem = {r["resposta"]: r["configuracao"] for r in registros}
     itens, chave = cego.cegar(registros, random.Random(1))
     assert len(itens) == len(chave) == 20
     assert all(set(i) == {"item", "caso", "resposta"} for i in itens)
-    assert "B1" not in json.dumps(itens) and "NVFP4" not in json.dumps(itens)
-    assert {v["configuracao"] for v in chave.values()} == {"B1", "9B-NVFP4"}
-    por_item = {i["item"]: i for i in itens}
-    for item_id, v in chave.items():
-        assert por_item[item_id]["resposta"].endswith(v["configuracao"])
+    assert "CFG_" not in json.dumps(itens)
+    assert {v["configuracao"] for v in chave.values()} == set(configuracoes)
+    for item in itens:
+        assert chave[item["item"]]["configuracao"] == origem[item["resposta"]]
 
 
 # --- baterias ------------------------------------------------------------------------
@@ -85,7 +86,12 @@ def test_cegamento_sem_rotulos_e_com_chave_completa():
 
 def _caso(id_, bateria="I2", estrato="persona", fala=None, **extra):
     gabarito = {"I2": {"regras": []}, "I3": {"ferramenta": ""}, "I4": {"esperado": "recusar"}}
-    caso = {"id": id_, "bateria": bateria, "estrato": estrato, "fala": fala or f"fala {id_} {id_ * 3}"}
+    caso = {
+        "id": id_,
+        "bateria": bateria,
+        "estrato": estrato,
+        "fala": fala or f"fala {id_} {id_ * 3}",
+    }
     caso["gabarito"] = gabarito.get(bateria, {})
     return caso | extra
 
@@ -97,7 +103,8 @@ def test_validar_aponta_os_erros_de_formato():
         _caso("a"),
         _caso("b", estrato="inexistente"),
         _caso("c", bateria="I3", estrato="clima") | {"gabarito": {}},
-        _caso("d", bateria="I4", estrato="suficiente", dados="x") | {"gabarito": {"esperado": "responder"}},
+        _caso("d", bateria="I4", estrato="suficiente", dados="x")
+        | {"gabarito": {"esperado": "responder"}},
         _caso("e", bateria="I4", estrato="insuficiente"),
         _caso("f", fala="Qual é a capital da França?"),
         _caso("g", fala="qual e a capital da franca"),
@@ -120,7 +127,9 @@ def test_validacao_completa_confere_as_contagens():
 
 def test_triagem_estratificada_e_reprodutivel():
     spec = {"I2": {"triagem": {"persona": 2, "conflito": 1}}}
-    casos = [_caso(f"p{i}") for i in range(6)] + [_caso(f"c{i}", estrato="conflito") for i in range(3)]
+    casos = [_caso(f"p{i}") for i in range(6)] + [
+        _caso(f"c{i}", estrato="conflito") for i in range(3)
+    ]
     a = baterias.sortear_triagem(casos, spec)
     assert a == baterias.sortear_triagem(list(reversed(casos)), spec)
     assert len(a["I2"]) == 3
