@@ -203,6 +203,7 @@ def _flock(amb: Ambiente, nome: str, bloquear: bool = True):
 
 
 def escrever_atomico(caminho: Path, dados: dict) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
     temporario = caminho.with_name(f".{caminho.name}.{os.getpid()}.{threading.get_ident()}")
     with temporario.open("w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, indent=1)
