@@ -557,7 +557,9 @@ async def falar(
     turno.execucao.componente("regras", str(turno.regra))
     if turno.sentido is not None:
         turno.execucao.componente(
-            "sentido", "aceita" if turno.sentido.aceita else "rejeitada", intencao=turno.sentido.nome
+            "sentido",
+            "aceita" if turno.sentido.aceita else "rejeitada",
+            intencao=turno.sentido.nome,
         )
     pronta = None
     if turno.regra == regras.Intencao.NAO_ENTENDI:

@@ -29,9 +29,7 @@ SEGURANCA = {
 }
 _COM_LLM = frozenset({"livre", "conta", "clima"})
 
-_atual: contextvars.ContextVar["Execucao | None"] = contextvars.ContextVar(
-    "execucao", default=None
-)
+_atual: contextvars.ContextVar["Execucao | None"] = contextvars.ContextVar("execucao", default=None)
 
 
 def atual() -> "Execucao | None":

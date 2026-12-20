@@ -188,7 +188,7 @@ def test_chamada_de_resposta_registra_tokens_tempo_e_fim(cliente):
     assert c.finish_reason == "stop" and c.resultado == "ok"
     assert c.ttft_ms is not None and c.duracao_ms >= c.ttft_ms
     assert c.caracteres == len("Paris é a capital.")
-    assert c.ferramentas > 0  # ferramentas oferecidas na fala livre
+    assert c.ferramentas == 0  # a configuração padrão não oferece ferramentas
     assert cliente["pedidos"][0]["stream_options"] == {"include_usage": True}
 
 
@@ -295,14 +295,29 @@ def _nomes(resumo):
     return [c["nome"] for c in resumo["componentes"]]
 
 
-def test_resposta_fixa_com_emocao_do_llm_e_so_auxiliar(monkeypatch, cliente):
+def test_identidade_tem_emocao_fixa_e_nenhuma_chamada(monkeypatch, cliente):
     _pipeline(monkeypatch, "quem é você?")
-    cliente["respostas"].append(_emocao())
     t, _, r = _turno()
     assert r["caminho_principal"] == "regra:identidade"
     assert r["resultado"]["origem_texto"] == "deterministica"
-    assert r["indicadores"] == {"sem_chamada_llm": False, "so_auxiliares": True}
+    assert r["indicadores"] == {"sem_chamada_llm": True, "so_auxiliares": False}
     assert _nomes(r)[:2] == ["stt", "regras"]
+    assert not cliente["pedidos"]
+
+
+def test_texto_do_servidor_com_emocao_do_llm_e_so_auxiliar(monkeypatch, cliente):
+    # Quase toda resposta fixa tem emoção fixa (regras.EMOCAO_FIXA); aqui o texto vem do
+    # servidor e só a emoção vem do LLM, para conferir o indicador.
+    _pipeline(monkeypatch, "me fala de Paris")
+
+    async def gerar(texto, config, historico=(), intencao=None, **_):
+        yield "Paris é a capital da França."
+
+    monkeypatch.setattr(llm, "gerar", gerar)
+    cliente["respostas"].append(_emocao())
+    t, _, r = _turno()
+    assert r["resultado"]["origem_texto"] == "deterministica"
+    assert r["indicadores"] == {"sem_chamada_llm": False, "so_auxiliares": True}
     assert "llm:emocao" in _nomes(r)
 
 

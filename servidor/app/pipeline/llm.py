@@ -335,16 +335,19 @@ async def extrair_respostas(
     trocar uma resposta, e quem compara as respostas é o servidor (divergencia.py)."""
     cliente, modelo = await _preparar(config)
     medida = _medir("extracao")
-    resposta = await _medido(medida, cliente.chat.completions.create(
-        model=modelo,
-        messages=[
-            {"role": "system", "content": SISTEMA_EXTRACAO},
-            {"role": "user", "content": f"Pergunta: {pergunta}\nResultados:\n{resultados}"},
-        ],
-        max_tokens=150,
-        temperature=0,
-        extra_body=_SEM_RACIOCINIO | {"structured_outputs": {"json": _ESQUEMA_EXTRACAO}},
-    ))
+    resposta = await _medido(
+        medida,
+        cliente.chat.completions.create(
+            model=modelo,
+            messages=[
+                {"role": "system", "content": SISTEMA_EXTRACAO},
+                {"role": "user", "content": f"Pergunta: {pergunta}\nResultados:\n{resultados}"},
+            ],
+            max_tokens=150,
+            temperature=0,
+            extra_body=_SEM_RACIOCINIO | {"structured_outputs": {"json": _ESQUEMA_EXTRACAO}},
+        ),
+    )
     dados = ferramentas_rede._argumentos(resposta.choices[0].message.content or "")
     respostas = []
     for item in dados.get("respostas") or []:
@@ -610,7 +613,9 @@ async def _olhar(
     cliente, modelo = await _preparar(config)
     mensagens = _mensagens("", _sistema(config), historico)
     mensagens[-1]["content"] = visao.conteudo(_fala_atual(texto_usuario, config), imagens)
-    async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config, finalidade="visao")):
+    async for pedaco in _texto_limpo(
+        _fluxo(cliente, modelo, mensagens, config, finalidade="visao")
+    ):
         yield pedaco
 
 
@@ -880,18 +885,21 @@ async def escolher_emocao(
     emoção válida."""
     cliente, modelo = await _preparar(config)
     medida = _medir("emocao", 1)
-    resposta = await _medido(medida, cliente.chat.completions.create(
-        model=modelo,
-        # Sem o "[agora: …]": a emoção não depende dele, e o prompt menor pesa menos na
-        # GPU enquanto a fala é gerada ao mesmo tempo.
-        messages=_mensagens(texto_usuario, persona.prompt_sistema(config), historico),
-        tools=[FERRAMENTA],
-        tool_choice={"type": "function", "function": {"name": FERRAMENTA["function"]["name"]}},
-        # O Qwen3.8 escreve a chamada no formato XML: ~32 tokens.
-        max_tokens=64,
-        temperature=0.3,
-        extra_body=_SEM_RACIOCINIO,
-    ))
+    resposta = await _medido(
+        medida,
+        cliente.chat.completions.create(
+            model=modelo,
+            # Sem o "[agora: …]": a emoção não depende dele, e o prompt menor pesa menos na
+            # GPU enquanto a fala é gerada ao mesmo tempo.
+            messages=_mensagens(texto_usuario, persona.prompt_sistema(config), historico),
+            tools=[FERRAMENTA],
+            tool_choice={"type": "function", "function": {"name": FERRAMENTA["function"]["name"]}},
+            # O Qwen3.8 escreve a chamada no formato XML: ~32 tokens.
+            max_tokens=64,
+            temperature=0.3,
+            extra_body=_SEM_RACIOCINIO,
+        ),
+    )
     for chamada in resposta.choices[0].message.tool_calls or []:
         if emocao := emocao_da_chamada(chamada.function.name, chamada.function.arguments):
             return emocao
