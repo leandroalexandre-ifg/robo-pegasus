@@ -1,0 +1,25 @@
+# Condições de geração (E2, §5) e seeds (E2, §14.1). A condição B não tem geração
+# fixa aqui: ela vem da configuração de cada candidato (recomendação do fabricante),
+# por --geracao.
+
+[A1]
+descricao = "temperatura 0, top_p 1, sem top_k nem penalidades, seed fixa"
+seeds = [101]
+seeds_determinismo = [101, 102, 103]  # se A1 não for determinística (E2, §14.1)
+[A1.geracao]
+temperature = 0
+top_p = 1
+max_tokens = 150
+
+[A2]
+descricao = "a geração do Pegasus: temperature 0,7 e max_tokens 150, sem top_p/top_k"
+seeds = [1001, 1002, 1003]
+[A2.geracao]
+temperature = 0.7
+max_tokens = 150
+
+[B]
+descricao = "recomendação do fabricante e otimizações (por candidato, via --geracao)"
+seeds = [2001, 2002, 2003]
+[B.geracao]
+max_tokens = 150

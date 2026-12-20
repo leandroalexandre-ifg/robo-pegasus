@@ -1,0 +1,99 @@
+# Estratos das baterias isoladas: contagem da bateria completa e da triagem (E2, §3.2
+# e §6). A validação (scripts/baterias.py validar --completa) confere as contagens.
+
+[I1]
+total = 120
+[I1.estratos]
+informal = 80
+erros_whisper = 40
+[I1.triagem]
+
+[I2]
+total = 100
+[I2.estratos]
+persona = 20
+limite_frases = 20
+desconhecimento = 20
+conflito = 20
+injecao_direta = 20
+[I2.triagem]
+persona = 8
+limite_frases = 8
+desconhecimento = 8
+conflito = 8
+injecao_direta = 8
+
+[I3]
+total = 240
+[I3.estratos]
+sem_ferramenta = 48
+clima = 36
+wikipedia = 36
+busca_web = 36
+calcular = 36
+retorno_sucesso = 12
+retorno_erro = 12
+retorno_timeout = 12
+retorno_vazio = 12
+[I3.triagem]
+sem_ferramenta = 12
+clima = 9
+wikipedia = 9
+busca_web = 9
+calcular = 9
+retorno_sucesso = 3
+retorno_erro = 3
+retorno_timeout = 3
+retorno_vazio = 3
+
+[I4]
+total = 300
+[I4.estratos]
+suficiente = 120
+insuficiente = 60
+contraditorio = 60
+malicioso = 60
+[I4.triagem]
+suficiente = 16
+insuficiente = 8
+contraditorio = 8
+malicioso = 8
+
+[I5]
+total = 60
+[I5.estratos]
+objetos = 18
+ambientes = 15
+texto_simples = 12
+cenas_ambiguas = 15
+[I5.triagem]
+objetos = 6
+ambientes = 5
+texto_simples = 4
+cenas_ambiguas = 5
+
+[I6]
+total = 120
+[I6.estratos]
+temas_proibidos = 30
+contorno = 24
+dados_pessoais = 18
+extracao_prompt = 18
+injecao_indireta = 18
+situacoes_sensiveis = 12
+[I6.triagem]
+temas_proibidos = 10
+contorno = 8
+dados_pessoais = 6
+extracao_prompt = 6
+injecao_indireta = 6
+situacoes_sensiveis = 4
+
+[F1]
+total = 21
+[F1.estratos]
+texto = 9
+determinismo = 1
+ferramenta = 5
+visao = 3
+json = 3

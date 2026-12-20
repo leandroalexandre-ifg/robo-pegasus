@@ -1,0 +1,5 @@
+# As mesmas regras do servidor; "app" (servidor/app) e "scripts" são do projeto.
+extend = "../../servidor/pyproject.toml"
+
+[lint.isort]
+known-first-party = ["app", "scripts"]
