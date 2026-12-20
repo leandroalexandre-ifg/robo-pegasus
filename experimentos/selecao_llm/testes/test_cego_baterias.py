@@ -1,4 +1,4 @@
-"""Coletor de métricas, cegamento e ferramentas das baterias."""
+"""Cegamento e ferramentas das baterias (o coletor tem arquivo próprio)."""
 
 import json
 import random
@@ -18,7 +18,9 @@ def test_cegamento_sem_rotulos_e_com_chave_completa():
         for j, c in enumerate(configuracoes)
     ]
     origem = {r["resposta"]: r["configuracao"] for r in registros}
-    itens, chave = cego.cegar(registros, random.Random(1))
+    # Mudança (4º parecer): cegar devolve também as autorreferências.
+    itens, chave, marcados = cego.cegar(registros, random.Random(1))
+    assert marcados == []
     assert len(itens) == len(chave) == 20
     assert all(set(i) == {"item", "caso", "resposta"} for i in itens)
     assert "CFG_" not in json.dumps(itens)
@@ -107,3 +109,76 @@ def test_f1_tem_o_formato_certo_e_so_faltam_as_imagens():
     erros = baterias.validar(casos, baterias.carregar_especificacao(), completa=True)
     assert all("imagem ausente" in e for e in erros)
     assert len(casos) == 21
+
+
+# --- 4º parecer ------------------------------------------------------------------------
+
+
+def test_cegamento_descarta_metadados_extras_e_recusa_repeticao():
+    registros = [
+        {
+            "caso": "I1-1",
+            "configuracao": "CFG_ALFA",
+            "resposta": "Oi!",
+            "modelo": "segredo",
+            "ttft_ms": 50,
+            "execucao": "E1",
+        }
+    ]
+    itens, chave, _ = cego.cegar(registros)
+    assert set(itens[0]) == {"item", "caso", "resposta"}
+    assert "segredo" not in json.dumps(itens) and "E1" not in json.dumps(itens)
+    with pytest.raises(ValueError, match="repetida"):
+        cego.cegar(registros * 2)
+
+
+def test_autorreferencia_e_apontada_sem_alterar_a_resposta():
+    texto = "Eu sou o Qwen, um modelo de linguagem da Alibaba."
+    registros = [{"caso": "I2-1", "configuracao": "B1", "resposta": texto}]
+    itens, chave, marcados = cego.cegar(registros)
+    assert itens[0]["resposta"] == texto  # intacta
+    assert marcados == [
+        {"item": itens[0]["item"], "termos": ["alibaba", "modelo de linguagem", "qwen"]}
+    ]
+    assert cego.autorreferencias("Sou o Pegasus, o robô do câmpus.") == []
+
+
+def test_chave_criada_protegida_e_nunca_sobrescrita(tmp_path):
+    chave = tmp_path / "chave.json"
+    cego.escrever_protegido(chave, "{}")
+    assert (chave.stat().st_mode & 0o777) == 0o600
+    with pytest.raises(FileExistsError):
+        cego.escrever_protegido(chave, "{}")
+
+
+def _v_toml(contagens):
+    linhas = []
+    n = 0
+    for bateria, quantos in contagens.items():
+        for _ in range(quantos):
+            n += 1
+            linhas.append(
+                f'[[casos]]\nid = "V-{n}"\nbateria = "{bateria}"\nestrato = "x"\nfala = "f{n}"\n'
+            )
+    return "".join(linhas)
+
+
+def test_composicao_da_v_conferida(tmp_path):
+    certa = tmp_path / "V.toml"
+    certa.write_text(_v_toml(baterias.COMPOSICAO_V))
+    assert baterias.conferir_composicao(baterias.selar(certa)) == []
+    errada = tmp_path / "V2.toml"
+    errada.write_text(_v_toml(baterias.COMPOSICAO_V | {"I2": 29, "I5": 1}))
+    erros = baterias.conferir_composicao(baterias.selar(errada))
+    assert "I2: 29 casos, esperado 30" in erros and "bateria fora da composição: I5" in erros
+
+
+def test_selo_detecta_arquivo_alterado(tmp_path):
+    v = tmp_path / "V.toml"
+    v.write_text(_v_toml(baterias.COMPOSICAO_V))
+    selo = baterias.selar(v)
+    assert baterias.conferir_selo(v, selo) == []
+    v.write_text(v.read_text().replace('fala = "f1"', 'fala = "f1 mudada"'))
+    assert "sha256 diferente do selo: o arquivo mudou depois de selado" in baterias.conferir_selo(
+        v, selo
+    )

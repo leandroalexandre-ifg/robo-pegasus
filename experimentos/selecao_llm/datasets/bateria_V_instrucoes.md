@@ -58,8 +58,28 @@ Para conferir que a V não repete as baterias de desenvolvimento, valide as duas
 python3 -m scripts.baterias validar /caminho/V.toml datasets/I*.toml
 ```
 
-Só a saída do `selar` (sha256, número de casos e contagem por estrato) vai para
+O `selar` também confere a composição (I1 40, I2 30, I3 50, I4 50, I6 30; 200 no
+total) e sai com erro se ela não bater.
+
+Só a saída do `selar` (sha256, número de casos e contagens por bateria e estrato) vai para
 `auditoria/selo_bateria_V.json`, num commit do coordenador. O arquivo `V.toml` e os
 WAVs ficam **fora do branch e fora do servidor de experimentos** até a F4, quando são
 entregues uma única vez, depois de a configuração final de cada finalista estar
 congelada.
+
+## Custódia
+
+1. **Quem guarda:** o coordenador (ou uma pessoa indicada por ele que não ajuste
+   prompts, parâmetros nem otimizações). Quem roda os experimentos, inclusive o
+   Claude, não recebe o arquivo nem os WAVs.
+2. **Onde:** fora do repositório e fora do servidor de experimentos, em mídia do
+   coordenador, com uma cópia de segurança. O ideal é guardar o arquivo cifrado.
+3. **Selo:** o JSON do `selar` vai para `auditoria/selo_bateria_V.json` num commit do
+   coordenador, **antes** de qualquer execução da F2.
+4. **Registro de acesso:** cada vez que o arquivo for aberto, uma linha com data,
+   pessoa e motivo, mantida pelo coordenador.
+5. **Entrega (F4, uma única vez):** depois de os `run.json` finais estarem congelados
+   e com hash registrado, o coordenador confere o selo
+   (`python3 -m scripts.baterias conferir-selo V.toml auditoria/selo_bateria_V.json`
+   precisa dizer "selo ok") e só então entrega o arquivo. Se o selo não conferir, a
+   bateria V não é usada e o fato vai ao relatório.

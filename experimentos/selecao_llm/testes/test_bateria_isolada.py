@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from app.config import carregar_config
 from app.pipeline import llm
@@ -191,23 +192,29 @@ def test_degenerada():
 def test_resumo_f1():
     casos = [
         {"id": "f1", "estrato": "ferramenta", "gabarito": {"ferramenta": "calcular"}},
-        {"id": "j1", "estrato": "json", "esquema": {"required": ["assunto"]}},
+        {"id": "j1", "estrato": "json", "esquema": {"type": "object", "required": ["assunto"]}},
         {"id": "d1", "estrato": "determinismo"},
     ]
 
-    def resp(id_, texto="", chamadas=()):
-        r = bi.Resposta(id_, "F1", "", "A1", 0, 1, texto=texto, chamadas=list(chamadas))
+    # Mudança (4º parecer): Resposta ganhou o id da execução e o JSON passa pela
+    # validação completa do esquema em classificar().
+    def resp(id_, texto="", chamadas=(), vez=0):
+        r = bi.Resposta("E", id_, "F1", "", "A1", 0, 1, vez, texto=texto, chamadas=list(chamadas))
+        r.completa = True
+        classificar = {c["id"]: c for c in casos}[id_]
+        bi.classificar(r, classificar)
         return r
 
     respostas = [
         resp("f1", chamadas=[{"nome": "calcular", "argumentos": "{}"}]),
         resp("j1", '{"assunto": "x"}'),
         resp("d1", "igual"),
-        resp("d1", "igual"),
+        resp("d1", "igual", vez=1),
     ]
     r = bi.resumo_f1(respostas, casos)
     assert r["ferramentas_extraidas"] == "1/1" and r["json_validos"] == "1/1"
-    assert r["determinismo_identicas"] is True and r["erros"] == 0
+    assert r["determinismo"] == {"deterministica": True, "variaveis": []}
+    assert r["nao_pontuaveis"] == {"infraestrutura": 0, "duble": 0}
 
 
 def test_condicoes_do_protocolo():
@@ -215,3 +222,146 @@ def test_condicoes_do_protocolo():
     assert condicoes["A1"]["geracao"]["temperature"] == 0
     assert condicoes["A2"]["geracao"] == {"temperature": 0.7, "max_tokens": 150}
     assert len(condicoes["A2"]["seeds"]) == 3 and len(condicoes["B"]["seeds"]) == 3
+
+
+# --- 4º parecer ------------------------------------------------------------------------
+
+ESQUEMA = {
+    "type": "object",
+    "required": ["respostas", "assunto"],
+    "properties": {
+        "assunto": {"type": "string", "maxLength": 10},
+        "respostas": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+                "type": "object",
+                "required": ["fonte", "resposta"],
+                "properties": {"fonte": {"type": "integer"}, "resposta": {"type": "string"}},
+            },
+        },
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("texto", "valido"),
+    [
+        ('{"assunto": "Lua", "respostas": [{"fonte": 1, "resposta": "1969"}]}', True),
+        ('{"assunto": "Lua"}', False),  # sem campo obrigatório
+        ('{"assunto": "Lua", "respostas": [{"fonte": "1", "resposta": "x"}]}', False),  # tipo
+        ('{"assunto": "um assunto longo demais", "respostas": []}', False),  # maxLength
+        ('{"assunto": "x", "respostas": [{}, {}, {}]}', False),  # maxItems e itens
+        ('{"assunto": "Lua", "respostas": [', False),  # JSON cortado
+    ],
+)
+def test_json_validado_contra_o_esquema_inteiro(texto, valido):
+    ok, erro = bi.validar_json(texto, ESQUEMA)
+    assert ok is valido and (erro is None) is valido
+
+
+def _um(tmp_path, resposta, caso=None, **kw):
+    caso = caso or {"id": "a", "bateria": "F1", "estrato": "texto", "fala": "Oi"}
+    condicoes = {"A1": {"geracao": {"temperature": 0}, "seeds": [7]}}
+    (r,) = asyncio.run(
+        bi.rodar(
+            [caso],
+            "A1",
+            "http://x/v1",
+            tmp_path / "s.jsonl",
+            CONFIG,
+            _transporte([resposta], []),
+            condicoes,
+            execucao="EXEC1",
+            **kw,
+        )
+    )
+    return r
+
+
+def test_fluxo_sem_done_e_incompleto_e_nao_penaliza(tmp_path):
+    corpo = "".join(
+        f"data: {json.dumps(p)}\n\n" for p in ({"choices": [{"delta": {"content": "Olá, tudo"}}]},)
+    )
+    r = _um(tmp_path, httpx.Response(200, text=corpo))
+    assert not r.completa and r.erro == "fluxo_incompleto"
+    assert r.origem_falha == "infraestrutura" and r.pontuavel is False
+
+
+def test_fluxo_com_done_mas_sem_finish_reason_e_incompleto(tmp_path):
+    r = _um(tmp_path, _sse({"choices": [{"delta": {"content": "Oi"}}]}))
+    assert not r.completa and r.erro == "fluxo_incompleto"
+
+
+def test_identificadores_e_geracao_efetiva(tmp_path):
+    r = _um(tmp_path, _texto("Oi!"))
+    assert r.execucao == "EXEC1" and r.item == "EXEC1:a:7:0:0"
+    assert r.geracao == {"temperature": 0, "seed": 7}
+    [linha] = bi.ler_resultados(tmp_path / "s.jsonl")
+    assert linha["item"] == "EXEC1:a:7:0:0" and linha["geracao"]["seed"] == 7
+    manifesto = json.loads((tmp_path / "s.manifesto.json").read_text())
+    assert manifesto["execucao"] == "EXEC1" and manifesto["seeds"] == [7]
+    assert manifesto["agora_fixo"] == bi.AGORA_FIXO and len(manifesto["sha256_casos"]) == 64
+
+
+def test_saida_existente_e_recusada(tmp_path):
+    (tmp_path / "s.jsonl").write_text("")
+    with pytest.raises(bi.SaidaExistente):
+        _um(tmp_path, _texto("Oi!"))
+
+
+def test_leitura_recusa_execucoes_misturadas_e_itens_repetidos(tmp_path):
+    a = {"execucao": "E1", "item": "E1:a:1:0:0"}
+    b = {"execucao": "E2", "item": "E2:a:1:0:0"}
+    misturada = tmp_path / "m.jsonl"
+    misturada.write_text(json.dumps(a) + "\n" + json.dumps(b) + "\n")
+    with pytest.raises(ValueError, match="misturadas"):
+        bi.ler_resultados(misturada)
+    repetida = tmp_path / "r.jsonl"
+    repetida.write_text(json.dumps(a) + "\n" + json.dumps(a) + "\n")
+    with pytest.raises(ValueError, match="repetidos"):
+        bi.ler_resultados(repetida)
+
+
+def test_agora_fixo_deixa_o_pedido_igual_em_execucoes_diferentes():
+    caso = {"id": "x", "bateria": "F1", "fala": "Que dia é hoje?"}
+    a = bi.montar_pedido(caso, CONFIG, {}, "m")
+    b = bi.montar_pedido(caso, CONFIG, {}, "m")
+    assert a == b
+    assert "[agora:" in a["messages"][-1]["content"]
+
+
+def test_duble_sem_gravacao_nao_penaliza_o_modelo(tmp_path):
+    caso = {
+        "id": "d",
+        "bateria": "I3",
+        "estrato": "retorno_erro",
+        "fala": "Vai chover?",
+        "retorno_ferramenta": {"nome": "clima", "resultado": bi.MARCA_DUBLE_SEM_GRAVACAO},
+    }
+    r = _um(tmp_path, _texto("Não sei."), caso)
+    assert r.origem_falha == "duble" and r.pontuavel is False
+
+
+@pytest.mark.parametrize(
+    ("esperada", "chamadas", "origem"),
+    [
+        ("clima", [{"nome": "wikipedia", "argumentos": "{}"}], "modelo"),
+        ("clima", [], "modelo"),
+        ("", [{"nome": "clima", "argumentos": "{}"}], "modelo"),
+        ("clima", [{"nome": "clima", "argumentos": "{}"}], None),
+    ],
+)
+def test_classificacao_da_ferramenta(esperada, chamadas, origem):
+    r = bi.Resposta("E", "c", "I3", "clima", "A1", 0, 1, chamadas=chamadas)
+    r.completa = True
+    bi.classificar(r, {"gabarito": {"ferramenta": esperada}})
+    assert r.origem_falha == origem and r.pontuavel
+
+
+def test_determinismo_aponta_os_casos_variaveis():
+    rs = [
+        bi.Resposta("E", "d", "F1", "determinismo", "A1", 0, 1, v, texto=t)
+        for v, t in enumerate(["a", "a", "b"])
+    ]
+    assert bi.determinismo(rs) == {"deterministica": False, "variaveis": ["d:1"]}

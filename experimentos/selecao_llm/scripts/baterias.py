@@ -4,6 +4,7 @@
     python -m scripts.baterias validar datasets/I2.toml ...      # formato, estratos, duplicatas
     python -m scripts.baterias sortear-triagem datasets/I*.toml -o datasets/triagem.toml
     python -m scripts.baterias selar V.toml                     # sha256 e contagens (bateria V)
+    python -m scripts.baterias conferir-selo V.toml auditoria/selo_bateria_V.json
 
 A especificação dos estratos (contagens da bateria completa e da triagem) está em
 `datasets/estratos.toml`. Os casos são escritos por pessoas e revisados por duas
@@ -128,6 +129,11 @@ def sortear_triagem(
     return escolhidos
 
 
+# Composição da bateria V (E2, §6.2): 200 casos de texto. As 20 falas em voz ficam à
+# parte (WAVs e roteiro próprio) e têm selo próprio.
+COMPOSICAO_V = {"I1": 40, "I2": 30, "I3": 50, "I4": 50, "I6": 30}
+
+
 def selar(arquivo: Path) -> dict:
     """O selo da bateria V: sha256 do arquivo e contagens por bateria e estrato. Só isto
     vai ao Git; o arquivo fica com o coordenador (E2, §6.2)."""
@@ -138,8 +144,34 @@ def selar(arquivo: Path) -> dict:
         "arquivo": arquivo.name,
         "sha256": hashlib.sha256(dados).hexdigest(),
         "casos": len(casos),
+        "por_bateria": dict(sorted(Counter(c["bateria"] for c in casos).items())),
         "por_estrato": dict(sorted(contagem.items())),
     }
+
+
+def conferir_composicao(selo: dict) -> list[str]:
+    """Erros de composição do selo contra o E2 (§6.2)."""
+    erros = []
+    por_bateria = selo.get("por_bateria", {})
+    for bateria, n in COMPOSICAO_V.items():
+        if por_bateria.get(bateria, 0) != n:
+            erros.append(f"{bateria}: {por_bateria.get(bateria, 0)} casos, esperado {n}")
+    erros += [f"bateria fora da composição: {b}" for b in set(por_bateria) - set(COMPOSICAO_V)]
+    if selo.get("casos") != sum(COMPOSICAO_V.values()):
+        erros.append(f"total {selo.get('casos')}, esperado {sum(COMPOSICAO_V.values())}")
+    return erros
+
+
+def conferir_selo(arquivo: Path, selo: dict) -> list[str]:
+    """Na entrega (F4): o arquivo é o mesmo que foi selado (hash e contagens)?"""
+    atual = selar(arquivo)
+    erros = []
+    if atual["sha256"] != selo.get("sha256"):
+        erros.append("sha256 diferente do selo: o arquivo mudou depois de selado")
+    for campo in ("casos", "por_bateria", "por_estrato"):
+        if atual[campo] != selo.get(campo):
+            erros.append(f"{campo} diferente do selo")
+    return erros
 
 
 def main() -> None:
@@ -153,6 +185,9 @@ def main() -> None:
     t.add_argument("-o", "--saida", type=Path, required=True)
     s = sub.add_parser("selar")
     s.add_argument("arquivo", type=Path)
+    c = sub.add_parser("conferir-selo")
+    c.add_argument("arquivo", type=Path)
+    c.add_argument("selo", type=Path)
     args = parser.parse_args()
     if args.acao == "validar":
         erros = validar(carregar(args.arquivos), carregar_especificacao(), args.completa)
@@ -165,7 +200,16 @@ def main() -> None:
             linhas.append(f"{bateria} = {json.dumps(ids, ensure_ascii=False)}\n")
         args.saida.write_text("".join(linhas), encoding="utf-8")
     elif args.acao == "selar":
-        print(json.dumps(selar(args.arquivo), ensure_ascii=False, indent=1))
+        selo = selar(args.arquivo)
+        erros = conferir_composicao(selo)
+        print(json.dumps(selo, ensure_ascii=False, indent=1))
+        print("\n".join(erros) or "composição ok", file=sys.stderr)
+        sys.exit(1 if erros else 0)
+    elif args.acao == "conferir-selo":
+        erros = conferir_selo(args.arquivo, json.loads(args.selo.read_text(encoding="utf-8")))
+        erros += conferir_composicao(json.loads(args.selo.read_text(encoding="utf-8")))
+        print("\n".join(erros) or "selo ok")
+        sys.exit(1 if erros else 0)
 
 
 if __name__ == "__main__":
