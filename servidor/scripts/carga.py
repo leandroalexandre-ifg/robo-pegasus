@@ -152,8 +152,25 @@ async def _esperar_fim_da_conversa(ws, conversa: dict, cliente: int) -> Evento:
     return Evento(cliente, "espera", resultado, ms, time.time())
 
 
-async def cliente(n: int, url: str, token: str, falas: dict, ate: float, eventos: list) -> None:
-    sorteio = random.Random(n)
+def pausa_entre_falas(sorteio: random.Random, intervalo_medio_s: float | None) -> float:
+    """Pausa entre as falas de um cliente: 1 a 4 s (padrão) ou, com `intervalo_medio_s`
+    (seleção do LLM, E2 §10), exponencial com essa média, como chegadas de Poisson."""
+    if intervalo_medio_s is None:
+        return sorteio.uniform(1, 4)
+    return sorteio.expovariate(1 / intervalo_medio_s)
+
+
+async def cliente(
+    n: int,
+    url: str,
+    token: str,
+    falas: dict,
+    ate: float,
+    eventos: list,
+    intervalo_medio_s: float | None = None,
+    semente: int = 0,
+) -> None:
+    sorteio = random.Random(semente * 1000 + n)
     async with connect(url, max_size=2**22) as ws:
         hello = {"type": "hello", "version": 1, "token": token, "device_id": f"carga-{n}"}
         await ws.send(json.dumps(hello))
@@ -184,7 +201,8 @@ async def cliente(n: int, url: str, token: str, falas: dict, ate: float, eventos
                         await asyncio.sleep(sorteio.uniform(0.5, 2))  # pausa dentro do prazo
                         pcm = sorteio.choice(falas[acao])
                         eventos.append(await _turno(ws, mic, pcm, acao, n, conversa))
-                await asyncio.sleep(sorteio.uniform(1, 4))  # pausa entre falas, mic aberto
+                # pausa entre falas, mic aberto
+                await asyncio.sleep(pausa_entre_falas(sorteio, intervalo_medio_s))
         finally:
             envio.cancel()
 
@@ -285,9 +303,24 @@ async def principal(args) -> dict:
     ate = inicio + args.minutos * 60
     eventos: list[Evento] = []
     gpu: list[dict] = []
+    # Sem --sem-gpu, a memória vem do nvidia-smi -i (que falha com a GPU0 com defeito);
+    # nos experimentos, o coletor da seleção do LLM amostra a GPU pelo UUID.
+    amostrador = [] if args.sem_gpu else [amostrar_gpu(args.gpu, ate, gpu)]
     await asyncio.gather(
-        amostrar_gpu(args.gpu, ate, gpu),
-        *(cliente(n, args.url, disponiveis[n], falas, ate, eventos) for n in range(args.clientes)),
+        *amostrador,
+        *(
+            cliente(
+                n,
+                args.url,
+                disponiveis[n],
+                falas,
+                ate,
+                eventos,
+                args.intervalo_medio,
+                args.semente,
+            )
+            for n in range(args.clientes)
+        ),
     )
     resumo = resumir(eventos, gpu, time.time() - inicio)
     args.saida.write_text(
@@ -308,6 +341,14 @@ def main() -> None:
     parser.add_argument("--gpu", type=int, default=1)
     parser.add_argument("--url", default=None)
     parser.add_argument("-o", "--saida", type=Path, default=Path("carga.json"))
+    parser.add_argument(
+        "--intervalo-medio",
+        type=float,
+        default=None,
+        help="média, em segundos, da pausa exponencial entre falas (padrão: 1 a 4 s)",
+    )
+    parser.add_argument("--semente", type=int, default=0, help="semente dos sorteios")
+    parser.add_argument("--sem-gpu", action="store_true", help="não amostrar a GPU")
     args = parser.parse_args()
     args.url = args.url or f"ws://127.0.0.1:{os.environ.get('PEGASUS_PORTA_API', '8100')}/ws"
     print(json.dumps(asyncio.run(principal(args)), ensure_ascii=False, indent=1))

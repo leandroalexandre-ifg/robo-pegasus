@@ -1,8 +1,10 @@
 """Cliente HTTP das ferramentas: um só por processo, com conexões reaproveitadas."""
 
+import os
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx
 
@@ -14,8 +16,13 @@ _transporte: httpx.AsyncBaseTransport | None = None  # testes trocam por um Mock
 
 
 def cliente() -> httpx.AsyncClient:
-    global _cliente
+    global _cliente, _transporte
     if _cliente is None:
+        if _transporte is None and (gravacoes := os.environ.get("PEGASUS_DUBLE_FERRAMENTAS")):
+            # Seleção do LLM: as ferramentas respondem com gravações (ferramentas/duble.py).
+            from app.ferramentas.duble import Duble
+
+            _transporte = Duble.do_arquivo(Path(gravacoes))
         _cliente = httpx.AsyncClient(
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             timeout=_LIMITE_PADRAO,
