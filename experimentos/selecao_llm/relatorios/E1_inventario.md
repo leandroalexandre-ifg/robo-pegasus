@@ -1,6 +1,7 @@
 # E1 — Inventário técnico dos modelos
 
-- **Revisão 2** (2026-12-20): responde ao parecer do auditor (itens E1.1 a E1.4). Revisão 1: commit `fb05fd0`.
+- **Revisão 3** (2026-12-20): corrige as conversões de unidades na análise do Qwen4 (P2.6) e confirma o Qwen4 e o Nemotron como exploratórios, sem instalação nesta campanha (P2.7).
+- **Revisões anteriores:** 2 (commit `516a7ba`; itens E1.1 a E1.4 do primeiro parecer) e 1 (commit `fb05fd0`).
 - **Data das consultas:** 2026-12-20. Todos os ids, revisões e issues foram reconferidos nesta revisão:
   - Hugging Face: `/api/models/<id>` (campo `sha`), `/api/models/<id>/commits/main`, `config.json`, `chat_template.jinja`, `README.md`;
   - GitHub: `gh api repos/vllm-project/vllm/issues/<n>`;
@@ -99,7 +100,7 @@ O `RadixArk/Qwen4-35B-A3B-NVFP4`, citado na seção 4, não foi reconferido nest
 
 **Saídas estruturadas:** no vLLM elas dependem do backend de gramática, não do modelo; serão verificadas em todos no E3. **Português:** nenhum card traz uma medida para pt-BR feita por nós. Os benchmarks dos cards são de terceiros e **não serão usados** como resultado.
 
-## 4. Candidatos exploratórios futuros (sem instalação autorizada)
+## 4. Candidatos exploratórios futuros (sem instalação nesta campanha)
 
 ### 4.1 Qwen4 35B-A3B
 
@@ -108,14 +109,14 @@ A exigência de um "checkpoint de até 25 GB" da revisão 1 foi **retirada**. A 
 | Aspecto | Evidência (fonte; data de consulta 2026-12-20) |
 | --- | --- |
 | Composição | 35B (3B ativos) + **20B de embeddings n-gram** (10 milhões de bigramas e trigramas, na camada 2) + 2B de MTP (card oficial) [F] |
-| Pesos residentes na VRAM | 39,7 GB em FP8 e 72,7 GB em BF16 (receita do vLLM). NVFP4 com especialistas em 4 bits: o PR **#72244** (aberto), numa RTX 5090 com o `RadixArk/Qwen4-35B-A3B-NVFP4`, mediu pico de **31.924 de 32.607 MiB**, incluindo KV fixado em 3,63 GiB, imagens de 4096×4096 e 16 pedidos. O PR **#71847** (aberto), com 32K de contexto, mediu pico de 29.636 a 30.044 MiB [F, medições de terceiros] |
+| Pesos residentes na VRAM | 39,7 GB em FP8 e 72,7 GB em BF16 (receita do vLLM). NVFP4 com especialistas em 4 bits: o PR **#72244** (aberto), numa RTX 5090 com o `RadixArk/Qwen4-35B-A3B-NVFP4`, mediu pico de **31.924 MiB (31,18 GiB) de 32.607 MiB (31,84 GiB)**, incluindo KV fixado em 3,63 GiB, imagens de 4096×4096 e 16 pedidos. O PR **#71847** (aberto), com 32K de contexto, mediu pico de 29.636 a 30.044 MiB (28,94 a 29,34 GiB) [F, medições de terceiros]. Os valores da receita (39,7 GB, 72,7 GB) são em GB decimal |
 | Embeddings na RAM (offload) | "N-gram table … offloaded to host RAM by default": 20,5 GB em FP8 ou 41 GB em BF16 (receita). No #72244, o `docker stats` mostrou **43 a 53 GiB** de RAM do host. O servidor tem 125 GiB (111 GiB disponíveis) [F] |
 | Offload seletivo | É o padrão da receita para a tabela n-gram. O efeito na latência por token não foi isolado por terceiros [NV] |
 | Latência (terceiros) | #71847: TTFT de ~2,45 s num prompt de 32.704 tokens frio, e de 139 ms com o prefixo em cache. #72244: decodificação de 211 tok/s em prosa e 290 tok/s em código, num stream, com o thinking desligado. Isso não substitui a medição local [F, terceiros] |
 | Runtime | Nenhum vLLM lançado. `Qwen4MoeForConditionalGeneration` entrou no `main` pelo PR **#71659** (merge em 2026-12-04) e não está nas tags v0.33.0 nem v0.35.0. Exige a imagem `vllm/vllm-openai:qwen4` ou um wheel nightly (o #72244 usou `0.35.0rc1.dev499`). Os comandos dos PRs usam **Docker** (o #71847 inclui `--privileged`) [F] |
 | Código remoto | tokenizador e processador próprios (`tokenization_qwen4.py`) e `--trust-remote-code`: **risco de executar código do repositório** [F] |
 | Estabilidade | #72239 (b12x quebra na subida com NVFP4 e MTP, no sm_120); #73914 e #72437 (saídas estruturadas no Qwen4, abertos) [F] |
-| Compatibilidade com o Pegasus | Com o pico de ~31,9 GiB do #72244, **não sobra lugar para o Whisper** (2.402 MiB) na mesma GPU. Com a configuração de 32K do #71847 (~29,6 GiB), sobram ~2,9 GiB, menos que o Whisper mais a margem de 768 MiB [E]. Seria preciso reduzir o KV ou o contexto, ou mover o Whisper |
+| Compatibilidade com o Pegasus | No pico do #72244 (31.924 MiB = 31,18 GiB, numa GPU de 32.607 MiB = 31,84 GiB), sobram **683 MiB**, menos que o Whisper sozinho (2.402 MiB) [cálculo sobre medição de terceiros]. Na configuração de 32K do #71847 (pico de 29.636 a 30.044 MiB = 28,94 a 29,34 GiB), sobram 2.563 a 2.971 MiB (2,50 a 2,90 GiB), menos que o Whisper mais a margem de 768 MiB (3.170 MiB = 3,10 GiB) [E]. Seria preciso reduzir o KV ou o contexto, ou tirar o Whisper da GPU (o que mudaria um requisito: estabilidade do Whisper, E2, §9) |
 | Parser | `--tool-call-parser qwen4 --reasoning-parser qwen4` (blog do Qwen4) [F] |
 
 **Proposta:** manter o Qwen4 como exploratório. A reconsideração depende de: (a) um vLLM **lançado** com suporte; (b) um teste de memória com Whisper e KV dimensionados pelos turnos reais (E2, seção 9); (c) parecer sobre o `trust-remote-code` e sobre o uso de Docker no servidor compartilhado.

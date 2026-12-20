@@ -1,7 +1,7 @@
 # E0 — Auditoria do estado atual
 
-- **Revisão 2** (2026-12-20): responde ao parecer do auditor sobre o Checkpoint A, itens E0.1 a E0.8. As mudanças estão em [../auditoria/resposta_parecer_A.md](../auditoria/resposta_parecer_A.md).
-- **Revisão 1:** commit `fb05fd0`.
+- **Revisão 3** (2026-12-20): responde ao segundo parecer do auditor (P2.1, P2.5 e P2.6) e à restrição absoluta sobre o SciTech Ear. A rastreabilidade está em [../auditoria/resposta_parecer_A.md](../auditoria/resposta_parecer_A.md).
+- **Revisões anteriores:** 2 (commit `516a7ba`) e 1 (commit `fb05fd0`).
 - Nada foi instalado, baixado ou alterado no servidor. Todas as consultas foram somente de leitura.
 - **Commit de referência do Pegasus:** `05558ce2d4eb883974521f5fb68479bf439a87c7` (2026-12-17). O servidor está nesse commit, sem modificações locais e sem diferenças com `origin/main`.
 
@@ -19,8 +19,7 @@ Somente leitura, por SSH no host `numbers`:
 | O quê | Comando (resumido) |
 | --- | --- |
 | GPU e processos | `nvidia-smi --query-gpu=…`, `nvidia-smi --query-compute-apps=…`, `ps -o user,etime,comm` |
-| Serviços | `systemctl --user is-active pegasus-llm pegasus-api pegasus-busca scitechear-api scitechear-worker`; `systemctl --user show … -p ActiveEnterTimestamp -p MainPID` |
-| Ollama | `curl 127.0.0.1:11434/api/ps` |
+| Serviços | `systemctl --user is-active pegasus-llm pegasus-api pegasus-busca scitechear-api scitechear-worker`; `systemctl --user show … -p ActiveEnterTimestamp -p MainPID` (só nas unidades do Pegasus) |
 | Versões | `importlib.metadata.version(...)` no `.venv` |
 | Configuração efetiva do vLLM | `journalctl --user -u pegasus-llm` (linha `non-default args`, memória, KV) |
 | Configuração efetiva da API | `journalctl --user -u pegasus-api` (a linha `pegasus: configuração`, que a API registra na subida, sem segredos: `config.resumo`) |
@@ -32,6 +31,27 @@ Somente leitura, por SSH no host `numbers`:
 | Unidades instaladas × repositório | `diff ~/.config/systemd/user/pegasus-*.service servidor/systemd/...` → iguais |
 | Disco | `df -h /data /`; `du -sh modelos ~/.cache/*` |
 | Testes | `pytest -q` no `.venv` do servidor |
+
+### 1.1 Restrição sobre o SciTech Ear e desvios anteriores
+
+**Restrição absoluta** (coordenador, 2026-12-20; prevalece sobre qualquer instrução anterior): o SciTech Ear está fora do escopo. Sobre ele, só são permitidos:
+- `systemctl --user is-active scitechear-api scitechear-worker`;
+- a ocupação da GPU pelo `nvidia-smi`.
+
+É proibido:
+- ler código, arquivos, configurações, bancos ou logs do SciTech;
+- consultar as APIs dele ou a do Ollama;
+- fazer buscas recursivas em diretórios que contenham arquivos dele;
+- alterar ou interferir nos serviços, unidades, contêineres, dependências, modelos ou processos dele.
+
+**Desvios ocorridos antes da restrição**, registrados por transparência e **não repetidos**:
+
+| # | Quando | O que foi feito | Por que extrapola | Efeito |
+| --- | --- | --- | --- | --- |
+| DV1 | revisão 1 (2026-12-20) | uma consulta HTTP de leitura ao endpoint de estado do Ollama (porta local do serviço), para saber se havia modelo carregado | consulta à API do Ollama, que serve ao SciTech | nenhuma resposta; nada alterado. O resultado ("não respondeu") foi retirado dos documentos |
+| DV2 | revisão 2 (2026-12-20) | uma busca recursiva por um número de porta em `/data/projects/leandro/`, para saber se o painel usava o vLLM. As pastas do SciTech foram filtradas só **na saída**, então o comando percorreu os arquivos delas | busca recursiva em diretórios com arquivos do SciTech | nenhum conteúdo do SciTech apareceu nem foi registrado; nada alterado |
+
+A partir desta revisão, todo procedimento sobre o SciTech se limita aos dois comandos permitidos, e nenhuma busca percorre diretórios que contenham arquivos dele.
 
 No Mac, também somente leitura: busca por referências ao vLLM do Pegasus no repositório do painel orçamentário (`~/Projetos/projetoIFG-em-Dados`), sem abrir arquivos `.env`.
 
@@ -54,7 +74,7 @@ Arquivos examinados:
 | GPU0 | `Unable to determine the device handle for GPU0: 0000:21:00.0: Unknown Error` (com defeito; não usar) |
 | Disco | `/data`: 407 GiB livres (74% em uso). `/`: **13 GiB livres** (87% em uso). `modelos/`: 40 GiB. Já ficam no `/`: `~/.cache/huggingface` (4,5 GiB), `~/.cache/uv` (1,9 GiB) e `~/.cache/vllm` (476 MiB) |
 | Uso da GPU (2026-12-20 20:52 UTC) | 17.613 MiB (17,20 GiB): `VLLM::EngineCore` (PID 2828858, 15.196 MiB = 14,84 GiB, no ar desde 2026-12-16 10:59 UTC) e API do Pegasus com o Whisper (PID 2934072, 2.402 MiB = 2,35 GiB, no ar desde 2026-12-17 23:34 UTC). 33 °C, 5,4 W em repouso |
-| SciTech Ear | `scitechear-api` e `scitechear-worker` **inativos**; o Ollama não respondeu em `:11434`. Nenhum processo do SciTech na GPU |
+| SciTech Ear | `scitechear-api` e `scitechear-worker` **inativos** (`systemctl --user is-active`). Na GPU, só os dois processos do Pegasus (`nvidia-smi`) |
 
 ## 3. Requisito operacional: exclusividade entre Pegasus e SciTech Ear
 
@@ -62,30 +82,33 @@ Arquivos examinados:
 
 **Pegasus e SciTech Ear nunca rodam ao mesmo tempo.** Com o Pegasus no ar, a RTX 5090 (31,84 GiB) é inteira dele e dos seus componentes (vLLM, Whisper e margem). A configuração de convivência com o Ollama, que levou o 9B a 0,45 da GPU, é **histórica** e deixa de ser uma restrição vigente. Ela continua sendo, porém, a configuração em produção até uma mudança autorizada (B0 no E2).
 
-### 3.2 Mecanismo de exclusão mútua proposto
+### 3.2 Proteção do lado do Pegasus (proposta só documental)
 
-Só documentado: **nada foi implementado nem alterado.**
+**Nada foi implementado nem alterado.** Toda proteção futura fica **exclusivamente do lado do Pegasus**. Nenhuma proposta pressupõe alteração, integração ou adesão do SciTech Ear.
 
-Fatos que o desenho leva em conta [F]:
-- As unidades do Pegasus e do SciTech (`scitechear-api`, `scitechear-worker`) são do mesmo usuário, no `systemd --user`.
-- O Ollama atende pela porta 11434 e carrega o modelo sob demanda. A unidade dele não foi verificada e pode ser de sistema [NV].
-- O Pegasus não pode alterar arquivos do SciTech.
+**Limitação declarada: o Pegasus não consegue garantir exclusão mútua bilateral.** Sem um mecanismo externo autorizado pelo coordenador (por exemplo, uma regra administrativa ou uma ferramenta de gerência da infraestrutura), o Pegasus só consegue:
+- **não subir** quando detecta conflito;
+- **cancelar a própria operação** quando um conflito aparece durante o uso.
 
-Camadas propostas, da mais simples à mais forte:
+Ele não consegue impedir que o SciTech Ear seja iniciado.
 
-1. **Trava compartilhada (`flock`).** Um arquivo de trava, por exemplo `/data/projects/leandro/.trava-gpu-5090`.
-   - Lado Pegasus: o `pegasus-llm` e o `pegasus-api` passam a subir por um invólucro que pega a trava sem esperar (`flock -n`) e a mantém enquanto o processo vive. Se a trava estiver ocupada, a subida falha com a mensagem "GPU reservada por outro projeto". É uma mudança só em arquivos do Pegasus.
-   - Lado SciTech: o mesmo invólucro nas unidades do SciTech. **Depende do responsável pelo SciTech**, porque não alteramos arquivos dele. Sem essa parte, a trava protege só o lado do Pegasus.
-2. **Verificação antes de subir** (`ExecStartPre=` no Pegasus e no `pegasus-ligar`, e antes de cada janela experimental). Recusa a subida se:
-   - `scitechear-api` ou `scitechear-worker` estiverem ativos;
-   - `GET :11434/api/ps` listar algum modelo carregado;
-   - o `nvidia-smi` mostrar na 5090 um processo fora dos PIDs do Pegasus.
+Verificações permitidas e as únicas usadas:
+- `systemctl --user is-active scitechear-api scitechear-worker` (as unidades já identificadas);
+- `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv` (listagem completa, por causa da GPU0) e `--query-gpu=index,memory.used,memory.total`.
 
-   Hoje o `pegasus-ligar` só confere a memória livre.
-3. **Vigia durante o uso.** Um temporizador do Pegasus, a cada 30 s, procura na 5090 processos que não são do Pegasus. Na produção, só registra o achado e avisa. Numa janela experimental, **aborta a medição** e marca a execução como inválida. Nunca encerra processos de outro projeto.
-4. **Responsabilidade:** quem garante a regra e quem autoriza cada janela é decisão do coordenador (Q1). O mecanismo só impede o erro acidental.
+**Camadas propostas, todas do lado do Pegasus:**
 
-Limitação: o Ollama pode carregar um modelo sob demanda se algum cliente o chamar. As camadas 2 e 3 detectam isso, mas só a camada 1, com a parte do lado SciTech, impede de fato.
+1. **Verificação antes de subir.** Um `ExecStartPre=` nas unidades `pegasus-llm` e `pegasus-api`, no `pegasus-ligar` e no início de cada janela experimental. Recusa a subida se:
+   - qualquer das duas unidades do SciTech estiver `active`;
+   - o `nvidia-smi` mostrar na 5090 um processo cujo PID não seja do Pegasus;
+   - a memória livre for menor que a necessária (como o `pegasus-ligar` já faz).
+2. **Vigia durante o uso.** Um temporizador do Pegasus, a cada 30 s, repete as duas verificações.
+   - Na produção, só registra e avisa o coordenador.
+   - Numa janela experimental, **cancela a operação experimental**: para só as unidades experimentais do Pegasus, invalida a execução e segue o procedimento de recuperação (E2, §4.3).
+   - **Nunca** encerra, reinicia ou altera processos de outro projeto.
+3. **Responsabilidade:** quem autoriza as janelas e garante a exclusividade do lado administrativo é o coordenador (Q1). Qualquer proposta de gerência compartilhada da infraestrutura fica só no papel até autorização expressa.
+
+**Risco residual:** o SciTech pode ser iniciado entre duas verificações. A vigia o detecta em até 30 s e cancela o experimento. Em produção, a convivência na mesma GPU pode faltar memória para um dos dois, e isso não pode ser evitado pelo lado do Pegasus.
 
 ## 4. Software [F]
 
@@ -154,7 +177,7 @@ Confirmada pela linha de configuração que a API registra na subida (2026-12-17
   - `docs/demonstracao.md:255` diz que "a caixa depende do túnel SSH para o vLLM do Pegasus";
   - um teste reproduz o formato de chamada de ferramenta do Qwen3.5 (`tests/test_perguntas.py:188-190`, "teste de 16/12/2026").
 - **No servidor:**
-  - nenhuma unidade do painel; nenhum outro projeto em `/data/projects/leandro` cita a porta 8101;
+  - nenhuma unidade do painel no `systemd --user`. A busca por outras referências à porta foi o desvio DV2, e o resultado dela **não é usado** como evidência;
   - as únicas conexões abertas para o vLLM são da API do Pegasus (PID 2934072, `ss -tnp`);
   - nos últimos 3 dias, o log do vLLM registra 793 `POST /v1/chat/completions`, 17.264 `POST /v1/completions` (aquecimento), 34.528 `POST /tokenize` (aquecimento) e 50.081 `GET /v1/models`;
   - **[H]** os 4 pedidos com 200 a 500 tokens gerados no histograma (o Pegasus limita a 150) podem ser do teste do painel de 16/12. Isso não foi confirmado.
@@ -191,10 +214,39 @@ O dimensionamento do KV pelos turnos reais (E2, seção 9) exige registrar os to
 - 1.657 turnos reais e 485 de teste, de 2026-11-12 a 2026-12-17.
 - **Correção da revisão 1.** A contagem "1.002 com LLM sem ferramenta, 326 com ferramenta, 329 determinísticos" **não é válida**. Ela foi deduzida da presença de `ms.llm_primeiro_token`, mas esse campo também aparece em turnos respondidos por regra (por exemplo, nos de `regra: "transparencia"`, com os mesmos valores dos outros campos). **O caminho executado não pode ser reconstruído dos registros atuais**, e por isso o E2 propõe instrumentá-lo.
 - Desde 2026-12-16, com o 9B e a visão, em 220 turnos reais:
-  - espera do VAD registrada (`ms.vad`) de 320 ms em todos;
-  - `fala_ate_primeiro_audio` (que **inclui** a espera do VAD, `app/sessao.py:713-715`) com mediana de ~720 ms e p95 de ~800 ms na maioria dos turnos;
+  - `fala_ate_primeiro_audio` (`app/sessao.py:713-715`) com mediana de ~720 ms e p95 de ~800 ms na maioria dos turnos;
   - nos turnos com visão, `fala_ate_resposta` com mediana de 3,4 s e p95 de 4,0 s (n = 20);
   - nos turnos sem nenhum campo de LLM (n = 21), p95 de 1,05 s, puxado por um STT de 791 ms.
+
+### 8.4 VAD: os 320 ms registrados e os 750 ms configurados [F]
+
+**A inconsistência está resolvida pela leitura do código do Pegasus.** Não são a mesma grandeza.
+
+- `vad_silencio_ms = 750` (log de configuração; `config.py:229`) é o silêncio que **encerra** a fala: o VAD só confirma o fim depois de 750 ms abaixo do limiar (`app/pipeline/vad.py:64,71`).
+- `vad_previa_ms = 300` (log de configuração; `config.py:230`) é a **prévia**. Com 300 ms de silêncio, a sessão já **começa o turno de forma especulativa**: transcrição, regras, LLM e voz rodam, mas o envio fica preso num portão (`_Portao`, `app/sessao.py:58-81,240-255`). O portão só abre quando o VAD confirma o fim (750 ms). Se a pessoa volta a falar antes, o turno é cancelado.
+- `ms.vad` é o silêncio **no instante em que o turno especulativo começou** (`turno.vad_s = vad.silencio_s`, `sessao.py:252`). Ele vale 320 ms porque o silêncio é contado em blocos de 20 ms (`vad.py:13`), e a primeira verificação que encontra ≥ 300 ms cai no bloco de 320 ms [I]. **Não é a espera do VAD.**
+- Os tempos `ms.*` contam a partir do início do turno especulativo (`turno.py:84-88`):
+  - `primeiro_audio`: áudio pronto, antes do portão (`turno.py:325`);
+  - `primeiro_envio`: envio ao tablet, depois do portão (`sessao.py:692`).
+- **Consequência:** `fala_ate_primeiro_audio = vad + primeiro_envio` é o tempo desde o início do silêncio final até o 1º envio. Ele inclui a espera até a confirmação do VAD.
+
+**Medição nos 220 turnos reais desde 2026-12-16 [M]:**
+- `primeiro_audio` (processamento): p50 151 ms, p90 311 ms, p95 512 ms, máximo 1.039 ms;
+- `primeiro_envio`: p50 406 ms, p95 551 ms;
+- em **197 de 220 turnos (90%)** o envio **esperou o portão** (diferença > 20 ms entre o áudio pronto e o envio). Ou seja, o processamento terminou antes da confirmação do VAD.
+
+**Implicação para o protocolo [I]:** na maioria dos turnos, a latência percebida é dominada pela confirmação do VAD (~750 ms de silêncio), um parâmetro de configuração independente do modelo. Diferenças entre modelos só aparecem na latência percebida quando o processamento passa de ~430 ms (750 − 320). Por isso o E2 separa as três grandezas da seção 8.5 e usa a **latência de processamento** como métrica comparativa, medindo a percebida diretamente, sem somar percentis.
+
+### 8.5 Três latências distintas
+
+| Grandeza | Definição | Medida hoje |
+| --- | --- | --- |
+| **Espera do detector de fala** | do fim real da fala até a confirmação do VAD (≈ `vad_silencio_ms`, mais a histerese e a granularidade de 20 ms) | não registrada diretamente; precisa da marca `t_confirmacao` (instrumentação, E2, §7) |
+| **Latência de processamento** | do início do turno especulativo (prévia) até o 1º áudio pronto (`ms.primeiro_audio`) e até o 1º áudio informativo pronto (`ms.resposta_primeiro_audio`) | sim |
+| **Latência percebida** | do fim real da fala até o 1º áudio **enviado** (`vad + primeiro_envio`) e, nos finalistas, até o 1º áudio **reproduzido** no tablet (log do app) | parcial: o envio sim; a reprodução só com o tablet |
+
+O "fim real da fala" é aproximado pelo `DetectorFala.fim` (início do silêncio final abaixo do limiar com histerese), o que o declara como aproximação. O p95 de ponta a ponta é **medido diretamente** em cada turno, nunca obtido somando percentis de componentes.
+
 - **Limitação:** os arquivos misturam o 27B (novembro) e o 9B, e os turnos antigos não têm o campo `regra`. Servem como ordem de grandeza, não como linha de base.
 
 ## 9. Limitações dos scripts de avaliação existentes [F, com interpretação]
@@ -232,7 +284,7 @@ As correções serão aplicadas num commit documental à parte, **fora deste bra
 
 ## 12. Riscos e condicionantes para as próximas etapas [I]
 
-1. **Exclusividade:** sem o mecanismo da seção 3.2, ela depende de procedimento manual. Antes de cada janela, a verificação da camada 2 é obrigatória.
+1. **Exclusividade:** o Pegasus não garante exclusão bilateral (seção 3.2). Antes de cada janela, a verificação da camada 1 (só `systemctl is-active` e `nvidia-smi`) é obrigatória. Com o SciTech em execução, a janela é abortada e o coordenador é avisado, sem nenhuma ação sobre o SciTech.
 2. **Uma GPU, um vLLM:** a GPU não comporta dois vLLMs grandes. As janelas experimentais desligam a produção, inclusive para as demonstrações do painel (seção 7).
 3. **Disco raiz:** o `/` tem 13 GiB livres e já recebe caches (Hugging Face, uv, vLLM). Os experimentos devem apontar `HF_HOME`, `VLLM_CACHE_ROOT`, `TRITON_CACHE_DIR`, `XDG_CACHE_HOME`, `UV_CACHE_DIR` e `TMPDIR` para `/data`.
 4. **Versões do vLLM:** candidatos que exigem um vLLM mais novo pedem um venv separado (Q4).

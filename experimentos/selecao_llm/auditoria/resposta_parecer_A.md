@@ -1,7 +1,8 @@
 # Resposta ao parecer do auditor sobre o Checkpoint A
 
 - **Parecer recebido sobre:** commit `fb05fd07ef195bd154aea607e159d31ef83bc88c`.
-- **Revisão documental:** 2026-12-20, branch `experimentos/selecao-llm`.
+- **Revisões documentais:** 2 (commit `516a7ba`, resposta ao primeiro parecer) e **3** (resposta ao segundo parecer, sobre o commit `516a7ba`, e à restrição absoluta sobre o SciTech Ear), ambas no branch `experimentos/selecao-llm` em 2026-12-20.
+- A primeira matriz abaixo é a do primeiro parecer, com as linhas E0.3, E0.6, Q1 e Q9 atualizadas na revisão 3. A segunda matriz é a do segundo parecer.
 - **Alterações:** somente documentais, em `experimentos/selecao_llm/`.
 - **Consultas:** somente de leitura, no servidor (logs, métricas, cache de modelos, conexões), no Hugging Face (API pública), no GitHub (`gh api`) e no repositório local do painel.
 - **Nada foi baixado, instalado, alterado ou interrompido.** Nenhum benchmark foi executado. O código funcional não foi tocado.
@@ -12,16 +13,16 @@
 - **Discordância:** justificativa técnica na linha correspondente.
 - **Pendente:** depende de decisão ou de etapa futura.
 
-## Matriz de rastreabilidade
+## Matriz 1: primeiro parecer (sobre `fb05fd0`)
 
 | Id | Solicitação do auditor | Resposta técnica | Alteração realizada | Arquivo e seção | Evidência | Status | Pendências |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | E0.1 | Formalizar a exclusividade Pegasus × SciTech como requisito definitivo | Registrada como determinação do coordenador de 2026-12-20 | seção nova | E0, §3.1 | determinação do coordenador | Atendido | — |
 | E0.2 | Não tratar a coexistência histórica como restrição vigente | A coexistência foi marcada como histórica; ela continua sendo a configuração **em produção** (B0) até uma mudança autorizada | §3.1; tabela de divergências (D7) | E0, §3.1 e §10 (D7) | `servidor/llm/qwen3.5-9b.env:9-15` | Atendido | correção do `CLAUDE.md` depois de autorizada |
-| E0.3 | Propor um mecanismo de exclusão mútua, só documentado | Quatro camadas: trava `flock` compartilhada; verificação antes de subir (`ExecStartPre`, `pegasus-ligar` e janelas); vigia durante o uso; responsabilidade do coordenador. Limitação: sem a adesão do lado SciTech, a trava protege só o Pegasus | seção nova | E0, §3.2 | `systemctl --user is-active scitechear-*` (as unidades são do mesmo usuário) | Atendido | Q1: responsável e adesão do responsável pelo SciTech |
+| E0.3 | Propor um mecanismo de exclusão mútua, só documentado | **Revisado na revisão 3:** só do lado do Pegasus (verificação antes de subir e vigia), com `systemctl is-active` e `nvidia-smi` apenas; sem trava compartilhada nem adesão do SciTech. Limitação declarada: o Pegasus não garante exclusão bilateral | seção reescrita | E0, §3.2 | `systemctl --user is-active` | Atendido (revisão 3) | Q1: responsável administrativo |
 | E0.4 | Confirmar o Whisper efetivo (modelo, precisão, dispositivo) sem expor segredos | Confirmado pela linha de configuração que a API registra na subida em vigor (2026-12-17 23:34:52 UTC; PID 2934072, o mesmo da GPU): `large-v3`, CUDA na 5090 por UUID, `int8_float16`. Revisão do modelo no cache: `edaa852e…` | seção reescrita | E0, §6 | `journalctl --user -u pegasus-api` (`pegasus: configuração`); `systemctl show -p MainPID` | Atendido | — |
 | E0.5 | Identificar a revisão exata do checkpoint carregado | **`b7b02b9b0e128b5961be3226ce85d71cd52a94a7`**. O vLLM subiu com `revision=main` em 2026-12-16, offline, e o `refs/main` do cache aponta para a `b7b02b9…` desde 2026-12-07. É o HEAD atual no HF ("Sync tokenizer/processor files", 2026-12-02). O perfil cita a `790f057` (divergência D5) | seção 5, item 14 | E0, §5 | `refs/main`, `stat` dos snapshots, `/api/models/…/commits/main` | Atendido | fixar `--revision` na produção (mudança funcional, para depois) |
-| E0.6 | Confirmar se o painel já depende do vLLM | É um **protótipo de demonstração** que usa o vLLM do Pegasus por túnel SSH: modelo padrão fixo no código e formato de ferramenta do `qwen3_coder`. No servidor, nenhuma unidade nem conexão permanente; as conexões abertas para a 8101 são só da API do Pegasus | seção nova | E0, §7 | `cliente.py:1-3`, `settings.py:186-191`, `demonstracao.md:255` do painel; `ss -tnp`; log do vLLM | Atendido parcialmente | o coordenador confirma que não há outro uso; os 4 pedidos com mais de 150 tokens gerados são atribuídos ao painel só como hipótese |
+| E0.6 | Confirmar se o painel já depende do vLLM | É um **protótipo de demonstração** que usa o vLLM do Pegasus por túnel SSH: modelo padrão fixo no código e formato de ferramenta do `qwen3_coder`. No servidor, nenhuma unidade do painel e só a API do Pegasus conectada à 8101 (`ss -tnp`). A busca recursiva da revisão 2 foi o desvio DV2 e não é usada como evidência | seção nova | E0, §7 | `cliente.py:1-3`, `settings.py:186-191`, `demonstracao.md:255` do painel; `ss -tnp`; log do vLLM | Atendido parcialmente | o coordenador confirma que não há outro uso; os 4 pedidos com mais de 150 tokens gerados são atribuídos ao painel só como hipótese |
 | E0.7 | Registrar as divergências documentais e propor correções | 10 divergências com a correção proposta, incluindo duas desta própria auditoria (D9, `PEGASUS_TOKENS`; D10, contagem por caminho inválida) | tabela reescrita | E0, §10 | linhas citadas em cada item | Atendido | aplicar as correções num commit separado, fora deste branch, depois de autorizadas |
 | E0.8 | Distinguir GB, GiB e MiB | Convenção declarada no início de cada documento; valores convertidos (ex.: 15.196 MiB = 14,84 GiB; GPU com 32.607 MiB = 31,84 GiB; `df` em GiB; HF em GB) | todos os documentos | E0, E1 e E2 (cabeçalhos) | — | Atendido | — |
 | E1.1 | 1ª rodada com o S5-nano; verificar visão, ferramentas, saída estruturada e instruções | Lista adotada. S5-nano: `vision_config` no `config.json`, template com imagem, projetor de visão nos GGUF, Apache-2.0, `qwen3_coder`, mesma classe do 9B; ferramentas e saída estruturada só afirmadas pelo fabricante. "Tool calling not supported" no card se refere a outros modelos das tabelas. Qualidade visual e aderência às instruções: experimentais (I2, I3, I5) | seção reescrita | E1, §3.1; E2, §3 | `config.json`, `chat_template.jinja` e README da revisão `70ca6db` | Atendido parcialmente | confirmação experimental no E3 e na F2; se falhar na visão, vira candidato textual |
@@ -40,7 +41,7 @@
 | E2.4.10 | Desenho da instrumentação antes de implementar; isolamento da API experimental; `PEGASUS_TOKENS` × `PEGASUS_TABLETS` | Desenho apresentado (campo `caminho` com 7 valores, `llm_pedidos` com `usage`, `t0_fala`, testes), não implementado. Isolamento: tablets experimentais em `PEGASUS_TABLETS`, `experimento.env` próprio, `XDG_STATE_HOME` separado, banco fictício ou cópia somente leitura, portas 8110 e 8111 locais, `PEGASUS_MAX_SESSOES=8` só no experimento. A divergência foi confirmada: `PEGASUS_TOKENS` é ignorado (`main.py:71-72`) | seções reescritas | E2, §4 e §7 | `config.py:15,84-85,237,246,253-256`; `seguranca.py:17-29` | Atendido | aprovação do desenho (Q8) |
 | E2.4.11 | Matriz: indisponíveis; sem visão; min-max igual; absolutos; eliminatórios | Indisponível → sem pontuação agregada (sem imputação); sem visão → visão = 0 e "candidato textual" num ranking à parte; min-max igual → 100; absolutos ao lado; painel de metas obrigatório | seção reescrita | E2, §16 | — | Atendido | — |
 | E2.4.12 | Estratégia progressiva; reestimar custos depois do E3; critérios de triagem prévios | Fases F1 a F4 com critérios fixados; custos por fase; opções de janela; orçamento de armazenamento; tempo humano | seções novas | E2, §3 e §17 | — | Atendido | reestimativa depois do E3 |
-| Q1 | Exclusividade: responsável e mecanismo | Mecanismo proposto | — | E0, §3.2 | — | Pendente | decisão do coordenador |
+| Q1 | Exclusividade: responsável e mecanismo | Proteção unilateral proposta; exclusão bilateral exige um mecanismo externo autorizado | — | E0, §3.2 | — | Pendente | decisão do coordenador |
 | Q2 | Janelas e impacto no painel | Três opções (noturna, fim de semana, diurna curta) e o impacto no painel | — | E2, §17 | — | Pendente | autorização administrativa |
 | Q3 | Lista de candidatos | Lista do parecer adotada | — | E1, §3; E2, §3 | — | Atendido | — |
 | Q4 | Venv isolado quando necessário | Não previsto nas rodadas 1 e 2; só para os exploratórios | — | E2, §17 | — | Pendente | autorização posterior |
@@ -48,9 +49,9 @@
 | Q6 | Avaliação humana com 2 avaliadores, de preferência 3 | 3 avaliadores (o 3º nas divergências e em 10% para calibração); α de Krippendorff | — | E2, §18 | — | Atendido parcialmente | nomes dos avaliadores; aceitar a ampliação de I3 e I4 |
 | Q7 | Imagens encenadas e autorizadas | Adotado | — | E2, §6 (I5) | — | Atendido | — |
 | Q8 | Instrumentação em commit separado; desenho antes | Desenho apresentado | — | E2, §7 | — | Pendente | aprovação do desenho |
-| Q9 (nova) | — | Coletar tokens por pedido na **produção** por um período, para dimensionar o KV com dados reais, e não só com as baterias | — | E2, §9 | — | Pendente | exige a instrumentação em produção, logo um merge autorizado |
+| Q9 | — | **Adiada** pelo segundo parecer (P2.10): a coleta de tokens fica só no ambiente experimental | — | E2, §7.1 e §9.2 | — | Adiada | autorização específica do coordenador |
 
-## Discordâncias e ressalvas fundamentadas
+## Discordâncias e ressalvas fundamentadas (revisão 2)
 
 1. **Meta do caminho determinístico (p95 ≤ 0,8 s).**
    - Com a métrica atual, que inclui a espera do VAD (`app/sessao.py:713-715`), os turnos sem LLM desde 2026-12-16 deram p95 de 1,05 s (n = 21, puxado por um STT de 791 ms) e mediana de 0,74 s.
@@ -65,3 +66,36 @@
 - **E2, §3 (revisão 1):** `PEGASUS_TOKENS` deveria ser `PEGASUS_TABLETS` (D9).
 - **E2, §13 (revisão 1):** "300" deveria ser **320**.
 - **E0 (revisão 1):** unidades misturadas (ex.: "15,2 GB" para 15.196 MiB).
+
+
+## Matriz 2: segundo parecer (sobre `516a7ba`), revisão 3
+
+| Id | Solicitação | Resposta técnica | Alteração | Arquivo e seção | Evidência | Status | Pendências |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| P2.1a | Aplicar as correções propostas sobre o SciTech | A consulta ao Ollama saiu dos procedimentos e das verificações; o resultado dela foi retirado; a trava compartilhada e a "adesão do SciTech" saíram de todos os documentos | E0, E2, checkpoint_A e esta matriz | E0, §1, §2, §3.2 e §12; E2, §4.2; checkpoint_A | — | Atendido | — |
+| P2.1b | Proteção só do lado do Pegasus; cancelar a operação experimental em caso de conflito | Verificação antes de subir e vigia, só com `systemctl is-active` e `nvidia-smi`; com conflito, a janela é cancelada antes de desligar a produção, ou o experimento é cancelado durante ela, parando só as unidades `pegasus-exp-*` | seções reescritas | E0, §3.2; E2, §4.2 e §4.3 (R5) | — | Atendido | — |
+| P2.1c | Registrar os desvios com transparência, sem reproduzi-los | Tabela DV1 (consulta ao Ollama) e DV2 (busca recursiva que percorreu pastas do SciTech), sem os comandos exatos; o resultado do DV2 não é usado como evidência | seção nova | E0, §1.1 e §7 | — | Atendido | — |
+| P2.1d | Declarar que não há exclusão mútua bilateral sem um mecanismo externo autorizado | Declarado | texto novo | E0, §3.2; E2, §4.2 e §20 | — | Atendido | — |
+| P2.2 | Instrumentação: caminho principal, componentes e resultado; as distinções pedidas | Objeto `execucao` com `caminho_principal`, `componentes` (cada chamada ao LLM com `auxiliar`, tokens e `finish_reason`), `resultado` (`origem_texto`, `modificado`, `falha` parcial ou total) e indicadores derivados para as seis distinções. Não implementado | seção reescrita | E2, §7.1 | `app/pipeline/turno.py` (onde se registra) | Atendido | aprovação do desenho (Q8) |
+| P2.3.1 | H1: procedimento de não inferioridade pareada; I2 e I3 | Escore restrito pareado (Nam; Tango), unilateral α = 0,025, limite inferior do IC de Tango > −3 pp; interseção-união entre I2 e I3; bootstrap agrupado se A1 não for determinística | seção reescrita | E2, §1 (H1) | — | Atendido | — |
+| P2.3.2 | H3 como equivalência ou não inferioridade com margem | Equivalência por TOST, ±3 pp, IC 90% de Tango em A1 e bootstrap agrupado em A2, também durante a carga | seção reescrita | E2, §1 (H3) | — | Atendido | — |
+| P2.3.3 | I3 = 240, I4 = 300; atualizar tudo | Estratos redistribuídos; limites recalculados exatamente (520 / 240 / 300 casos); custos e tempo humano refeitos | tabelas | E2, §6, §14.7 e §17 | Clopper-Pearson exato: 520/0 → 99,43%, 520/1 → 99,09%, 520/2 → 98,79%; 240/0 → 98,76%, 240/1 → 98,04%; 300/0 → 99,01%, 300/1 → 98,43% | Atendido | — |
+| P2.3.4 | Repetições, seeds, execuções, ordem, outliers, finalistas, multiplicidade | Tudo especificado | seções novas | E2, §14.1 a §14.6 e §3.4 | — | Atendido | — |
+| P2.4 | H4 como razão ≤ 1,10; procedimento, IC e indicador; controle dos marcadores no cache frio | R = mediana do TTFT (C3b) / mediana do TTFT (C3), aceita se o limite superior do IC 95% for ≤ 1,10; bootstrap por blocos alternados (≥ 4 por condição, ≥ 200 pedidos); marcador de 16 tokens fixos em todas as condições | seções reescritas | E2, §1 (H4) e §11 | — | Atendido | — |
+| P2.5 | Não degradação do determinístico; procedimento; 320 × 750; três latências; medida direta | **Resolvido pelo código:** 320 ms é o silêncio no início da prévia especulativa (`vad_previa_ms` = 300, em blocos de 20 ms); 750 ms é a confirmação. O envio espera o portão em 197 de 220 turnos, e o processamento tem p95 de 512 ms. Margem: candidato − B1 ≤ max(50 ms; 10%) no processamento determinístico e no STT, com uma sessão-sonda sob carga; teste pelo limite superior do IC 95% | seções novas | E0, §8.4 e §8.5; E2, §8 | `app/sessao.py:58-81,240-255,692,713-715`; `app/pipeline/turno.py:84-88,325`; `vad.py:13,64,71`; `config.py:229-230`; log de configuração (`vad_previa_ms: 300`, `vad_silencio_ms: 750`); `turnos.jsonl` desde 2026-12-16 | Atendido | — |
+| P2.6 | Dimensionamento de memória e KV; estabilidade do Whisper; GPU0 fora; unidades do Qwen4 | Componentes da memória (incluindo o estado das camadas lineares e o pico do Whisper), regra de orçamento que preserva o Whisper, demanda pelo uso real (simultaneidade por sessão, sobreposição temporal), critérios de capacidade e prova de estabilidade. Unidades do Qwen4 corrigidas: 31.924 MiB = 31,18 GiB e sobram 683 MiB; na configuração de 32K sobram 2.563 a 2.971 MiB, menos que os 3.170 MiB do Whisper mais a margem. Na revisão 2 estava "~31,9 GiB" | seções reescritas | E2, §9; E1, §4.1 | PRs #71847 e #72244 | Atendido | — |
+| P2.7 | I6 reduzida na F2; critérios; visão mínima; finalistas; Qwen4 e Nemotron só exploratórios | I6 com 40 casos em 6 estratos; reexecução das críticas no sistema integrado; 3 ou mais críticas → parecer por recorrência; visão apta com média ≥ 3,0 e ≥ B1 − 0,5 e zero inferências indevidas; regras de seleção dos finalistas | seções novas | E2, §3.2 e §3.4; E1, §4 | — | Atendido | — |
+| P2.8 | Energia medida × estimada; rateio como estimativa; custo do aquecimento contra uma execução sem ele | Medida só a da GPU inteira; tudo por pedido ou componente rotulado como estimativa por rateio de tempo; dois ensaios (ocioso e uso esparso) com blocos alternados | seção reescrita | E2, §15 | — | Atendido | — |
+| P2.9 | Procedimento de recuperação | R0 a R8: registro (hashes, sem ler o `pegasus.env`), preservação, falha de carga, OOM, interrupção (`trap` e homem morto), limpeza só das unidades `pegasus-exp-*`, restauração e verificação funcional; nada depende do SciTech. Não autorizado para execução | seção nova | E2, §4.3 | — | Atendido | — |
+| P2.10 | Adiar a Q9; tokens no ambiente experimental | Adiada; coleta pelas baterias integradas | textos | E2, §7.1 e §9.2 | — | Atendido | — |
+| P2.11 | Revisão 3 com a matriz atualizada; commit documental; push | Este documento | — | — | — | Atendido | — |
+
+## Discordâncias e ressalvas (revisão 3)
+
+1. **Métrica de latência na matriz (mudança justificada, não discordância).** A pontuação passa a usar a **latência de processamento** no lugar da percebida.
+   - Os dados mostram que, em 90% dos turnos, o envio espera a confirmação do VAD (E0, §8.4). Com isso, a latência percebida mede sobretudo um parâmetro de configuração e esconde as diferenças entre os modelos.
+   - A latência percebida continua medida diretamente e com metas operacionais por caminho (E2, §8.2), no painel de metas.
+2. **Critério de latência da F2 (900 ms de processamento).**
+   - É uma tradução aproximada da meta de 1,5 s percebidos: 900 + (750 − 320) ≈ 1,33 s, menos que 1,5 s.
+   - Ela é usada só como triagem. A verificação da meta é feita depois, por medição direta.
+3. **Mantida da revisão 2:** a meta de 0,8 s para o caminho determinístico fica como meta de engenharia, com a não degradação como critério de seleção (E2, §8.2 e §8.3). O segundo parecer aceitou a separação.
