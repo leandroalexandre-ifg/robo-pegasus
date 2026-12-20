@@ -565,9 +565,14 @@ class Sessao:
             await self._depois_da_resposta(turno)
         except asyncio.CancelledError:
             if portao is not None and not portao.aberto:
-                raise  # prévia cancelada: a pessoa voltou a falar; não houve turno
+                # Prévia cancelada: a pessoa voltou a falar; não houve turno. Com a
+                # instrumentação, o que chegou a executar (tokens inclusive) vai ao registro.
+                if self.config.instrumentacao:
+                    medidas = self._medidas(turno, duracao_s, "previa_cancelada")
+                    registro.registrar("previa_cancelada", **medidas)
+                raise
             self._lembrar(turno)
-            registro.registrar("interrompido", **self._medidas(turno, duracao_s))
+            registro.registrar("interrompido", **self._medidas(turno, duracao_s, "interrompido"))
             raise
         except Exception as e:
             if await _passou(portao):
@@ -575,7 +580,7 @@ class Sessao:
         else:
             self._lembrar(turno)
             tipo = "despedida" if turno.despedida else "turno" if turno.frases else "sem_fala"
-            registro.registrar(tipo, **self._medidas(turno, duracao_s))
+            registro.registrar(tipo, **self._medidas(turno, duracao_s, tipo))
         finally:
             self._agendar_esquecimento()
 
@@ -596,6 +601,8 @@ class Sessao:
     async def _despedir(self, turno: Turno, texto: str) -> AsyncIterator[BlocoAudio]:
         """Resposta fixa a uma despedida, sem o LLM e sem emoção."""
         turno.despedida = True
+        turno.execucao.regra_inicial = "despedida"
+        turno.execucao.origens.append("deterministica")
         self.esquecer("despedida")
         frase = DESPEDIDA_AGRADECIDA if ativacao.agradece(texto) else DESPEDIDA
         pcm, taxa = await asyncio.wait_for(
@@ -690,8 +697,7 @@ class Sessao:
             await self.enviar_audio(pcm[i : i + passo])
             if turno is not None:
                 turno.marcar("primeiro_envio")
-                if resposta:
-                    turno.marcar("resposta_primeiro_envio")
+                turno.marcar("resposta_primeiro_envio" if resposta else "intermediario_envio")
         await self.enviar_json({"type": "tts_end"})
         self._frase_aberta = False
 
@@ -704,7 +710,7 @@ class Sessao:
             await self.enviar_json({"type": "error", "message": mensagem})
             await self.mudar_estado(self.estado_livre())
 
-    def _medidas(self, turno: Turno, duracao_s: float) -> dict:
+    def _medidas(self, turno: Turno, duracao_s: float, tipo: str = "turno") -> dict:
         """Campos do registro do turno: tempos e contagens, nunca o texto."""
         ms = {k: round(v * 1000) for k, v in turno.tempos.items()}
         ms["tts_soma"] = round(turno.tts_s * 1000)
@@ -734,7 +740,18 @@ class Sessao:
             | ({"bloqueio": turno.bloqueio} if turno.bloqueio else {})
             | self._sentido(turno)
             | self._ferramentas(turno)
+            | self._execucao(turno, tipo, ms)
         )
+
+    def _execucao(self, turno: Turno, tipo: str, ms: dict) -> dict:
+        """Instrumentação da seleção do LLM (PEGASUS_INSTRUMENTACAO=1). Os tempos ficam
+        em `ms`: o turno começa na prévia (0); `confirmacao` é quando o VAD confirmou o
+        fim da fala (0 sem prévia)."""
+        if not self.config.instrumentacao:
+            return {}
+        ms["confirmacao"] = ms.get("liberado", 0)
+        resumo = turno.execucao.resumo(frases=len(turno.frases), tipo=tipo, reserva=turno.reserva)
+        return {"execucao": resumo}
 
     @staticmethod
     def _sentido(turno: Turno) -> dict:
@@ -760,5 +777,5 @@ class Sessao:
         return {"ferramentas": ferramentas}
 
     def _registrar_falha(self, turno: Turno, duracao_s: float, erro: BaseException) -> None:
-        dados = self._medidas(turno, duracao_s)
+        dados = self._medidas(turno, duracao_s, "falha")
         registro.registrar("falha", etapa=turno.etapa, erro=type(erro).__name__, **dados)

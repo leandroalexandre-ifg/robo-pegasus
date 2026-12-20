@@ -114,6 +114,10 @@ class Config:
     # hotwords do faster-whisper e redução de ruído antes do Whisper ("noisereduce").
     whisper_hotwords: str | None = None
     stt_ruido: str = ""
+    # Instrumentação da seleção do LLM (experimentos/selecao_llm, E2 §7.1), desligada por
+    # padrão: com PEGASUS_INSTRUMENTACAO=1, o turnos.jsonl ganha o objeto "execucao" e o
+    # tipo "previa_cancelada", e os pedidos em fluxo ao vLLM pedem o uso de tokens.
+    instrumentacao: bool = False
 
 
 # Vocabulário que o Whisper deve esperar (initial_prompt). Medido em 2026-12-09 com o
@@ -264,6 +268,7 @@ def carregar_config(ambiente: dict[str, str] | None = None) -> Config:
         campus_local=_campus_local(env.get("PEGASUS_CAMPUS_LOCAL", "")),
         whisper_hotwords=env.get("PEGASUS_WHISPER_HOTWORDS") or None,
         stt_ruido=_ruido(env.get("PEGASUS_STT_RUIDO", "")),
+        instrumentacao=env.get("PEGASUS_INSTRUMENTACAO", "0") == "1",
     )
 
 
@@ -317,6 +322,8 @@ def resumo_publico(config: Config) -> dict[str, object]:
         "whisper": f"{config.whisper_modelo}, {whisper}, {config.whisper_precisao}",
         "sentido": config.sentido_modelo or "desligado",
     }
+    if config.instrumentacao:
+        resumo["instrumentacao"] = "ligada"
     if config.emocao_modo == "paralelo":
         resumo["emocao_espera_ms"] = round(config.emocao_espera_s * 1000)
     return resumo

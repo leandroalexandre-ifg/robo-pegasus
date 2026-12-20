@@ -1294,3 +1294,63 @@ def test_nao_depois_de_outra_resposta_nao_encerra(escuta_continua, pipeline):
         segunda = _receber_ate_estado(ws, "ouvindo")
     assert segunda[-2] == CONVERSANDO
     assert len(pipeline["historicos"]) == 2
+
+
+# --- Instrumentação da seleção do LLM (PEGASUS_INSTRUMENTACAO=1) -----------------------
+
+
+@pytest.fixture
+def instrumentado(monkeypatch, pipeline):
+    monkeypatch.setenv("PEGASUS_INSTRUMENTACAO", "1")
+    with TestClient(main.app) as c:
+        yield c
+
+
+def test_instrumentacao_desligada_nao_muda_o_registro(cliente, pipeline):
+    with cliente.websocket_connect("/ws") as ws:
+        _conectar(ws)
+        _falar(ws)
+        _receber_ate_ocioso(ws)
+    [r] = _registros(pipeline)
+    assert "execucao" not in r and "confirmacao" not in r["ms"]
+
+
+def test_turno_instrumentado_tem_execucao_e_confirmacao(instrumentado, pipeline):
+    with instrumentado.websocket_connect("/ws") as ws:
+        _conectar(ws)
+        _falar(ws)
+        _receber_ate_ocioso(ws)
+    [r] = _registros(pipeline)
+    assert r["tipo"] == "turno"
+    assert r["ms"]["confirmacao"] == 0  # sem prévia, o turno começa já confirmado
+    e = r["execucao"]
+    assert e["caminho_principal"] == "livre"
+    assert e["resultado"]["origem_texto"] == "deterministica"  # o gerar falso não chama a API
+    assert [c["nome"] for c in e["componentes"]][:2] == ["stt", "regras"]
+
+
+def test_previa_cancelada_e_registrada_com_a_instrumentacao(instrumentado, pipeline, monkeypatch):
+    monkeypatch.setattr(sessao_mod, "DetectorFala", _DetectorRetoma)
+    _transcricoes(monkeypatch, "qual é a capital da França?")
+    with instrumentado.websocket_connect("/ws") as ws:
+        _conectar(ws)
+        _escutar(ws, 3.5)
+        _receber_ate_ocioso(ws)
+    tipos = [r["tipo"] for r in _registros(pipeline)]
+    assert tipos == ["previa_cancelada", "turno"]
+    cancelada = _registros(pipeline)[0]
+    assert "execucao" in cancelada and "primeiro_envio" not in cancelada["ms"]
+
+
+def test_interrupcao_instrumentada_marca_interrompido(instrumentado, pipeline):
+    pipeline["pedacos"] = ["Primeira frase. ", None, "Nunca chega."]
+    with instrumentado.websocket_connect("/ws") as ws:
+        _conectar(ws)
+        _falar(ws)
+        while (m := ws.receive()).get("text") is None or json.loads(m["text"])["type"] != "tts_end":
+            pass
+        ws.send_json({"type": "abort"})
+        assert ws.receive_json() == {"type": "state", "state": "ocioso"}
+    [r] = _registros(pipeline)
+    assert r["tipo"] == "interrompido"
+    assert r["execucao"]["resultado"]["interrompido"] is True

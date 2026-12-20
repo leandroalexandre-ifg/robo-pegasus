@@ -36,12 +36,19 @@ CAMPOS = frozenset(
         "teste",  # turno de um tablet de teste (bateria, teste-*): fora do resumo
         "captura",  # configuração de captura do microfone (hello), para comparar
         "confianca",  # confiança média da transcrição (avg_logprob), nunca o texto
+        # Instrumentação da seleção do LLM (PEGASUS_INSTRUMENTACAO=1): caminho,
+        # componentes executados (com tokens por chamada) e resultado; nunca texto.
+        "execucao",
     }
 )
 # Tablets dos clientes de teste (scripts.tokens): o "bateria" das baterias pelo
 # WebSocket e os "teste-*".
 TABLET_BATERIA = "bateria"
-TIPOS = frozenset({"turno", "sem_fala", "ativacao", "despedida", "falha", "interrompido"})
+TIPOS = frozenset(
+    # previa_cancelada: o turno especulativo começou e a pessoa voltou a falar antes da
+    # confirmação do VAD (só com PEGASUS_INSTRUMENTACAO=1).
+    {"turno", "sem_fala", "ativacao", "despedida", "falha", "interrompido", "previa_cancelada"}
+)
 
 # Resumo em memória para o /status: contagem por tipo e latências recentes (sem os
 # turnos de teste, contados à parte).

@@ -28,7 +28,7 @@ from app.ferramentas.agora import agora, hoje
 from app.ferramentas.atualidade import _normalizar
 from app.ferramentas.limpeza import envolver
 from app.persona import bloqueio, feriados, identidade, piadas
-from app.pipeline import regras, resumo, transparencia, visao
+from app.pipeline import execucao, regras, resumo, transparencia, visao
 from app.pipeline.emocao import FERRAMENTA, Emocao, cortar_marcacoes, emocao_da_chamada
 from app.pipeline.regras import Intencao
 
@@ -100,6 +100,7 @@ async def _fluxo(
     chamadas: dict[int, dict] | None = None,
     oferecidas: Sequence[dict] = (),
     obrigatoria: str | None = None,
+    finalidade: str = "resposta",
 ) -> AsyncIterator[str | Espera]:
     """Uma requisição em fluxo: devolve o texto e acumula em `chamadas` as chamadas
     das ferramentas `oferecidas`. Ao começar uma chamada de ferramenta de rede, devolve
@@ -112,23 +113,110 @@ async def _fluxo(
             escolha = {"type": "function", "function": {"name": obrigatoria}}
         ferramentas = {"tools": list(oferecidas), "tool_choice": escolha}
     extra = _SEM_RACIOCINIO
-    fluxo = await cliente.chat.completions.create(
-        model=modelo,
-        messages=mensagens,
-        **ferramentas,
-        max_tokens=config.llm_max_tokens,
-        temperature=config.llm_temperatura,
-        stream=True,
-        extra_body=extra,
-    )
+    if config.instrumentacao:
+        # O vLLM manda o uso de tokens num último pedaço, sem choices.
+        ferramentas["stream_options"] = {"include_usage": True}
+    medida = _medir(finalidade, len(oferecidas))
+    try:
+        fluxo = await cliente.chat.completions.create(
+            model=modelo,
+            messages=mensagens,
+            **ferramentas,
+            max_tokens=config.llm_max_tokens,
+            temperature=config.llm_temperatura,
+            stream=True,
+            extra_body=extra,
+        )
+        # aclosing: se o consumidor parar antes do fim, o fluxo (e a conexão) fecham já.
+        async with aclosing(_ler_fluxo(fluxo, chamadas, oferecidas, medida)) as itens:
+            async for item in itens:
+                yield item
+    except (GeneratorExit, asyncio.CancelledError):
+        if medida is not None:
+            medida.fim("cancelada")
+        raise
+    except Exception:
+        if medida is not None:
+            medida.fim("erro")
+            _falhou(f"llm:{finalidade}")
+        raise
+    else:
+        if medida is not None:
+            medida.fim("ok")
+
+
+def _medir(finalidade: str, ferramentas: int = 0) -> execucao.Chamada | None:
+    """Registra a chamada na Execucao do turno, se houver (instrumentação)."""
+    if (atual := execucao.atual()) is None:
+        return None
+    return atual.chamada(finalidade, ferramentas)
+
+
+def _falhou(componente: str) -> None:
+    if (atual := execucao.atual()) is not None:
+        atual.falhou(componente)
+
+
+def _componente(nome: str, resultado: str, **dados) -> None:
+    if (atual := execucao.atual()) is not None:
+        atual.componente(nome, resultado, **dados)
+
+
+def _descartar_texto() -> None:
+    """A segunda rodada começou a gerar, mas a fala é outra (consenso, divergência ou
+    desempate): o texto gerado não conta como texto do LLM entregue."""
+    if (atual := execucao.atual()) is not None:
+        for c in reversed(atual.chamadas):
+            if c.finalidade == "segunda_rodada":
+                c.caracteres = 0
+                break
+
+
+async def _medido(medida: execucao.Chamada | None, pedido):
+    """Espera um pedido sem fluxo, registrando o tempo, o uso e o resultado."""
+    try:
+        resposta = await pedido
+    except (GeneratorExit, asyncio.CancelledError):
+        if medida is not None:
+            medida.fim("cancelada")
+        raise
+    except Exception:
+        if medida is not None:
+            medida.fim("erro")
+        raise
+    if medida is not None:
+        medida.primeiro()
+        medida.uso(getattr(resposta, "usage", None))
+        if escolhas := getattr(resposta, "choices", None):
+            medida.finish_reason = getattr(escolhas[0], "finish_reason", None)
+        medida.fim("ok")
+    return resposta
+
+
+async def _ler_fluxo(
+    fluxo,
+    chamadas: dict[int, dict] | None,
+    oferecidas: Sequence[dict],
+    medida: execucao.Chamada | None,
+) -> AsyncIterator[str | Espera]:
     de_rede = {f["function"]["name"] for f in oferecidas} & set(ferramentas_rede.DE_REDE)
     avisadas: set[int] = set()
     # O async with fecha a conexão se o consumidor parar antes do fim.
     async with fluxo:
         async for pedaco in fluxo:
+            if medida is not None:
+                medida.uso(getattr(pedaco, "usage", None))
             if not pedaco.choices:
                 continue
-            delta = pedaco.choices[0].delta
+            escolha = pedaco.choices[0]
+            delta = escolha.delta
+            if medida is not None:
+                if getattr(escolha, "finish_reason", None):
+                    medida.finish_reason = escolha.finish_reason
+                if delta.content or getattr(delta, "tool_calls", None):
+                    medida.primeiro()
+                if delta.content and _TEM_TEXTO.search(delta.content):
+                    medida.caracteres += len(delta.content)
             if delta.content:
                 yield delta.content
             for tc in getattr(delta, "tool_calls", None) or []:
@@ -246,7 +334,8 @@ async def extrair_respostas(
     Wikipédia. A saída é JSON restrito ao esquema; um texto de página pode, no máximo,
     trocar uma resposta, e quem compara as respostas é o servidor (divergencia.py)."""
     cliente, modelo = await _preparar(config)
-    resposta = await cliente.chat.completions.create(
+    medida = _medir("extracao")
+    resposta = await _medido(medida, cliente.chat.completions.create(
         model=modelo,
         messages=[
             {"role": "system", "content": SISTEMA_EXTRACAO},
@@ -255,7 +344,7 @@ async def extrair_respostas(
         max_tokens=150,
         temperature=0,
         extra_body=_SEM_RACIOCINIO | {"structured_outputs": {"json": _ESQUEMA_EXTRACAO}},
-    )
+    ))
     dados = ferramentas_rede._argumentos(resposta.choices[0].message.content or "")
     respostas = []
     for item in dados.get("respostas") or []:
@@ -351,12 +440,14 @@ async def _depois_das_consultas(
     diz FALA_DIVERGENTE, sem afirmar nenhuma; se ela desempata, a fala recomeça só com
     os dados da Wikipédia."""
     comecou = False
-    fluxo = _fluxo(cliente, modelo, mensagens, config)
+    fluxo = _fluxo(cliente, modelo, mensagens, config, finalidade="segunda_rodada")
     async with aclosing(_texto_limpo(fluxo)) as pedacos:
         async for pedaco in pedacos:
             if not comecou and _TEM_TEXTO.search(pedaco):
                 comecou = True
                 veredito = await _veredito(conferencia, config)
+                if veredito is not None:
+                    _descartar_texto()  # a fala não é o texto desta rodada
                 if isinstance(veredito, Divergencia):
                     log.info("resultados da busca divergem; o robô não afirma nenhum")
                     yield veredito
@@ -519,7 +610,7 @@ async def _olhar(
     cliente, modelo = await _preparar(config)
     mensagens = _mensagens("", _sistema(config), historico)
     mensagens[-1]["content"] = visao.conteudo(_fala_atual(texto_usuario, config), imagens)
-    async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config)):
+    async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config, finalidade="visao")):
         yield pedaco
 
 
@@ -569,6 +660,7 @@ async def _do_campus(
     e os do IFG inteiro. Com "câmpus" sem nome reconhecido, ou sem câmpus nenhum e só
     fatos de um câmpus, o robô pergunta "De qual câmpus?": nunca usa os de outro."""
     if (frase := encaminhamento.resposta(texto_usuario)) is not None:
+        _componente("conhecimento", "encaminhamento")
         yield frase
         return
     simples = bloqueio.normalizar(texto_usuario)
@@ -577,6 +669,7 @@ async def _do_campus(
         unidade = campi.por_chave(config.campus_local)
     if unidade is None and _PALAVRA_CAMPUS.search(simples):
         log.info("base de conhecimento: câmpus sem nome reconhecido")
+        _componente("conhecimento", "pergunta_campus")
         yield campi.DE_QUAL
         return
     permitidos = frozenset({conhecimento.TODOS, unidade.chave}) if unidade else None
@@ -584,17 +677,21 @@ async def _do_campus(
     fatos = conhecimento.buscar(texto_usuario, k=3, minimo=minimo, campus=permitidos)
     if unidade is None and any(f.campus != conhecimento.TODOS for f in fatos):
         log.info("base de conhecimento: fatos de um câmpus, sem o câmpus da fala")
+        _componente("conhecimento", "pergunta_campus")
         yield campi.DE_QUAL
         return
     if unidade is not None and not fatos and not conhecimento.tem_campus(unidade.chave):
         log.info("base de conhecimento: nenhum fato da unidade pedida")
+        _componente("conhecimento", "sem_unidade")
         yield campi.sem_informacao(unidade)
         return
     if not fatos:
         log.info("base de conhecimento: nenhum fato para a fala")
+        _componente("conhecimento", "sem_fato")
         yield encaminhamento.frase("sem_fato")
         return
     log.info("base de conhecimento: %s", ", ".join(f.id for f in fatos))
+    _componente("conhecimento", "ok", fatos=[f.id for f in fatos])
     cliente, modelo = await _preparar(config)
     sistema, _ = _prompt_da_fala(config)
     dados = envolver("\n".join(f"- {f.texto}" for f in fatos))
@@ -769,7 +866,8 @@ async def gerar(
         # com tool_choice "none" o modelo ainda gera a chamada e o vLLM a descarta,
         # devolvendo texto vazio.
         mensagens += _resultado_das_chamadas(chamadas, {})
-        async for pedaco in _texto_limpo(_fluxo(cliente, modelo, mensagens, config)):
+        segunda = _fluxo(cliente, modelo, mensagens, config, finalidade="segunda_rodada")
+        async for pedaco in _texto_limpo(segunda):
             yield pedaco
 
 
@@ -781,7 +879,8 @@ async def escolher_emocao(
     tool_choice nomeado obriga a chamada; devolve None se a resposta não trouxer uma
     emoção válida."""
     cliente, modelo = await _preparar(config)
-    resposta = await cliente.chat.completions.create(
+    medida = _medir("emocao", 1)
+    resposta = await _medido(medida, cliente.chat.completions.create(
         model=modelo,
         # Sem o "[agora: …]": a emoção não depende dele, e o prompt menor pesa menos na
         # GPU enquanto a fala é gerada ao mesmo tempo.
@@ -792,7 +891,7 @@ async def escolher_emocao(
         max_tokens=64,
         temperature=0.3,
         extra_body=_SEM_RACIOCINIO,
-    )
+    ))
     for chamada in resposta.choices[0].message.tool_calls or []:
         if emocao := emocao_da_chamada(chamada.function.name, chamada.function.arguments):
             return emocao

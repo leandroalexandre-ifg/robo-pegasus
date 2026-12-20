@@ -17,8 +17,9 @@ from app import campi, persona
 from app.config import Config
 from app.ferramentas import Consulta, Divergencia, Espera
 from app.persona import bloqueio
-from app.pipeline import llm, regras, resumo, sentido, stt, tts
+from app.pipeline import execucao, llm, regras, resumo, sentido, stt, tts
 from app.pipeline.emocao import Emocao, limpar_para_voz
+from app.pipeline.execucao import Execucao
 from app.pipeline.frases import cortar_frases
 from app.pipeline.llm import Historico
 from app.pipeline.sentido import Resultado as ResultadoSentido
@@ -81,6 +82,9 @@ class Turno:
     campus: str = ""
     # A pergunta respondida: a fala ou, depois de "De qual câmpus?", a pergunta de antes.
     pergunta: str = field(default="", repr=False)
+    # O que executou no turno (instrumentação da seleção do LLM; vai ao registro só com
+    # PEGASUS_INSTRUMENTACAO=1).
+    execucao: Execucao = field(default_factory=Execucao, repr=False, compare=False)
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:
@@ -234,10 +238,16 @@ async def _pedacos_medidos(
         if isinstance(pedaco, bloqueio.Bloqueio):
             turno.bloqueio = pedaco.onde
             turno.regra = regras.Intencao.BLOQUEIO_TEMA
+            if pedaco.onde == "dados":
+                turno.execucao.componente("bloqueio_dados", "substituiu")
+                turno.execucao.modificar("bloqueio_dados")
             continue
         if isinstance(pedaco, Consulta):
             turno.consultas.append(pedaco)
             turno.marcar("ferramenta_fim")
+            turno.execucao.componente(
+                _componente_da_consulta(pedaco.nome), "ok" if pedaco.ok else "erro", ms=pedaco.ms
+            )
             continue
         if isinstance(pedaco, Divergencia):
             turno.divergencia = True
@@ -252,6 +262,18 @@ async def _pedacos_medidos(
     turno.marcar("llm_fim")
 
 
+# Consultas que não são ferramentas do LLM: dados locais montados pelo servidor.
+_DADOS_LOCAIS = ("transparencia_", "resumo_campus", "cursos")
+
+
+def _componente_da_consulta(nome: str) -> str:
+    if nome == "camera":
+        return "camera"
+    if nome.startswith(_DADOS_LOCAIS):
+        return f"dados:{nome}"
+    return f"ferramenta:{nome}"
+
+
 async def _emocao_medida(
     texto: str, config: Config, turno: Turno, historico: Historico
 ) -> Emocao | None:
@@ -259,17 +281,31 @@ async def _emocao_medida(
         emocao = await llm.escolher_emocao(texto, config, historico)
     except Exception as e:  # sem emoção o turno segue, com neutro
         log.warning("falha ao escolher a emoção: %s", e)
+        turno.execucao.componente("emocao", "erro")
         return None
     turno.marcar("emocao_llm")
+    if emocao is None:
+        turno.execucao.componente("emocao", "invalida")
     return emocao
 
 
 async def transcrever(audio: np.ndarray, config: Config, turno: Turno) -> str:
-    turno.texto_usuario = await asyncio.wait_for(
-        stt.transcrever(audio, config), config.stt_limite_s
-    )
+    try:
+        turno.texto_usuario = await asyncio.wait_for(
+            stt.transcrever(audio, config), config.stt_limite_s
+        )
+    except Exception:
+        turno.execucao.componente("stt", "erro")
+        turno.execucao.falhou("stt")
+        raise
     turno.confianca = getattr(turno.texto_usuario, "confianca", None)
     turno.marcar("stt")
+    resultado = "ok"
+    if not turno.texto_usuario:
+        resultado = "vazio"
+    elif turno.confianca is not None and turno.confianca < config.stt_confianca_min:
+        resultado = "confianca_baixa"
+    turno.execucao.componente("stt", resultado)
     return turno.texto_usuario
 
 
@@ -307,7 +343,12 @@ async def _produzir(
             if turno.lento
             else (tts.sintetizar(frase, config))
         )
-        pcm, taxa = await asyncio.wait_for(sintese, config.tts_limite_s)
+        try:
+            pcm, taxa = await asyncio.wait_for(sintese, config.tts_limite_s)
+        except Exception:
+            turno.execucao.componente("tts", "erro")
+            turno.execucao.falhou("tts")
+            raise
         turno.tts_s += time.perf_counter() - t
         return BlocoAudio(frase, pcm, taxa)
 
@@ -316,23 +357,33 @@ async def _produzir(
     falou = False
     esperou = False
 
-    async def por(bloco: BlocoAudio) -> None:
+    async def por(bloco: BlocoAudio, origem: str = "deterministica") -> None:
         nonlocal emocao_vista, falou
         if not emocao_vista:
             log.info("o LLM não chamou definir_emocao antes da fala; usando neutro")
             emocao_vista = True
             await fila.put(NEUTRO)
         turno.marcar("primeiro_audio")  # o primeiro áudio pronto; o envio é medido na sessão
-        if not bloco.espera:
+        if bloco.espera:
+            turno.marcar("intermediario_audio")  # "Deixa eu ver…"
+        else:
             falou = True
             turno.marcar("resposta_primeiro_audio")
+            turno.execucao.origens.append(origem)
         await fila.put(bloco)
+
+    filtradas = 0  # frases do LLM que passaram pelo filtro de saída
 
     def bloqueada(frase: str) -> bool:
         """Filtro de saída: palavrão ou tema proibido numa frase do LLM."""
+        nonlocal filtradas
         t = time.perf_counter()
         achou = bloqueio.saida(frase)
         turno.filtro_s += time.perf_counter() - t
+        filtradas += 1
+        if achou:
+            turno.execucao.componente("filtro_saida", "substituiu")
+            turno.execucao.modificar("filtro_saida")
         return achou
 
     limite = persona.frases_max(config)
@@ -355,7 +406,10 @@ async def _produzir(
                     continue
                 # A voz nunca lê marcações nem fontes; "Guiânia" vira "Goiânia" já no texto
                 # do tablet.
-                frase = corrigir_grafia(limpar_para_voz(item))
+                limpa = limpar_para_voz(item)
+                frase = corrigir_grafia(limpa)
+                if frase != limpa:
+                    turno.execucao.modificar("grafias")
                 if not frase:
                     # "Segundo a Wikipédia," sozinho (a 1ª frase corta na vírgula): a
                     # próxima frase começa com maiúscula.
@@ -376,12 +430,15 @@ async def _produzir(
                     turno.regra = regras.Intencao.BLOQUEIO_TEMA
                     await por(await sintetizar(bloqueio.frase("tema")))
                     return
-                await por(await sintetizar(frase))
+                origem = turno.execucao.origem_da_frase()
+                await por(await sintetizar(frase), origem)
                 if _FIM_DE_FRASE.search(frase):
                     ditas += 1
                     if ditas >= limite:
                         # Toda resposta tem no máximo `frases_max` frases: o resto é
                         # descartado e o aclosing interrompe o LLM.
+                        turno.execucao.componente("corte_frases", "limite")
+                        turno.execucao.modificar("corte_frases")
                         return
 
     try:
@@ -410,6 +467,8 @@ async def _produzir(
     except Exception as e:
         await fila.put(_Falha(e))
     else:
+        if filtradas and "filtro_saida" not in turno.execucao.modificado:
+            turno.execucao.componente("filtro_saida", "passou", frases=filtradas)
         await fila.put(_Fim())
 
 
@@ -430,6 +489,7 @@ async def falar(
 
     Com `conversa`, a memória vem dela (e não de `historico`), e as regras veem a
     última resposta e a última intenção."""
+    execucao.ativar(turno.execucao)  # as chamadas ao LLM deste turno se registram nela
     fila: asyncio.Queue = asyncio.Queue()
     pedido = None
     anterior = regra_anterior = ""
@@ -493,6 +553,12 @@ async def falar(
         # O Whisper não teve certeza: melhor pedir para repetir do que responder outra coisa.
         log.info("transcrição com confiança baixa (%.2f); pedindo para repetir", turno.confianca)
         turno.regra = regras.Intencao.NAO_ENTENDI
+    turno.execucao.regra_inicial = str(turno.regra)
+    turno.execucao.componente("regras", str(turno.regra))
+    if turno.sentido is not None:
+        turno.execucao.componente(
+            "sentido", "aceita" if turno.sentido.aceita else "rejeitada", intencao=turno.sentido.nome
+        )
     pronta = None
     if turno.regra == regras.Intencao.NAO_ENTENDI:
         pronta = FALA_NAO_ENTENDI
@@ -523,6 +589,7 @@ async def falar(
                 log.warning(
                     "emoção não chegou em %.0f ms; usando neutro", config.emocao_espera_s * 1000
                 )
+                turno.execucao.componente("emocao", "atrasada")
                 item = NEUTRO
             if isinstance(item, _Falha):
                 raise item.erro
@@ -530,7 +597,11 @@ async def falar(
                 terminou = True
             elif isinstance(item, Emocao):
                 if regra_inicial not in regras.EMOCAO_FIXA:  # a do LLM passa pela trava
-                    item = Emocao(regras.emocao_do_llm(item.nome, texto))
+                    travada = Emocao(regras.emocao_do_llm(item.nome, texto))
+                    if not turno.emocoes and item is not NEUTRO:  # não o neutro de reserva
+                        mudou = travada.nome != item.nome
+                        turno.execucao.componente("trava_emocao", "alterou" if mudou else "manteve")
+                    item = travada
                 if turno.emocoes:
                     log.info("emoção %s chegou depois do prazo; descartada", item.nome)
                 else:
