@@ -1,7 +1,7 @@
 # E0 — Auditoria do estado atual
 
-- **Revisão 3** (2026-12-20): responde ao segundo parecer do auditor (P2.1, P2.5 e P2.6) e à restrição absoluta sobre o SciTech Ear. A rastreabilidade está em [../auditoria/resposta_parecer_A.md](../auditoria/resposta_parecer_A.md).
-- **Revisões anteriores:** 2 (commit `516a7ba`) e 1 (commit `fb05fd0`).
+- **Revisão 4** (2026-12-20, ponto de controle A1): a §3.2 foi alinhada ao novo procedimento de restauração (terceiro parecer, P3.1). A rastreabilidade está em [../auditoria/resposta_parecer_A.md](../auditoria/resposta_parecer_A.md).
+- **Revisões anteriores:** 3 (commit `ab3d958`), 2 (commit `516a7ba`) e 1 (commit `fb05fd0`).
 - Nada foi instalado, baixado ou alterado no servidor. Todas as consultas foram somente de leitura.
 - **Commit de referência do Pegasus:** `05558ce2d4eb883974521f5fb68479bf439a87c7` (2026-12-17). O servidor está nesse commit, sem modificações locais e sem diferenças com `origin/main`.
 
@@ -101,10 +101,14 @@ Verificações permitidas e as únicas usadas:
 1. **Verificação antes de subir.** Um `ExecStartPre=` nas unidades `pegasus-llm` e `pegasus-api`, no `pegasus-ligar` e no início de cada janela experimental. Recusa a subida se:
    - qualquer das duas unidades do SciTech estiver `active`;
    - o `nvidia-smi` mostrar na 5090 um processo cujo PID não seja do Pegasus;
-   - a memória livre for menor que a necessária (como o `pegasus-ligar` já faz).
+   - a verificação não puder ser feita ou der resultado inconclusivo (erro, timeout, estado de transição como `activating`/`deactivating`, `failed`, UUID da 5090 ausente na listagem).
+
+   A falta de memória continua sendo verificada pelo `pegasus-ligar`, mas **memória livre suficiente nunca autoriza coexistência**. A definição exata é a função `verificar_exclusividade` (E2, §4.2).
 2. **Vigia durante o uso.** Um temporizador do Pegasus, a cada 30 s, repete as duas verificações.
    - Na produção, só registra e avisa o coordenador.
-   - Numa janela experimental, **cancela a operação experimental**: para só as unidades experimentais do Pegasus, invalida a execução e segue o procedimento de recuperação (E2, §4.3).
+   - Numa janela experimental, **cancela a operação experimental**: para só as unidades de inferência experimentais (`pegasus-exp-*`) e invalida a execução.
+   - **A restauração da produção** (E2, §4.3, R6), por qualquer caminho, inclusive o `trap` e o temporizador de segurança, só acontece depois de uma nova verificação com resultado livre, repetida logo depois da subida. Com conflito ou resultado inconclusivo, a produção **fica desligada**, o coordenador é avisado e não há nova tentativa automática.
+   - As unidades de supervisão (`pegasus-sup-*`) são separadas das de inferência e só param no fim, depois da restauração.
    - **Nunca** encerra, reinicia ou altera processos de outro projeto.
 3. **Responsabilidade:** quem autoriza as janelas e garante a exclusividade do lado administrativo é o coordenador (Q1). Qualquer proposta de gerência compartilhada da infraestrutura fica só no papel até autorização expressa.
 

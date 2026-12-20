@@ -2,6 +2,7 @@
 
 - **Parecer recebido sobre:** commit `fb05fd07ef195bd154aea607e159d31ef83bc88c`.
 - **Revisões documentais:** 2 (commit `516a7ba`, resposta ao primeiro parecer) e **3** (resposta ao segundo parecer, sobre o commit `516a7ba`, e à restrição absoluta sobre o SciTech Ear), ambas no branch `experimentos/selecao-llm` em 2026-12-20.
+- **Revisão 4** (ponto de controle A1): resposta ao terceiro parecer, sobre o commit `ab3d958` (matriz 3).
 - A primeira matriz abaixo é a do primeiro parecer, com as linhas E0.3, E0.6, Q1 e Q9 atualizadas na revisão 3. A segunda matriz é a do segundo parecer.
 - **Alterações:** somente documentais, em `experimentos/selecao_llm/`.
 - **Consultas:** somente de leitura, no servidor (logs, métricas, cache de modelos, conexões), no Hugging Face (API pública), no GitHub (`gh api`) e no repositório local do painel.
@@ -95,7 +96,41 @@
 1. **Métrica de latência na matriz (mudança justificada, não discordância).** A pontuação passa a usar a **latência de processamento** no lugar da percebida.
    - Os dados mostram que, em 90% dos turnos, o envio espera a confirmação do VAD (E0, §8.4). Com isso, a latência percebida mede sobretudo um parâmetro de configuração e esconde as diferenças entre os modelos.
    - A latência percebida continua medida diretamente e com metas operacionais por caminho (E2, §8.2), no painel de metas.
-2. **Critério de latência da F2 (900 ms de processamento).**
-   - É uma tradução aproximada da meta de 1,5 s percebidos: 900 + (750 − 320) ≈ 1,33 s, menos que 1,5 s.
-   - Ela é usada só como triagem. A verificação da meta é feita depois, por medição direta.
+2. **Critério de latência da F2 (900 ms de processamento).** *Corrigido na revisão 4:* a conta da revisão 3 (900 + 430) estava errada.
+   - Como o processamento e a confirmação do VAD se sobrepõem, T_envio ≈ max(750, 320 + 900) = 1.220 ms.
+   - Os 900 ms continuam como **limite conservador de triagem**, não como tradução da meta de 1,5 s.
 3. **Mantida da revisão 2:** a meta de 0,8 s para o caminho determinístico fica como meta de engenharia, com a não degradação como critério de seleção (E2, §8.2 e §8.3). O segundo parecer aceitou a separação.
+
+
+## Matriz 3: terceiro parecer (sobre `ab3d958`), revisão 4 (ponto de controle A1)
+
+Parecer: **aprovação técnica condicionada do Checkpoint A.** Correções pontuais, sem reformulação dos documentos.
+
+| Id | Solicitação | Resposta técnica | Arquivo e seção | Status |
+| --- | --- | --- | --- | --- |
+| P3.1a | Nova verificação de exclusividade antes de qualquer restauração, inclusive pelo `trap`, pela guarda ou automática | R6 começa sempre por `verificar_exclusividade`; R5a e a guarda passam pelo R6; nova verificação logo depois da subida e vigia até o R8 | E2, §4.3 (R5a, R6); E0, §3.2 | Atendido |
+| P3.1b | Conflito, estado inconclusivo ou verificação impossível → não iniciar; encerrar só o experimento; avisar; nenhuma ação sobre o SciTech | Três resultados (LIVRE, CONFLITO, INCONCLUSIVO); só LIVRE restaura; sem nova tentativa automática; aviso pelo journal, por `$EXP/ALERTA` e por mensagem direta | E2, §4.2 e §4.3 | Atendido |
+| P3.1c | VRAM suficiente não autoriza coexistência | A função não olha a memória livre; a checagem do `pegasus-ligar` é só uma proteção a mais | E2, §4.2 e R6; E0, §3.2 | Atendido |
+| P3.1d | Estados de transição e falhas de consulta impedem a subida | Só `inactive` passa; `activating`, `deactivating`, `reloading`, `refreshing`, `failed`, vazio, erro e timeout impedem | E2, §4.2 | Atendido |
+| P3.1e | 5090 pelo UUID; GPU0 fora | UUID constante no script, `gpu_uuid` na listagem de processos, nunca por índice nem `-i` | E2, §4.2 | Atendido |
+| P3.1f | Supervisão separada da inferência | `pegasus-sup-*` (script da janela como unidade, vigia, guarda) × `pegasus-exp-*`; o R5 para só a inferência; a supervisão para no R8 | E2, §4.3 | Atendido |
+| P3.2a | Corrigir a conta da §3.2: max(confirmação, prévia + processamento) ≈ 1.220 ms; 900 ms como limite conservador | Corrigido | E2, §3.2 (critério 2); discordância 2 acima | Atendido |
+| P3.2b | Validar a instrumentação com turnos especulativos cancelados, interrupções, respostas intermediárias e áudio informativo | Eventos `previa_cancelada` e `interrompido`, tempos intermediário × informativo, critérios de validação no A2 e no B | E2, §7.1 | Atendido |
+| P3.2c | "Só auxiliares" exige pelo menos uma chamada auxiliar | Regra corrigida | E2, §7.1 (indicadores) | Atendido |
+| P3.3a | Coerência entre blocos, 200 pedidos e 90 s na H4; reestimar o tempo | 7 blocos × 30 pedidos × 45 min por condição (210 pedidos), reinício, preparação e coleta: ~14,5 h | E2, §1 (H4) e §17; plano, §3 | Atendido |
+| P3.3b | C3 × C3b como configurações completas; sem atribuição causal só ao aquecimento | Declarado na H4, no §11, no §15.3 e nas ameaças; o ensaio ocioso é o único que isola o aquecimento | E2, §1, §11, §15.3 e §20 | Atendido |
+| P3.3c | Verificar empiricamente os marcadores frios | Ensaio com 20 pedidos frios (zero reaproveitamento) e controle positivo, no ponto B | E2, §11; plano, §2.2 | Atendido |
+| P3.4 | I6 reduzida também no integrado na F2, inteira; críticas integradas eliminatórias; segurança sem flexibilização | Os 40 casos, isolados e integrados; qualquer crítica integrada elimina | E2, §3.2 (critério 3) | Atendido |
+| P3.5a | Bateria independente reservada para a validação final | Bateria V (200 casos + 20 falas), selada no A2, com o coordenador, uso único depois do congelamento | E2, §6.2 e §12 | Atendido |
+| P3.5b | I4: fidelidade, completude e recusa apropriada; evasivas sem nota máxima | Três medidas e "caso correto" por estrato; a matriz usa casos corretos | E2, §6.1 e §16 | Atendido |
+| P3.5c | Inconclusivos classificados como inconclusivos | Tabela de três categorias por tipo de hipótese | E2, §14.5 | Atendido |
+| P3.6 | Venv isolado; diretórios exclusivos em `/data`; sem atualizações globais; Qwen4 e Nemotron sem instalação | `$EXP/venvs/base` a partir do lock congelado da produção (proposta, AU3); tabela de diretórios; proibições explícitas | E2, §4.1 | Atendido (proposta) |
+| P3.7 | Pontos de controle A1, A2, B, C, D e E; recursos separados por fase | Plano com GPU, indisponibilidade, downloads e esforço humano por ponto de controle | plano, §1 e §3; E2, §17 | Atendido |
+| P3.8 | Entregáveis: correções, matriz, plano da primeira etapa, recursos, autorizações | Este documento; plano, §2 (A2 → B), §3 e §5 | `plano_operacional.md` | Atendido |
+
+### Ressalvas (revisão 4)
+
+1. **`failed` como impedimento:** é uma escolha conservadora. Uma unidade com falha pode estar em reinício automático. O custo é que a produção pode ficar desligada até o coordenador decidir.
+2. **Unidade renomeada:** `is-active` responde `inactive` para uma unidade inexistente. Isso fica declarado como limitação (E2, §4.2). A verificação pelo `nvidia-smi` continua cobrindo os processos na GPU.
+3. **Corrida entre a verificação e a subida:** não pode ser eliminada só pelo lado do Pegasus. É reduzida pela verificação logo depois da subida e pela vigia de 30 s, que desligam o Pegasus se o conflito aparecer.
+4. **Estimativas:** o reinício do vLLM (~10 min) e os tempos por configuração são estimativas, confirmadas no ponto B. A estimativa de recursos é refeita no relatório do B.
