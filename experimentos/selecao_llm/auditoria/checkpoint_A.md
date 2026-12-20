@@ -1,71 +1,54 @@
 # Checkpoint A — Relatório para auditoria (etapas 0, 1 e 2)
 
-- **Data:** 2026-12-20.
+- **Revisão 2** (2026-12-20): depois do parecer do auditor sobre o commit `fb05fd07ef195bd154aea607e159d31ef83bc88c`. A rastreabilidade de cada determinação está em [resposta_parecer_A.md](resposta_parecer_A.md).
+- **Estado:** **aprovação definitiva pendente.** O E3 não foi iniciado.
 - **Branch:** `experimentos/selecao-llm`.
 - **Commit de referência do Pegasus:** `05558ce2d4eb883974521f5fb68479bf439a87c7`.
-- **Entregáveis:** [E0](../relatorios/E0_auditoria.md), [E1](../relatorios/E1_inventario.md), [E2](../relatorios/E2_protocolo.md).
+- **Entregáveis:** [E0](../relatorios/E0_auditoria.md), [E1](../relatorios/E1_inventario.md), [E2](../relatorios/E2_protocolo.md), todos na revisão 2.
 
 ## Resumo executivo
 
-1. **Produção hoje [F]:**
-   - Qwen3.5 9B FP8 (`RedHatAI/Qwen3.5-9B-FP8-dynamic`) no vLLM 0.33.0, torch 2.14 e CUDA 13.0, a 0,45 da RTX 5090.
-   - Processo do vLLM com 15,2 GB; KV para 15.701 tokens, o que dá "1,92×" sequências de 8.192.
-   - Whisper large-v3 (int8_float16) com 2,4 GB.
-   - Thinking desligado; parser `qwen3_coder`; visão com até 4 imagens de 512 px.
+1. **Produção [F]:**
+   - LLM `RedHatAI/Qwen3.5-9B-FP8-dynamic` na revisão **`b7b02b9`** (o perfil cita a `790f057`), vLLM 0.33.0, a 0,45 da RTX 5090 (31,84 GiB);
+   - processo do vLLM com 15.196 MiB (14,84 GiB); KV de 15.701 tokens;
+   - Whisper `large-v3` em `int8_float16` na 5090 (2.402 MiB), confirmado pelo log de subida;
+   - `max_sessoes` = 4;
    - 1.590 testes passam.
-2. **Premissas do pedido com problema:**
-   - (a) "Pegasus e SciTech nunca simultâneos" contradiz o dimensionamento atual. O SciTech estava inativo na hora da auditoria, mas pode subir sob demanda.
-   - (b) O vLLM do Pegasus também deve servir o painel orçamentário, então as janelas de teste derrubam os dois.
-   - (c) **O Qwen4 35B-A3B não roda em nenhum vLLM lançado** e o menor checkpoint em 4 bits tem ~47 GB.
-   - (d) Os demais nomes existem, com ids exatos no E1. O "Gemma 4 12B Unified" é o `google/gemma-4-12B-it`, e o Ministral 3 Instruct oficial já é FP8.
-   - (e) Com 100 casos não se demonstra uma meta de 99%: são precisos ~300 sem falha (E2, seção 13).
-3. **A métrica de cache em produção (91,8%) está inflada pelos pedidos de aquecimento.** Ela não serve de linha de base: é preciso medir por pedido.
-4. **O sistema integrado corta as respostas em 2 frases.** A aderência ao limite só pode ser medida na avaliação isolada, que ainda não existe e será criada.
-5. **Candidatos propostos** (sem antecipar vencedor):
-   - Rodada 1: 9B FP8, 9B NVFP4, 27B AWQ, Qwen3.6 35B-A3B (4 bits) e **S5-nano** (Maritaca, PT-BR, achado na prospecção).
-   - Rodada 2: Gemma 4 26B-A4B, 12B, E4B e 31B; Ministral 3 14B e 8B.
-   - Excluídos: Qwen4, Inkling 2 Mini e LFM2.5, com os motivos no E1.
-6. **Riscos técnicos verificados:**
-   - bugs abertos de NVFP4 MoE e MTP no sm_120, um deles regressão do 0.33.0;
-   - parser `gemma4` com saídas vazias sob concorrência com ferramentas;
-   - o vLLM 0.35 rejeita o `--prefix-match-unit` da produção em alguns casos. **Não atualizar a produção.**
+2. **Exclusividade Pegasus × SciTech:** requisito definitivo (E0, §3.1). O mecanismo de exclusão em 4 camadas está proposto, não implementado (E0, §3.2).
+3. **Painel orçamentário:** um protótipo de demonstração ligado ao vLLM do Pegasus por túnel SSH, que depende do nome do modelo e do formato das ferramentas. Não há uso permanente no servidor (E0, §7).
+4. **Erro corrigido:** a contagem de turnos por caminho da revisão 1 era inválida. O caminho executado não pode ser reconstruído dos registros, e por isso foi proposta a instrumentação (E2, §7).
+5. **Candidatos:**
+   - 1ª rodada: B0, B1, 9B NVFP4, 27B AWQ, Qwen3.6 35B-A3B e S5-nano (multimodal no formato, com a qualidade visual a demonstrar);
+   - 2ª rodada: Gemma 4 26B-A4B, Ministral 3 8B e 14B, Gemma 4 12B, E4B e 31B (opcionais);
+   - exploratórios: Qwen4 (sem espaço para o Whisper no pico medido por terceiros) e Nemotron Bolt (OpenMDW-1.1, código externo).
 
-## Itens do roteiro de auditoria
+   Revisões fixas e 34 referências reconferidas (E1).
+6. **Método:**
+   - B0 × B1;
+   - condições A1, A2 e B;
+   - estatística por caso (Clopper-Pearson, bootstrap agrupado, pareamento, não inferioridade);
+   - latência por caminho;
+   - KV dimensionado pelo uso real;
+   - energia em 5 componentes;
+   - fases F1 a F4 com critérios prévios.
 
-1. **Objetivo:** auditar o estado atual, inventariar os candidatos e fixar o protocolo antes de qualquer medição.
-2. **Hipóteses:** H1 a H6 (E2, seção 1).
-3. **Procedimentos:** E0, seção 1 (somente leitura no servidor) e E1 (consulta a fontes primárias, sem download).
-4. **Arquivos examinados:** E0, seção 1.
-5. **Criados:** `experimentos/selecao_llm/` (README, E0, E1, E2 e este relatório). Nenhum arquivo do Pegasus foi modificado.
-6. **Comandos:** `nvidia-smi` (consultas), `systemctl --user is-active`, `curl` em `/metrics`, `/status` e na porta do Ollama, `journalctl --user` (leitura), `importlib.metadata`, `df`, `du`, `git log/status/fetch`, `pytest -q`. Nada que escreva fora de `experimentos/`.
-7. **Referências:** commit `05558ce`; issues do vLLM listadas no E1, seção 6.
-8. **Evidências:** E0, seções 2 a 6 (logs e métricas transcritos, com a origem).
-9. **Resultados:** não há resultados experimentais nesta etapa.
-10. **Inconsistências:** E0, seção 8 (D1 a D8) e E1, seções 1 e 3.
-11. **Limitações:**
-    - A compatibilidade dos checkpoints é documental: nenhum foi carregado.
-    - A configuração efetiva do Whisper não foi confirmada por log recente (pendência do E0, seção 5).
-    - Os registros de turnos misturam modelos.
-12. **Decisões:**
-    - Isolar os experimentos com outra porta, outro `HF_HOME` e o branch experimental (E2, seção 3).
-    - Excluir o Qwen4 da Rodada 1.
-    - Incluir o S5-nano.
-13. **Justificativas:** nos documentos, junto de cada decisão.
-14. **Aprovação:** ver abaixo.
-15. **Próximos passos (depois da aprovação):**
-    - escrever as baterias I1 a I6 e a rubrica antes de rodar qualquer modelo;
-    - mudança mínima no registro do turno para gravar o caminho executado;
-    - script de verificação antes de cada janela;
-    - downloads em `/data`;
-    - E3 (viabilidade: carga, memória e um teste curto de ferramentas e visão por modelo).
+   As metas de 98% e 99% exigem ampliar a I3 para 240 casos e a I4 para 300, ou reclassificar as metas (E2, §14).
 
-## Questões que precisam de aprovação
+## Questões que precisam de decisão
 
-- **Q1:** Confirmar a regra "Pegasus e SciTech não rodam juntos" e quem garante que o SciTech e o Ollama não sobem durante as janelas.
-- **Q2:** Autorizar janelas com a produção desligada, o que também desliga o painel orçamentário. Estimativa: ~5–7 h de GPU por modelo, ou ~60 h no total sem a redução da seção 14 do E2. Quais horários?
-- **Q3:** Aprovar a lista de candidatos e as exclusões (Qwen4, Inkling, LFM2.5). Incluir o Nemotron Bolt (plugin externo, licença OpenMDW)?
-- **Q4:** Autorizar, se for o caso, um venv separado com um vLLM mais novo (0.35 ou nightly), só para candidatos que exigirem. A proposta atual é não precisar dele.
-- **Q5:** Downloads de até ~200 GB em `/data/projects/leandro/robo-pegasus-experimentos/modelos/` (407 GB livres hoje).
-- **Q6:** Avaliadores humanos para a avaliação cega (no mínimo 2), e se o tamanho de amostra da seção 13 do E2 (~300 casos por meta de 99%) é aceito ou se se adota a redução da seção 14.
-- **Q7:** Uso de imagens encenadas pela equipe na bateria de visão, sem rostos de estudantes.
-- **Q8:** Mudança pequena no código do Pegasus (registrar o caminho executado em cada turno) num commit separado do branch experimental.
+- **Q1:** o responsável pela exclusividade e a adesão do SciTech à trava.
+- **Q2:** as janelas (opções J1, J2 e J3, E2, §17).
+- **Q4:** venv isolado (não previsto nas rodadas 1 e 2).
+- **Q5:** os downloads progressivos (~70 GB e depois ~120 GB de pico).
+- **Q6:** os avaliadores e a ampliação de I3 e I4.
+- **Q8:** a aprovação do desenho da instrumentação.
+- **Q9 (nova):** a coleta de tokens por pedido na produção.
+- A meta do caminho determinístico, com a discordância parcial em [resposta_parecer_A.md](resposta_parecer_A.md).
+
+## Próximos passos depois da aprovação
+
+1. Escrever as baterias e a rubrica antes de qualquer execução.
+2. Implementar a instrumentação aprovada, em commit separado.
+3. Escrever os scripts de verificação antes das janelas e a vigia.
+4. Downloads da 1ª rodada.
+5. E3 (fase F1).
