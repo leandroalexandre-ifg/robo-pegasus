@@ -2,11 +2,12 @@
 
 Avaliação experimental dos modelos de linguagem candidatos para o robô, com pontos de controle e auditoria externa.
 
-**Estado: ponto de controle A2 concluído (instrumentação, scripts, testes e venv isolado, sem GPU); aguardando o parecer do auditor e a autorização do coordenador para o B.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
+**Estado: ponto de controle A2 com revisão corretiva do 4º parecer (aprovação condicionada); aguardando o novo parecer do auditor e a autorização do coordenador. O B continua bloqueado.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
 
 | Entregável | Arquivo |
 | --- | --- |
 | Relatório do ponto de controle A2 | [auditoria/checkpoint_A2.md](auditoria/checkpoint_A2.md) |
+| Revisão corretiva do A2 (4º parecer) | [auditoria/checkpoint_A2_revisao.md](auditoria/checkpoint_A2_revisao.md) |
 | Resumo para o auditor (etapas 0–2) | [auditoria/checkpoint_A.md](auditoria/checkpoint_A.md) |
 | Respostas aos pareceres do Checkpoint A (rastreabilidade) | [auditoria/resposta_parecer_A.md](auditoria/resposta_parecer_A.md) |
 | Plano operacional por pontos de controle, recursos e autorizações | [auditoria/plano_operacional.md](auditoria/plano_operacional.md) |
