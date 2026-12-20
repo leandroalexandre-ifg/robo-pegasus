@@ -81,6 +81,10 @@ def test_falha_total_e_parcial():
     emocao = _exec("livre", resposta="ok")
     emocao.componente("emocao", "atrasada")
     assert emocao.resultado(frases=1, tipo="turno")["falha"] == "parcial"
+    invalida = _exec("livre", resposta="ok")
+    invalida.componente("emocao", "invalida")
+    r = invalida.resultado(frases=1, tipo="turno")
+    assert (r["falha"], r["falha_componente"]) == ("parcial", "emocao")
     ok = _exec("livre", resposta="ok", emocao="ok")
     assert ok.resultado(frases=1, tipo="turno")["falha"] is None
 

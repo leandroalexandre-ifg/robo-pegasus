@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 FINALIDADES = ("resposta", "segunda_rodada", "visao", "emocao", "extracao")
 AUXILIARES = frozenset({"emocao", "extracao"})
 # Componentes cujo resultado indica uma falha com fallback (o turno ainda respondeu).
-_FALHAS_PARCIAIS = frozenset({"erro", "timeout", "atrasada", "cancelada"})
+# "invalida": a emoção do LLM veio sem uma emoção reconhecível e virou neutro.
+_FALHAS_PARCIAIS = frozenset({"erro", "timeout", "atrasada", "cancelada", "invalida"})
 # regras.Intencao que são respostas de segurança (bloqueio na entrada).
 SEGURANCA = {
     "crise": "crise",

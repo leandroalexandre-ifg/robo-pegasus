@@ -209,7 +209,7 @@ Baterias completas (A1 e A2), integrada, concorrência, memória, cache, energia
   - `PEGASUS_LLM_URL=http://127.0.0.1:8111/v1`;
   - `PEGASUS_MAX_SESSOES=8`;
   - só `127.0.0.1`.
-- **Dublê de ferramentas externas:** um servidor local (porta 8112, unidade `pegasus-exp-duble`) que devolve as respostas gravadas de clima, Wikipédia e busca, apontado pelas variáveis de URL da API experimental.
+- **Dublê de ferramentas externas:** um transporte httpx dentro do processo da API experimental (`servidor/app/ferramentas/duble.py`, ativado por `PEGASUS_DUBLE_FERRAMENTAS=<arquivo de gravações>`), que devolve as respostas gravadas de clima, Wikipédia e busca; pedido sem gravação recebe erro 599 e é contado. *(Mudança do A2: a versão anterior previa um servidor na porta 8112, mas clima e Wikipédia têm URL fixa no código, e só a busca tem URL configurável; o transporte dentro do processo cobre as três sem mudar o código das ferramentas e sem outra unidade.)*
 
 ### 4.2 Verificação de conflito e janelas
 
@@ -244,7 +244,7 @@ Documental. **Não autorizado para execução agora.** Nenhum passo depende de a
 
 | Grupo | Unidades | Quem para |
 | --- | --- | --- |
-| **Inferência experimental** | `pegasus-exp-vllm`, `pegasus-exp-api`, `pegasus-exp-duble` | R5, com `systemctl --user stop 'pegasus-exp-*'` |
+| **Inferência experimental** | `pegasus-exp-vllm`, `pegasus-exp-api` | R5, com `systemctl --user stop 'pegasus-exp-*'` |
 | **Supervisão** | `pegasus-sup-janela` (o próprio script da janela, que roda como unidade e não morre com a queda do SSH), `pegasus-sup-vigia` (temporizador de 30 s), `pegasus-sup-guarda` (temporizador do homem morto) | só o R8, **depois** do R6 e do R7, com `systemctl --user stop 'pegasus-sup-*'` |
 
 A limpeza da inferência (R5) **não alcança** a supervisão. A vigia e a guarda continuam ativas durante a restauração e a verificação funcional.
