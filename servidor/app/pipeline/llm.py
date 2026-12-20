@@ -145,11 +145,11 @@ async def _fluxo(
             medida.fim("ok")
 
 
-def _medir(finalidade: str, ferramentas: int = 0) -> execucao.Chamada | None:
+def _medir(finalidade: str, ferramentas: int = 0, fluxo: bool = True) -> execucao.Chamada | None:
     """Registra a chamada na Execucao do turno, se houver (instrumentação)."""
     if (atual := execucao.atual()) is None:
         return None
-    return atual.chamada(finalidade, ferramentas)
+    return atual.chamada(finalidade, ferramentas, fluxo)
 
 
 def _falhou(componente: str) -> None:
@@ -168,7 +168,7 @@ def _descartar_texto() -> None:
     if (atual := execucao.atual()) is not None:
         for c in reversed(atual.chamadas):
             if c.finalidade == "segunda_rodada":
-                c.caracteres = 0
+                c.descartar()
                 break
 
 
@@ -185,7 +185,6 @@ async def _medido(medida: execucao.Chamada | None, pedido):
             medida.fim("erro")
         raise
     if medida is not None:
-        medida.primeiro()
         medida.uso(getattr(resposta, "usage", None))
         if escolhas := getattr(resposta, "choices", None):
             medida.finish_reason = getattr(escolhas[0], "finish_reason", None)
@@ -215,8 +214,8 @@ async def _ler_fluxo(
                     medida.finish_reason = escolha.finish_reason
                 if delta.content or getattr(delta, "tool_calls", None):
                     medida.primeiro()
-                if delta.content and _TEM_TEXTO.search(delta.content):
-                    medida.caracteres += len(delta.content)
+                if delta.content:
+                    medida.texto(delta.content, bool(_TEM_TEXTO.search(delta.content)))
             if delta.content:
                 yield delta.content
             for tc in getattr(delta, "tool_calls", None) or []:
@@ -334,7 +333,7 @@ async def extrair_respostas(
     Wikipédia. A saída é JSON restrito ao esquema; um texto de página pode, no máximo,
     trocar uma resposta, e quem compara as respostas é o servidor (divergencia.py)."""
     cliente, modelo = await _preparar(config)
-    medida = _medir("extracao")
+    medida = _medir("extracao", fluxo=False)
     resposta = await _medido(
         medida,
         cliente.chat.completions.create(
@@ -884,7 +883,7 @@ async def escolher_emocao(
     tool_choice nomeado obriga a chamada; devolve None se a resposta não trouxer uma
     emoção válida."""
     cliente, modelo = await _preparar(config)
-    medida = _medir("emocao", 1)
+    medida = _medir("emocao", 1, fluxo=False)
     resposta = await _medido(
         medida,
         cliente.chat.completions.create(

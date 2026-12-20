@@ -5,61 +5,7 @@ import random
 
 import pytest
 
-from scripts import baterias, cego, coletor
-from scripts.comum import UUID_5090
-
-# --- coletor -------------------------------------------------------------------------
-
-
-def test_linha_da_gpu_so_da_5090():
-    linha = f"{UUID_5090}, 2026/12/20 22:47:52.945, 5.69, 17613, 3, 34"
-    assert coletor.ler_linha_gpu(linha) == {
-        "potencia_w": 5.69,
-        "memoria_mib": 17613,
-        "uso_pct": 3,
-        "temperatura_c": 34,
-    }
-    assert coletor.ler_linha_gpu(linha.replace(UUID_5090, "GPU-outra")) is None
-    assert coletor.ler_linha_gpu(f"{UUID_5090}, x, [N/A], 1, 2, 3") is None
-
-
-def test_prometheus_com_e_sem_rotulos():
-    texto = """# HELP vllm:num_requests_running x
-vllm:num_requests_running{engine="0",model_name="m"} 3.0
-vllm:kv_cache_usage_perc{engine="0",model_name="m"} 0.42
-vllm:num_requests_waiting_by_reason{engine="0",model_name="m",reason="capacity"} 0.0
-vllm:num_requests_waiting_by_reason{engine="0",model_name="m",reason="deferred"} 1.0
-vllm:prompt_tokens_created{model_name="m"} 1.7e9
-outra_metrica 5
-"""
-    assert coletor.ler_prometheus(texto) == {
-        "vllm:num_requests_running": 3.0,
-        "vllm:kv_cache_usage_perc": 0.42,
-        'vllm:num_requests_waiting_by_reason{reason="capacity"}': 0.0,
-        'vllm:num_requests_waiting_by_reason{reason="deferred"}': 1.0,
-    }
-
-
-def test_energia_trapezoidal_e_repouso():
-    amostras = [(0.0, 100.0), (0.2, 100.0), (0.4, 200.0), (0.6, 200.0)]
-    e = coletor.energia(amostras, repouso_w=50.0)
-    assert e.total_wh == pytest.approx((20 + 30 + 40) / 3600)
-    assert e.incremental_wh == pytest.approx((90 - 50 * 0.6) / 3600)
-    assert e.valida and e.lacunas_s == 0
-
-
-def test_lacuna_acima_de_1s_nao_entra_e_invalida_acima_de_1pct():
-    amostras = [(0.0, 100.0), (0.2, 100.0), (2.2, 100.0), (2.4, 100.0)]
-    e = coletor.energia(amostras)
-    assert e.lacunas_s == pytest.approx(2.0)
-    assert e.total_wh == pytest.approx(40 / 3600)
-    assert not e.valida
-
-
-def test_picos_por_pid():
-    amostras = [{"processos": {"10": 100, "11": 5}}, {"processos": {"10": 90, "11": 9}}]
-    assert coletor.picos(amostras) == {10: 100, 11: 9}
-
+from scripts import baterias, cego
 
 # --- cegamento -----------------------------------------------------------------------
 

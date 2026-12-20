@@ -1,95 +1,241 @@
-"""verificar_exclusividade (E2, §4.2), com comandos simulados."""
+"""verificar_exclusividade (E2, §4.2), só com comandos simulados.
+
+Reescrito no 4º parecer porque a interface mudou (modo e PIDs pelo cgroup das
+unidades autorizadas); as expectativas da versão anterior continuam todas aqui.
+"""
 
 import pytest
 
 from scripts.comum import UUID_5090
-from scripts.exclusividade import Estado, verificar_exclusividade
+from scripts.exclusividade import Estado, Indeterminado, verificar_exclusividade
 
 GPU0 = "GPU-00000000-0000-0000-0000-000000000000"
+LINHA_5090 = f"{UUID_5090}, NVIDIA GeForce RTX 5090, 17613 MiB, 32607 MiB\n"
+# PIDs por unidade (cgroup simulado).
+CGROUPS = {
+    "/u/pegasus-llm.service": {10},
+    "/u/pegasus-api.service": {11},
+    "/u/pegasus-exp-vllm.service": {20},
+    "/u/pegasus-sup-vigia.service": {30},
+}
+UNIDADES = {
+    "pegasus-llm": "active",
+    "pegasus-api": "active",
+    "pegasus-busca": "active",
+    "pegasus-exp-vllm": "active",
+    "pegasus-sup-vigia": "active",
+}
 
 
-def _executor(unidades="inactive\ninactive\n", gpus=None, apps="", falha=None):
-    gpus = f"{UUID_5090}, NVIDIA GeForce RTX 5090, 17613 MiB, 32607 MiB\n" if gpus is None else gpus
+class Sistema:
+    def __init__(self, **kw):
+        self.scitech = kw.get("scitech", (3, "inactive\ninactive\n"))
+        self.gpus = kw.get("gpus", (0, LINHA_5090))
+        self.apps = kw.get("apps", (0, ""))
+        self.unidades = kw.get("unidades", dict(UNIDADES))
+        self.list_units = kw.get("list_units")
+        self.show = kw.get("show")
+        self.falha = kw.get("falha")
+        self.comandos = []
 
-    def executar(comando, limite):
+    def __call__(self, comando, limite):
         texto = " ".join(comando)
-        if falha and falha in texto:
+        self.comandos.append(texto)
+        if self.falha and self.falha in texto:
             raise TimeoutError(texto)
         if "is-active" in texto:
-            return 3, unidades
+            return self.scitech
         if "--query-gpu" in texto:
-            return 0, gpus
+            return self.gpus
         if "--query-compute-apps" in texto:
-            return 0, apps
+            return self.apps
+        if "list-units" in texto:
+            if self.list_units is not None:
+                return self.list_units
+            linhas = [f"{u}.service loaded {e} running x" for u, e in self.unidades.items()]
+            return 0, "\n".join(linhas) + "\n"
+        if " show " in texto:
+            if self.show is not None:
+                return self.show
+            unidade = comando[3]
+            estado = self.unidades[unidade]
+            cgroup = f"/u/{unidade}.service" if estado != "inactive" else ""
+            return 0, f"ControlGroup={cgroup}\nActiveState={estado}\n"
         raise AssertionError(f"comando inesperado: {texto}")
 
-    return executar
+
+def ler(caminho):
+    if caminho not in CGROUPS:
+        raise Indeterminado(caminho)
+    return CGROUPS[caminho]
 
 
-def _pids(*pids):
-    return lambda executor: set(pids)
+def _apps(*pids, uuid=UUID_5090):
+    return 0, "".join(f"{uuid}, {p}, 1000 MiB, python\n" for p in pids)
 
 
-def _apps(*pids):
-    return "".join(f"{UUID_5090}, {p}, python, 1000 MiB\n" for p in pids)
+def _v(sistema, modo="inicio"):
+    return verificar_exclusividade(sistema, modo, ler)
 
 
 def test_livre_sem_processos():
-    r = verificar_exclusividade(_executor(), _pids())
+    r = _v(Sistema())
     assert r.estado == Estado.LIVRE and not r.motivos
 
 
-def test_livre_com_processos_do_pegasus():
-    r = verificar_exclusividade(_executor(apps=_apps(10, 11)), _pids(10, 11, 12))
-    assert r.estado == Estado.LIVRE
+def test_livre_com_processos_da_producao_no_inicio():
+    assert _v(Sistema(apps=_apps(10, 11))).estado == Estado.LIVRE
 
 
 @pytest.mark.parametrize(
     "estado", ["active", "activating", "deactivating", "reloading", "refreshing", "failed"]
 )
 def test_qualquer_estado_que_nao_seja_inactive_impede(estado):
-    r = verificar_exclusividade(_executor(unidades=f"inactive\n{estado}\n"), _pids())
+    r = _v(Sistema(scitech=(3, f"inactive\n{estado}\n")))  # 3: nem todas ativas
     assert r.estado == Estado.CONFLITO
     assert any(estado in m for m in r.motivos)
 
 
-@pytest.mark.parametrize("saida", ["", "inactive\n", "???\ninactive\n"])
+@pytest.mark.parametrize("saida", ["", "inactive\n", "???\ninactive\n", "inactive\n\n"])
 def test_saida_do_systemctl_que_nao_se_interpreta_e_inconclusiva(saida):
-    r = verificar_exclusividade(_executor(unidades=saida), _pids())
-    assert r.estado == Estado.INCONCLUSIVO
+    assert _v(Sistema(scitech=(3, saida))).estado == Estado.INCONCLUSIVO
+
+
+@pytest.mark.parametrize("codigo", [1, 4, 5, 127])
+def test_codigo_inesperado_do_is_active_e_inconclusivo(codigo):
+    assert _v(Sistema(scitech=(codigo, "inactive\ninactive\n"))).estado == Estado.INCONCLUSIVO
+
+
+def test_codigo_incoerente_com_a_saida_e_inconclusivo():
+    # código 0 diz "todas ativas", mas a saída diz inactive: não se confia
+    assert _v(Sistema(scitech=(0, "inactive\ninactive\n"))).estado == Estado.INCONCLUSIVO
 
 
 @pytest.mark.parametrize("falha", ["is-active", "--query-gpu", "--query-compute-apps"])
 def test_timeout_de_qualquer_consulta_e_inconclusivo(falha):
-    r = verificar_exclusividade(_executor(falha=falha), _pids())
-    assert r.estado == Estado.INCONCLUSIVO
+    assert _v(Sistema(falha=falha, apps=_apps(10))).estado == Estado.INCONCLUSIVO
 
 
-def test_5090_ausente_da_listagem_e_inconclusivo():
-    r = verificar_exclusividade(_executor(gpus=f"{GPU0}, outra, 0 MiB, 1 MiB\n"), _pids())
-    assert r.estado == Estado.INCONCLUSIVO
+@pytest.mark.parametrize(
+    "gpus",
+    [
+        (0, f"{GPU0}, outra, 0 MiB, 1 MiB\n"),  # 5090 ausente
+        (0, ""),  # listagem vazia
+        (0, LINHA_5090 * 2),  # duas vezes
+        (0, "No devices were found\n"),  # mensagem no lugar da tabela
+        (0, f"{UUID_5090}, nome\n"),  # campos faltando
+        (9, LINHA_5090),  # código de erro
+    ],
+)
+def test_listagem_de_gpus_invalida_e_inconclusiva(gpus):
+    assert _v(Sistema(gpus=gpus)).estado == Estado.INCONCLUSIVO
+
+
+@pytest.mark.parametrize(
+    "apps",
+    [
+        (6, ""),  # código de erro com saída vazia não é "sem processos"
+        (0, f"{UUID_5090}, abc, 1000 MiB, python\n"),  # PID não numérico
+        (0, f"{UUID_5090}, 10, [N/A], python\n"),  # memória indisponível
+        (0, f"{UUID_5090}, 10\n"),  # campos faltando
+        (0, "GPU-5090, 10, 1000 MiB, python\n"),  # UUID malformado
+        (0, f"{UUID_5090}, 0, 1000 MiB, python\n"),  # PID zero
+    ],
+)
+def test_linha_de_processo_invalida_e_inconclusiva(apps):
+    assert _v(Sistema(apps=apps)).estado == Estado.INCONCLUSIVO
+
+
+def test_saida_vazia_legitima_so_com_codigo_zero():
+    assert _v(Sistema(apps=(0, ""))).estado == Estado.LIVRE
+    assert _v(Sistema(apps=(0, "\n"))).estado == Estado.LIVRE
+
+
+def test_nome_de_processo_com_virgula_nao_quebra_a_linha():
+    r = _v(Sistema(apps=(0, f"{UUID_5090}, 10, 1000 MiB, python, -m, vllm\n")))
+    assert r.estado == Estado.LIVRE and r.processos_5090[0]["pid"] == 10
 
 
 def test_processo_alheio_na_5090_e_conflito_mesmo_com_memoria_livre():
-    r = verificar_exclusividade(_executor(apps=_apps(10, 99)), _pids(10))
+    r = _v(Sistema(apps=_apps(10, 99)))
     assert r.estado == Estado.CONFLITO
     assert "PID 99" in r.motivos[0]
 
 
 def test_processo_em_outra_gpu_nao_conta():
-    apps = f"{GPU0}, 99, python, 1000 MiB\n"
-    assert verificar_exclusividade(_executor(apps=apps), _pids()).estado == Estado.LIVRE
+    assert _v(Sistema(apps=_apps(99, uuid=GPU0))).estado == Estado.LIVRE
 
 
-def test_sem_os_pids_do_pegasus_e_inconclusivo():
-    r = verificar_exclusividade(_executor(apps=_apps(10)), lambda executor: None)
+def test_supervisao_nunca_e_consumidora_autorizada():
+    for modo in ("inicio", "experimento", "restauracao"):
+        assert _v(Sistema(apps=_apps(30)), modo).estado == Estado.CONFLITO
+
+
+def test_experimental_remanescente_impede_a_restauracao():
+    r = _v(Sistema(apps=_apps(10, 20)), "restauracao")
+    assert r.estado == Estado.CONFLITO and "PID 20" in r.motivos[0]
+
+
+def test_no_experimento_so_a_inferencia_experimental_e_autorizada():
+    assert _v(Sistema(apps=_apps(20)), "experimento").estado == Estado.LIVRE
+    assert _v(Sistema(apps=_apps(10)), "experimento").estado == Estado.CONFLITO
+
+
+def test_unidade_em_transicao_com_cgroup_vale_pelo_cgroup():
+    sistema = Sistema(apps=_apps(10))
+    sistema.unidades["pegasus-llm"] = "activating"
+    assert _v(sistema).estado == Estado.LIVRE
+
+
+def test_falha_no_cgroup_e_inconclusiva():
+    def quebrado(caminho):
+        raise Indeterminado("sem permissão")
+
+    r = verificar_exclusividade(Sistema(apps=_apps(10)), "inicio", quebrado)
     assert r.estado == Estado.INCONCLUSIVO
 
 
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"list_units": (1, "")},  # list-units falhou
+        {"show": (1, "")},  # show falhou
+        {"show": (0, "ActiveState=active\n")},  # sem ControlGroup
+        {"show": (0, "ControlGroup=\nActiveState=active\n")},  # ativa sem cgroup
+    ],
+)
+def test_falha_ao_obter_as_unidades_autorizadas_e_inconclusiva(kw):
+    assert _v(Sistema(apps=_apps(10), **kw)).estado == Estado.INCONCLUSIVO
+
+
+def test_sem_processos_nao_consulta_os_cgroups():
+    sistema = Sistema()
+    _v(sistema)
+    assert not any("list-units" in c for c in sistema.comandos)
+
+
 def test_conflito_prevalece_sobre_inconclusivo():
-    r = verificar_exclusividade(_executor(unidades="active\n", apps=_apps(1)), _pids(1))
-    assert r.estado == Estado.INCONCLUSIVO  # saída com uma linha só: não se interpreta
-    r = verificar_exclusividade(
-        _executor(unidades="active\ninactive\n", falha="--query-gpu"), _pids()
-    )
+    r = _v(Sistema(scitech=(3, "active\ninactive\n"), falha="--query-gpu"))
     assert r.estado == Estado.CONFLITO
+
+
+def test_nenhuma_combinacao_inconclusiva_da_livre():
+    casos = [
+        Sistema(falha="is-active"),
+        Sistema(gpus=(0, "")),
+        Sistema(apps=(1, "")),
+        Sistema(apps=_apps(10), list_units=(1, "")),
+    ]
+    assert all(_v(s).estado != Estado.LIVRE for s in casos)
+
+
+def test_modo_desconhecido():
+    with pytest.raises(ValueError):
+        verificar_exclusividade(Sistema(), "qualquer")
+
+
+def test_so_consulta_o_scitech_pelo_is_active():
+    sistema = Sistema(apps=_apps(10, 11))
+    _v(sistema)
+    do_scitech = [c for c in sistema.comandos if "scitechear" in c]
+    assert do_scitech == ["systemctl --user is-active scitechear-api scitechear-worker"]

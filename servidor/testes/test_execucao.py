@@ -103,12 +103,60 @@ def test_interrompido_marca_o_resultado():
     assert r["interrompido"] is True
 
 
-def test_chamada_sem_fim_conta_como_cancelada():
+def test_chamada_sem_fim_fica_pendente_e_sem_tokens():
+    # Mudança de expectativa (4º parecer): uma chamada que ainda não terminou quando o
+    # turno é registrado não foi cancelada; ela fica "pendente", e os tokens ausentes
+    # ficam None (nunca 0).
     e = Execucao()
-    e.chamada("emocao")
-    assert e.resumo(frases=0, tipo="previa_cancelada")["componentes"][0]["resultado"] == (
-        "cancelada"
-    )
+    e.chamada("emocao", fluxo=False)
+    [c] = e.resumo(frases=0, tipo="previa_cancelada")["componentes"]
+    assert c["resultado"] == "pendente"
+    assert (c["prompt_tokens"], c["completion_tokens"], c["ttft_ms"]) == (None, None, None)
+
+
+def test_cancelada_sem_usage_tem_tokens_ausentes():
+    e = Execucao()
+    e.chamada("resposta").fim("cancelada")
+    [c] = e.resumo(frases=0, tipo="interrompido")["componentes"]
+    assert c["resultado"] == "cancelada"
+    assert c["prompt_tokens"] is None and c["completion_tokens"] is None
+
+
+def test_origem_pela_frase_entregue_e_nao_pelo_texto_anterior():
+    e = Execucao(regra_inicial="livre")
+    c = e.chamada("segunda_rodada")
+    c.texto("O placar foi ")
+    c.texto("2 a 1")
+    # O começo da geração foi descartado (consenso): a fala montada no servidor não é
+    # do LLM, embora o LLM tenha gerado texto antes.
+    c.descartar()
+    assert e.origem_da_frase("O jogo terminou 2 a 1.") == "deterministica"
+    r = e.chamada("resposta")
+    r.texto("Paris é ")
+    r.texto("linda.", com_conteudo=True)
+    assert e.origem_da_frase("Paris  é linda.") == "llm"
+    assert e.origem_da_frase("Amanhã vai fazer calor.") == "deterministica"
+    assert e.caracteres_llm == len("Paris é linda.")
+
+
+def test_resposta_hibrida():
+    e = Execucao(regra_inicial="livre")
+    e.origens += ["llm", "deterministica"]
+    assert e.resultado(frases=2, tipo="turno")["origem_texto"] == "hibrida"
+
+
+def test_contexto_restaurado_e_isolado():
+    a, b = Execucao(), Execucao()
+    assert execucao.atual() is None
+    with execucao.no_turno(a):
+        assert execucao.atual() is a
+        with execucao.no_turno(b):
+            assert execucao.atual() is b
+        assert execucao.atual() is a
+    assert execucao.atual() is None
+    with pytest.raises(RuntimeError), execucao.no_turno(a):
+        raise RuntimeError
+    assert execucao.atual() is None
 
 
 # --- llm.py com um cliente falso --------------------------------------------------------
@@ -175,7 +223,7 @@ def cliente(monkeypatch):
 def _coletar(texto, config):
     async def rodar():
         e = Execucao()
-        execucao.ativar(e)
+        execucao._atual.set(e)  # só no contexto desta corrotina
         itens = [x async for x in llm.gerar(texto, config)]
         return e, itens
 
@@ -214,13 +262,28 @@ def test_sem_execucao_ativa_nada_e_registrado(cliente):
     assert asyncio.run(rodar()) == ["Oi."]
 
 
+def test_chamada_sem_fluxo_tem_latencia_e_nao_ttft(cliente):
+    config = carregar_config(SEM_SENTIDO)
+    cliente["respostas"].append(_emocao())
+
+    async def rodar():
+        e = Execucao()
+        execucao._atual.set(e)
+        await llm.escolher_emocao("oi", config)
+        return e
+
+    [c] = asyncio.run(rodar()).chamadas
+    assert c.fluxo is False and c.ttft_ms is None and c.duracao_ms is not None
+    assert c.resumo()["fluxo"] is False
+
+
 def test_emocao_e_chamada_auxiliar(cliente):
     config = carregar_config(SEM_SENTIDO)
     cliente["respostas"].append(_emocao())
 
     async def rodar():
         e = Execucao()
-        execucao.ativar(e)
+        execucao._atual.set(e)  # só no contexto desta corrotina
         await llm.escolher_emocao("oi", config)
         return e
 
@@ -236,7 +299,7 @@ def test_fluxo_fechado_antes_do_fim_fica_cancelado(cliente):
 
     async def rodar():
         e = Execucao()
-        execucao.ativar(e)
+        execucao._atual.set(e)  # só no contexto desta corrotina
         pedacos = llm.gerar("me fala de Paris", config)
         await anext(pedacos)
         await pedacos.aclose()
@@ -259,7 +322,7 @@ def test_erro_do_llm_marca_a_falha(cliente, monkeypatch):
 
     async def rodar():
         e = Execucao()
-        execucao.ativar(e)
+        execucao._atual.set(e)  # só no contexto desta corrotina
         with pytest.raises(RuntimeError):
             [x async for x in llm.gerar("me fala de Paris", config)]
         return e
@@ -284,8 +347,10 @@ def _pipeline(monkeypatch, transcricao):
 
 
 def _turno(**ambiente):
+    # Mudança (4º parecer): sem PEGASUS_INSTRUMENTACAO=1 as chamadas ao LLM não são
+    # medidas; estes testes medem a instrumentação, então a ligam por padrão.
     t = turno.Turno()
-    config = carregar_config(SEM_SENTIDO | ambiente)
+    config = carregar_config(SEM_SENTIDO | {"PEGASUS_INSTRUMENTACAO": "1"} | ambiente)
 
     async def coletar():
         return [b async for b in turno.conversar(np.zeros(160, np.float32), config, t)]
@@ -414,3 +479,85 @@ def test_espera_tem_tempos_intermediarios_antes_do_informativo(monkeypatch):
     monkeypatch.setattr(turno, "frase_de_espera", sem_espera)
     t, _, _ = _turno()
     assert t.tempos["intermediario_audio"] <= t.tempos["resposta_primeiro_audio"]
+
+
+def test_desligada_nao_mede_chamadas_nem_deixa_contexto(monkeypatch, cliente):
+    _pipeline(monkeypatch, "me fala de Paris")
+    cliente["respostas"].append(_emocao())
+    cliente["fluxos"].append([_texto("Paris é linda.", "stop")])
+    t, _, _ = _turno(PEGASUS_INSTRUMENTACAO="0")
+    assert t.execucao.chamadas == []
+    assert all("stream_options" not in p for p in cliente["pedidos"])
+    assert execucao.atual() is None
+
+
+def test_turnos_simultaneos_tem_cada_um_a_sua_execucao(monkeypatch, cliente):
+    _pipeline(monkeypatch, "me fala de Paris")
+    config = carregar_config(SEM_SENTIDO | {"PEGASUS_INSTRUMENTACAO": "1"})
+    for _ in range(2):
+        cliente["respostas"].append(_emocao())
+    cliente["fluxos"] += [
+        [_texto("Um "), _texto("dois "), _texto("três.", "stop"), _uso(10, 3)],
+        [_texto("Quatro "), _texto("cinco.", "stop"), _uso(20, 2)],
+    ]
+
+    async def um(t):
+        return [b async for b in turno.falar("me fala de Paris", config, t)]
+
+    async def rodar():
+        a, b = turno.Turno(), turno.Turno()
+        await asyncio.gather(um(a), um(b))
+        assert execucao.atual() is None
+        return a, b
+
+    a, b = asyncio.run(rodar())
+    for t in (a, b):
+        respostas = [c for c in t.execucao.chamadas if c.finalidade == "resposta"]
+        emocoes = [c for c in t.execucao.chamadas if c.finalidade == "emocao"]
+        assert len(respostas) == 1 and len(emocoes) == 1
+    usos = sorted(
+        c.completion_tokens for t in (a, b) for c in t.execucao.chamadas if not c.auxiliar
+    )
+    assert usos == [2, 3]
+
+
+def test_turno_interrompido_restaura_o_contexto_e_cancela_a_chamada(monkeypatch, cliente):
+    _pipeline(monkeypatch, "me fala de Paris")
+    config = carregar_config(SEM_SENTIDO | {"PEGASUS_INSTRUMENTACAO": "1"})
+    cliente["respostas"].append(_emocao())
+    cliente["fluxos"].append([_texto("Um. "), _texto("Dois. "), _texto("Três.", "stop")])
+
+    async def rodar():
+        t = turno.Turno()
+        fala = turno.falar("me fala de Paris", config, t)
+        async for item in fala:
+            if isinstance(item, turno.BlocoAudio):
+                break
+        await fala.aclose()
+        assert execucao.atual() is None
+        return t
+
+    t = asyncio.run(rodar())
+    [resposta] = [c for c in t.execucao.chamadas if c.finalidade == "resposta"]
+    assert resposta.resultado == "cancelada"
+    assert resposta.completion_tokens is None  # cancelada antes do usage: ausente
+
+
+def test_consenso_depois_de_geracao_descartada_e_deterministico(monkeypatch, cliente):
+    # O LLM começa a gerar na segunda rodada, mas a fala é a do servidor (consenso):
+    # a origem vem da frase entregue, não do texto gerado antes.
+    _pipeline(monkeypatch, "qual o placar do jogo?")
+
+    async def gerar(texto, config, historico=(), intencao=None, **_):
+        c = execucao.atual().chamada("segunda_rodada")
+        c.texto("O jogo ")
+        c.descartar()
+        c.fim("cancelada")
+        yield "O jogo terminou 2 a 1."
+
+    monkeypatch.setattr(llm, "gerar", gerar)
+    cliente["respostas"].append(_emocao())
+    t, _, r = _turno()
+    assert r["resultado"]["origem_texto"] == "deterministica"
+    segunda = next(c for c in r["componentes"] if c["nome"] == "llm:segunda_rodada")
+    assert segunda["descartada"] is True

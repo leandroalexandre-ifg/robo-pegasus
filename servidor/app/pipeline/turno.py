@@ -430,7 +430,7 @@ async def _produzir(
                     turno.regra = regras.Intencao.BLOQUEIO_TEMA
                     await por(await sintetizar(bloqueio.frase("tema")))
                     return
-                origem = turno.execucao.origem_da_frase()
+                origem = turno.execucao.origem_da_frase(item)
                 await por(await sintetizar(frase), origem)
                 if _FIM_DE_FRASE.search(frase):
                     ditas += 1
@@ -479,6 +479,23 @@ async def falar(
     historico: Historico = (),
     conversa: Conversa | None = None,
 ) -> AsyncIterator[BlocoAudio | Emocao]:
+    """A resposta ao texto do usuário (ver `_falar`). Com a instrumentação ligada, as
+    chamadas ao LLM deste turno se registram em `turno.execucao`; desligada, nenhuma
+    chamada é medida e o pedido não leva `stream_options`. O contexto anterior volta
+    no fim do turno, também com cancelamento."""
+    with execucao.no_turno(turno.execucao if config.instrumentacao else None):
+        async with aclosing(_falar(texto, config, turno, historico, conversa)) as itens:
+            async for item in itens:
+                yield item
+
+
+async def _falar(
+    texto: str,
+    config: Config,
+    turno: Turno,
+    historico: Historico = (),
+    conversa: Conversa | None = None,
+) -> AsyncIterator[BlocoAudio | Emocao]:
     """Gera a resposta ao texto do usuário: um bloco de áudio por frase e, no meio
     deles, uma emoção para o rosto, assim que ela chega. O primeiro áudio não espera
     a emoção: no modo "paralelo" ela costuma chegar durante a primeira frase.
@@ -489,7 +506,6 @@ async def falar(
 
     Com `conversa`, a memória vem dela (e não de `historico`), e as regras veem a
     última resposta e a última intenção."""
-    execucao.ativar(turno.execucao)  # as chamadas ao LLM deste turno se registram nela
     fila: asyncio.Queue = asyncio.Queue()
     pedido = None
     anterior = regra_anterior = ""
