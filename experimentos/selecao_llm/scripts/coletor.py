@@ -36,6 +36,17 @@ from scripts.comum import UUID_5090
 
 CAMPOS_GPU = "uuid,timestamp,power.draw,memory.used,utilization.gpu,temperature.gpu"
 LACUNA_S = 1.0  # intervalo acima disso é lacuna (E2, §15.1)
+FREQUENCIA_GPU_HZ = 5.0
+FREQUENCIA_METRICS_HZ = 1.0
+
+
+def limite_de_lacuna(frequencia_hz: float) -> float:
+    """Limite de lacuna de uma fonte: LACUNA_S (1 s, E2 §15.1) nas fontes de 5 Hz e dois
+    períodos nas mais lentas. Numa fonte de 1 Hz, um limite de 1 s marcava como lacuna
+    quase todo intervalo normal (1,001 a 1,003 s na E1). A energia continua com LACUNA_S."""
+    return max(LACUNA_S, 2.0 / frequencia_hz)
+
+
 LACUNAS_MAX = 0.01  # execução inválida com mais de 1% do tempo em lacunas
 LIMITE_NVIDIA_S = 5.0
 LIMITE_HTTP_S = 2.0
@@ -132,6 +143,7 @@ class Integridade:
     amostras: int
     invalidas: int
     frequencia_hz: float | None  # obtida, pelo relógio monotônico
+    limite_lacuna_s: float
     lacuna_inicial_s: float
     lacuna_final_s: float
     lacunas_internas_s: float
@@ -141,20 +153,25 @@ class Integridade:
 
 
 def integridade(
-    amostras: list[dict], inicio_m: float, fim_m: float, prematuro: bool = False
+    amostras: list[dict],
+    inicio_m: float,
+    fim_m: float,
+    prematuro: bool = False,
+    limite_s: float = LACUNA_S,
 ) -> Integridade:
     """Amostras válidas são as sem "erro"/"invalida". Lacunas: do início à primeira
-    amostra, da última ao fim e, entre amostras, todo intervalo acima de LACUNA_S."""
+    amostra, da última ao fim e, entre amostras, todo intervalo acima de `limite_s`
+    (`limite_de_lacuna` da frequência nominal da fonte)."""
     validas = sorted(a["m"] for a in amostras if "erro" not in a and not a.get("invalida"))
     duracao = max(fim_m - inicio_m, 0.0)
     if not validas:
         return Integridade(
-            len(amostras), len(amostras), None, duracao, 0.0, 0.0, 1.0, prematuro, False
+            len(amostras), len(amostras), None, limite_s, duracao, 0.0, 0.0, 1.0, prematuro, False
         )
     inicial = max(validas[0] - inicio_m, 0.0)
     final = max(fim_m - validas[-1], 0.0)
-    internas = sum(b - a for a, b in zip(validas, validas[1:], strict=False) if b - a > LACUNA_S)
-    lacunas = internas + (inicial if inicial > LACUNA_S else 0) + (final if final > LACUNA_S else 0)
+    internas = sum(b - a for a, b in zip(validas, validas[1:], strict=False) if b - a > limite_s)
+    lacunas = internas + (inicial if inicial > limite_s else 0) + (final if final > limite_s else 0)
     fracao = lacunas / duracao if duracao else 1.0
     span = validas[-1] - validas[0]
     frequencia = (len(validas) - 1) / span if span > 0 else None
@@ -162,6 +179,7 @@ def integridade(
         amostras=len(amostras),
         invalidas=len(amostras) - len(validas),
         frequencia_hz=frequencia,
+        limite_lacuna_s=limite_s,
         lacuna_inicial_s=inicial,
         lacuna_final_s=final,
         lacunas_internas_s=internas,
@@ -408,15 +426,18 @@ def resumo(pasta: Path) -> dict:
     """Integridade de cada fonte, a partir dos arquivos brutos (de uma só coleta)."""
     conferir_series(pasta)
     eventos = ler_jsonl(pasta / "eventos.jsonl")
+    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
     saida = {}
-    for fonte, arquivo in (
-        ("gpu", "gpu.jsonl"),
-        ("processos", "processos.jsonl"),
-        ("metrics", "metrics.jsonl"),
+    for fonte, arquivo, hz in (
+        ("gpu", "gpu.jsonl", FREQUENCIA_GPU_HZ),
+        ("processos", "processos.jsonl", manifesto.get("processos_hz")),
+        ("metrics", "metrics.jsonl", FREQUENCIA_METRICS_HZ),
     ):
         marcas = [e for e in eventos if e["fonte"] == fonte]
         if not marcas:
             continue
+        if hz is None:  # sem a frequência pedida, o limite de lacuna fica indefinido
+            raise ValueError(f"manifesto sem a frequência da fonte {fonte}")
         inicio = next(e["m"] for e in marcas if e["evento"] == "inicio")
         fins = [e["m"] for e in marcas if e["evento"] in ("fim", "encerramento_prematuro")]
         prematuro = any(e["evento"] == "encerramento_prematuro" for e in marcas)
@@ -424,7 +445,9 @@ def resumo(pasta: Path) -> dict:
             fins[-1] if fins else max((a["m"] for a in ler_jsonl(pasta / arquivo)), default=inicio)
         )
         saida[fonte] = asdict(
-            integridade(ler_jsonl(pasta / arquivo), inicio, fim, prematuro or not fins)
+            integridade(
+                ler_jsonl(pasta / arquivo), inicio, fim, prematuro or not fins, limite_de_lacuna(hz)
+            )
         )
     return saida
 

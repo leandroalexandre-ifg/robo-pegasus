@@ -6,6 +6,7 @@ Nenhuma medição real: o nvidia-smi e o /metrics são falsos.
 import asyncio
 import json
 import time
+from pathlib import Path
 
 import httpx
 import pytest
@@ -281,4 +282,64 @@ def test_series_de_outra_coleta_sao_recusadas(tmp_path):
         coletor.resumo(tmp_path)
     (tmp_path / "manifesto.json").unlink()
     with pytest.raises(coletor.SeriesMisturadas, match="manifesto"):
+        coletor.resumo(tmp_path)
+
+
+# --- Parecer dos ensaios E0/E1: limite de lacuna por fonte ----------------------------------
+
+E1_METRICS = Path(__file__).parent / "dados" / "e1_metrics_instantes.json"
+
+
+def test_limite_de_lacuna_pela_frequencia_nominal():
+    assert coletor.limite_de_lacuna(5.0) == pytest.approx(1.0)  # E2 §15.1, sem mudança
+    assert coletor.limite_de_lacuna(1.0) == pytest.approx(2.0)
+
+
+def test_metrics_reais_da_e1_sem_falsa_lacuna():
+    # Instantes relativos do /metrics da E1 (120 amostras, intervalos de 0,964 a 1,003 s).
+    d = json.loads(E1_METRICS.read_text())
+    amostras = [{"m": m} for m in d["m"]]
+    antigo = coletor.integridade(amostras, d["inicio"], d["fim"])  # limite de 1 s
+    assert antigo.lacunas_internas_s > 100 and not antigo.valida  # o defeito reproduzido
+    r = coletor.integridade(amostras, d["inicio"], d["fim"], limite_s=coletor.limite_de_lacuna(1))
+    assert r.lacunas_internas_s == 0 and r.fracao_lacunas == 0 and r.valida
+    assert r.frequencia_hz == pytest.approx(1.0, abs=0.01) and r.limite_lacuna_s == 2.0
+
+
+def test_metrics_a_1hz_com_perda_real_continua_lacuna():
+    # Uma amostra perdida (intervalo de 2,0 s) não é lacuna; duas seguidas (3 s) são.
+    m = [float(i) for i in range(60)] + [62.0 + i for i in range(58)]
+    r = coletor.integridade([{"m": x} for x in m], 0.0, 120.0, limite_s=2.0)
+    assert r.lacunas_internas_s == pytest.approx(3.0) and not r.valida
+
+
+def test_resumo_usa_o_limite_de_cada_fonte(tmp_path):
+    (tmp_path / "manifesto.json").write_text(json.dumps({"coleta": "C1", "processos_hz": 1.0}))
+    eventos = []
+    for fonte in ("gpu", "processos", "metrics"):
+        eventos += [
+            {"c": "C1", "m": 0.0, "fonte": fonte, "evento": "inicio"},
+            {"c": "C1", "m": 10.0, "fonte": fonte, "evento": "fim"},
+        ]
+    (tmp_path / "eventos.jsonl").write_text("\n".join(json.dumps(e) for e in eventos))
+    (tmp_path / "gpu.jsonl").write_text(
+        "\n".join(json.dumps({"c": "C1", "m": i * 0.2, "potencia_w": 5.0}) for i in range(51))
+    )
+    lenta = "\n".join(json.dumps({"c": "C1", "m": i * 1.002, "http": 200}) for i in range(10))
+    (tmp_path / "processos.jsonl").write_text(lenta)
+    (tmp_path / "metrics.jsonl").write_text(lenta)
+    r = coletor.resumo(tmp_path)
+    assert r["gpu"]["limite_lacuna_s"] == 1.0 and r["gpu"]["valida"]
+    for fonte in ("processos", "metrics"):
+        assert r[fonte]["limite_lacuna_s"] == 2.0
+        assert r[fonte]["lacunas_internas_s"] == 0 and r[fonte]["valida"]
+
+
+def test_resumo_sem_frequencia_de_processos_no_manifesto_e_erro(tmp_path):
+    (tmp_path / "manifesto.json").write_text(json.dumps({"coleta": "C1"}))
+    (tmp_path / "eventos.jsonl").write_text(
+        json.dumps({"c": "C1", "m": 0.0, "fonte": "processos", "evento": "inicio"})
+    )
+    (tmp_path / "processos.jsonl").write_text(json.dumps({"c": "C1", "m": 0.1}))
+    with pytest.raises(ValueError, match="frequência"):
         coletor.resumo(tmp_path)
