@@ -2,7 +2,7 @@
 
 Avaliação experimental dos modelos de linguagem candidatos para o robô, com pontos de controle e auditoria externa.
 
-**Estado: preparação experimental encerrada (2026-12-21): E0 a E2 concluídos, P1 a P3 corrigidas e a E2 revalidada. Aguarda as autorizações administrativas e o parecer final do auditor; E3, E4 e o B continuam bloqueados.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
+**Estado: transição para o ponto B (2026-12-21): preparação encerrada e aprovada; §4.3 do protocolo conforme o código, P4 preparada (não executada) e plano da 1ª janela consolidado ([`auditoria/checkpoint_B.md`](auditoria/checkpoint_B.md), [`auditoria/plano_janela_1.md`](auditoria/plano_janela_1.md)). Aguarda a solicitação única de autorizações (AU4, AU5, AU10, AU11 e P4); E3, E4 e o B continuam bloqueados até lá.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
 
 | Entregável | Arquivo |
 | --- | --- |

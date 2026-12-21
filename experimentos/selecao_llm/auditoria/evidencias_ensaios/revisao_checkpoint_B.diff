@@ -1,0 +1,371 @@
+diff --git a/experimentos/selecao_llm/scripts/janela.py b/experimentos/selecao_llm/scripts/janela.py
+index 421b78c..b675396 100644
+--- a/experimentos/selecao_llm/scripts/janela.py
++++ b/experimentos/selecao_llm/scripts/janela.py
+@@ -139,6 +139,9 @@ EM_TRANSICAO = ("activating", "deactivating", "reloading", "refreshing")
+ # disparou aos 87,5 s. Com 1 s, a tolerância experimental é de 2 s (não é tempo real).
+ PRECISAO_TIMER = "--timer-property=AccuracySec=1s"
+ _SNAPSHOT = re.compile(r"/snapshots/([0-9a-f]{40})(?:/|['\"\s,}]|$)")
++# P4 (checkpoint B): `--revision <commit>` aparece nos argumentos como 'revision': '<sha>'.
++_REVISAO = re.compile(r"['\"]revision['\"]\s*:\s*['\"]([0-9a-f]{40})['\"]")
++_REVISAO_TOKENIZER = re.compile(r"['\"]tokenizer_revision['\"]\s*:\s*['\"]([^'\"]*)['\"]")
+ AUTOMATICO = "automatico"
+ COORDENADOR = "coordenador"
+ 
+@@ -429,14 +432,23 @@ def _r0_com_revisao(r0: dict) -> dict:
+ def revisao_do_modelo(r0: dict) -> dict:
+     """A revisão do modelo carregado só é comprovada se o vLLM o abriu por um caminho
+     de snapshot (`.../snapshots/<sha>`), visto no `root` do /v1/models ou nos argumentos
+-    do log. Carregado pelo nome do repositório, o `refs/main` pode ter mudado depois da
+-    subida, e a revisão fica sem prova (5º parecer: decisão do coordenador)."""
++    do log, ou com `--revision` igual a um commit de 40 dígitos (P4). Carregado pelo
++    nome do repositório, o `refs/main` pode ter mudado depois da subida, e a revisão
++    fica sem prova (5º parecer: decisão do coordenador)."""
+     for fonte, texto in (
+         ("root", (r0.get("modelo") or {}).get("root")),
+         ("args", r0.get("args_vllm")),
+     ):
+         if texto and (m := _SNAPSHOT.search(texto)):
+             return {"revisao": m.group(1), "comprovada": True, "fonte": fonte}
++    # P4: o vLLM aberto pelo nome do repositório com `--revision <commit de 40 dígitos>`
++    # carrega pesos, configuração e tokenizer desse snapshot (o tokenizer segue a revisão
++    # do modelo, salvo um `--tokenizer-revision` diferente, que deixa sem prova).
++    args = r0.get("args_vllm") or ""
++    if m := _REVISAO.search(args):
++        t = _REVISAO_TOKENIZER.search(args)
++        if t is None or t.group(1) == m.group(1):
++            return {"revisao": m.group(1), "comprovada": True, "fonte": "args_revision"}
+     return {"revisao": None, "comprovada": False, "fonte": None}
+ 
+ 
+@@ -536,8 +548,9 @@ def cancelar(amb: Ambiente, janela: str, motivo: str) -> None:
+ 
+ 
+ def limpar_inferencia(amb: Ambiente) -> tuple[bool, str]:
+-    """R5: para as unidades de inferência e confirma o encerramento (nenhuma unidade
+-    `pegasus-exp-*` fora de inactive/failed e nenhum PID delas na 5090)."""
++    """R5: para as unidades de inferência uma a uma e confirma o encerramento (cada uma
++    parada ou descarregada, nenhum PID delas vivo nem na 5090) e, no fim, a ausência de
++    unidades `pegasus-exp-*` carregadas."""
+     with _flock(amb, "operacoes.lock"):
+         antes = _estados(amb, PREFIXO_INFERENCIA)
+         if antes is None:
+@@ -547,7 +560,28 @@ def limpar_inferencia(amb: Ambiente) -> tuple[bool, str]:
+                 return False, "consulta da GPU falhou"
+             return True, "ok"
+         # P2: uma a uma, pelo nome exato (antes: `stop pegasus-exp-*` e só a listagem).
+-        return parar_transitorias(amb, sorted(antes))
++        ok, por_que = parar_transitorias(amb, sorted(antes))
++        if not ok:
++            return False, por_que
++        return ausencia_confirmada(amb, PREFIXO_INFERENCIA)
++
++
++def ausencia_confirmada(
++    amb: Ambiente, prefixo: str, limite_s: float = LIMITE_SAIDA_S
++) -> tuple[bool, str]:
++    """Fim do R5 (checkpoint B): nenhuma unidade com o prefixo continua carregada. As
++    transitórias têm `--collect` e somem depois do stop; uma que continue listada (mesmo
++    parada) além do prazo, ou a listagem que falha, bloqueia o R6."""
++    fim = amb.agora() + limite_s
++    while True:
++        restantes = _estados(amb, prefixo)
++        if restantes == {}:
++            return True, "ok"
++        if amb.agora() >= fim:
++            if restantes is None:
++                return False, "não foi possível listar as unidades experimentais depois do R5"
++            return False, f"unidades experimentais ainda carregadas: {restantes}"
++        amb.dormir(1)
+ 
+ 
+ # --- R2 e R6 ----------------------------------------------------------------------------
+@@ -594,18 +628,36 @@ def estado_transitoria(amb: Ambiente, unidade: str) -> str:
+ 
+ def _pids_transitoria(amb: Ambiente, unidade: str) -> set[int]:
+     """PIDs do cgroup de uma unidade transitória (timers não têm). Consulta com erro,
+-    cgroup que não é o da unidade ou ilegível levantam Indeterminado."""
++    saída sem o campo ControlGroup, cgroup que não é o da unidade ou ilegível levantam
++    Indeterminado. ControlGroup vazio só vale com a unidade descarregada ou parada
++    (checkpoint B): vazio numa unidade ativa, em transição ou num estado desconhecido
++    também levanta Indeterminado, como em `pids_das_unidades`."""
+     if unidade.endswith(".timer"):
+         return set()
+     codigo, saida = amb.rodar(
+-        ["systemctl", "--user", "show", unidade, "--property=ControlGroup"], 30
++        [
++            "systemctl",
++            "--user",
++            "show",
++            unidade,
++            "--property=ControlGroup",
++            "--property=LoadState",
++            "--property=ActiveState",
++        ],
++        30,
+     )
+     if codigo != 0:
+         raise Indeterminado(f"{unidade}: systemctl show saiu com o código {codigo}")
+     p = dict(linha.split("=", 1) for linha in saida.splitlines() if "=" in linha)
+-    cgroup = p.get("ControlGroup", "")
++    if "ControlGroup" not in p:
++        raise Indeterminado(f"{unidade}: saída do systemctl show sem ControlGroup")
++    cgroup = p["ControlGroup"]
+     if not cgroup:
+-        return set()
++        carga, ativo = p.get("LoadState"), p.get("ActiveState")
++        descarregada = carga == "not-found" and ativo == "inactive"
++        if descarregada or (carga == "loaded" and ativo in PARADAS):
++            return set()
++        raise Indeterminado(f"{unidade}: sem cgroup com LoadState={carga} ActiveState={ativo}")
+     if not cgroup_da_unidade(unidade.removesuffix(".service"), cgroup):
+         raise Indeterminado(f"{unidade}: cgroup que não é o dela: {cgroup}")
+     return amb.ler_cgroup(cgroup)
+@@ -1000,6 +1052,34 @@ def encerrar_supervisao(
+     return ok
+ 
+ 
++def caminho_da_guarda(amb: Ambiente, janela: str) -> dict:
++    """Guarda (homem morto): R5 a R7 pela recuperação automática e R8 da supervisão.
++    Checkpoint B: com o script da janela morto (`janela.lock` livre), registra também o
++    encerramento, como o `finally` dele faria; sem isso, a janela seguinte ficava
++    bloqueada por "não foi encerrada" sem caminho autorizado de saída. Com o script vivo
++    (janela além do prazo), quem encerra é ele. Terminais recusados continuam
++    bloqueando a próxima janela (`pendencia_anterior`)."""
++    final = recuperar(amb, janela, "guarda", AUTOMATICO)
++    parada = encerrar_supervisao(amb, guarda_servico=False)  # a guarda é este processo
++    try:
++        with _flock(amb, "janela.lock", bloquear=False):
++            estado = ler_estado(amb)
++            if (
++                estado is None
++                or estado.get("janela") != janela
++                or not estado.get("terminal")
++                or estado.get("encerrada")
++            ):
++                return estado or final
++            final = atualizar(
++                amb, janela, encerrada=True, supervisao_encerrada=parada, encerrada_por="guarda"
++            )
++            escrever_atomico(amb.exp / "execucoes" / janela / "relatorio_janela.json", final)
++    except JanelaOcupada:
++        pass  # o script da janela está vivo: o finally dele encerra
++    return final
++
++
+ def _vigia_depois_da_restauracao(amb: Ambiente, janela: str) -> str:
+     with _flock(amb, "restauracao.lock"):
+         estado = ler_estado(amb)
+@@ -1240,9 +1320,10 @@ def main() -> None:
+         print(json.dumps({k: final.get(k) for k in ("janela", "terminal", "motivo")}))
+     elif args.acao == "restaurar":
+         origem = COORDENADOR if args.coordenador else AUTOMATICO
+-        final = recuperar(amb, args.janela, args.motivo, origem)
+         if args.automatico and args.motivo == "guarda":
+-            encerrar_supervisao(amb, guarda_servico=False)  # a guarda é este processo
++            final = caminho_da_guarda(amb, args.janela)
++        else:
++            final = recuperar(amb, args.janela, args.motivo, origem)
+         print(json.dumps({k: final.get(k) for k in ("janela", "terminal", "motivo")}))
+     elif args.acao == "vigia":
+         while passo_vigia(amb, args.janela) not in ("sem_janela",):
+diff --git a/experimentos/selecao_llm/testes/test_janela.py b/experimentos/selecao_llm/testes/test_janela.py
+index d6b72a1..aff6cfb 100644
+--- a/experimentos/selecao_llm/testes/test_janela.py
++++ b/experimentos/selecao_llm/testes/test_janela.py
+@@ -63,6 +63,12 @@ class Sistema:
+         self.extras: dict[int, str] = {}
+         self.orfaos: set[int] = set()
+         self.stop_codigo: dict[str, int] = {}  # unidade → código do stop, sem efeito
++        # Checkpoint B: as criadas com `systemd-run --collect` são descarregadas depois do
++        # stop (como no systemd); `sem_cgroup` responde ControlGroup vazio e
++        # `sem_campo_cgroup` omite o campo, qualquer que seja o estado.
++        self.com_collect: set[str] = set()
++        self.sem_cgroup: set[str] = set()
++        self.sem_campo_cgroup: set[str] = set()
+ 
+     @staticmethod
+     def chave(unidade):
+@@ -128,6 +134,8 @@ class Sistema:
+             )
+         if comando[:3] == ["systemd-run", "--user", "--unit"]:
+             nome = comando[3]
++            if "--collect" in comando:
++                self.com_collect.add(nome)
+             if nome.endswith("guarda"):
+                 self.unidades[f"{nome}.timer"] = "active"
+                 self.unidades[nome] = "inactive"  # o serviço do timer, ainda sem rodar
+@@ -165,7 +173,7 @@ class Sistema:
+                     alvos = [u]
+                 for u in alvos:
+                     transitoria = u.startswith(("pegasus-exp-", "pegasus-sup-"))
+-                    if self.coletar and transitoria:
++                    if transitoria and (self.coletar or u in self.com_collect):
+                         del self.unidades[u]
+                     else:
+                         self.unidades[u] = "inactive"
+@@ -189,11 +197,11 @@ class Sistema:
+             u = self.chave(comando[3])
+             carga = "loaded" if u in self.unidades else "not-found"
+             estado = self.unidades.get(u, "inactive")
+-            sem_cgroup = estado == "inactive" or u.endswith(".timer")
++            sem_cgroup = estado == "inactive" or u.endswith(".timer") or u in self.sem_cgroup
+             cgroup = "" if sem_cgroup else f"{RAIZ}/{u}.service"
++            campo = "" if u in self.sem_campo_cgroup else f"ControlGroup={cgroup}\n"
+             return 0, (
+-                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n"
+-                f"ControlGroup={cgroup}\n"
++                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n" + campo
+             )
+         if texto.startswith("readlink"):
+             return 0, "/x/servidor/llm/qwen3.5-9b.env\n"
+@@ -1209,3 +1217,149 @@ def test_p2_r5_com_processo_experimental_remanescente_bloqueia(criar):
+     s.orfaos.add(201)
+     ok, motivo = janela.limpar_inferencia(a)
+     assert not ok and "201" in motivo
++
++
++# --- Checkpoint B: ControlGroup ausente ou vazio e ausência ao fim do R5 ---------------
++
++
++@pytest.mark.parametrize(
++    ("ajuste", "motivo"),
++    [
++        # ControlGroup vazio com a unidade ativa: os PIDs não se sabem (antes: conjunto vazio)
++        (lambda s: s.sem_cgroup.add("pegasus-exp-vllm"), "ActiveState=active"),
++        (lambda s: s.sem_campo_cgroup.add("pegasus-exp-vllm"), "sem ControlGroup"),
++    ],
++)
++def test_b_cgroup_vazio_ou_ausente_com_a_unidade_ativa_bloqueia_o_r5(criar, ajuste, motivo):
++    a, s = criar()
++    _ate_experimento(a, s)
++    ajuste(s)
++    ok, por_que = janela.limpar_inferencia(a)
++    assert not ok and "PIDs antes da parada" in por_que and motivo in por_que
++    assert not any("stop pegasus-exp-vllm" in c for c in s.comandos)  # nada é parado às cegas
++    final = janela.recuperar(a, "J1", "teste")
++    assert final["terminal"] == janela.NAO_RESTAURADA and final["motivo"].startswith("R5")
++    assert s.iniciadas("pegasus-llm") == 0
++
++
++@pytest.mark.parametrize("estado", ["activating", "deactivating", "estranho"])
++def test_b_cgroup_vazio_em_transicao_ou_desconhecido_bloqueia(criar, estado):
++    a, s = criar()
++    s.unidades["pegasus-sup-x"] = estado
++    s.sem_cgroup.add("pegasus-sup-x")
++    ok, por_que = janela.parar_transitorias(a, ["pegasus-sup-x.service"])
++    assert not ok and f"ActiveState={estado}" in por_que
++
++
++@pytest.mark.parametrize("estado", ["inactive", "failed"])
++def test_b_cgroup_vazio_com_a_unidade_parada_ou_descarregada_vale(criar, estado):
++    a, s = criar()
++    s.coletar = True
++    s.unidades["pegasus-sup-x"] = estado
++    s.sem_cgroup.add("pegasus-sup-x")
++    assert janela.parar_transitorias(a, ["pegasus-sup-x.service", "pegasus-sup-y.service"])[0]
++
++
++def test_b_cgroup_ausente_numa_unidade_parada_tambem_bloqueia(criar):
++    a, s = criar()
++    s.unidades["pegasus-sup-x"] = "inactive"
++    s.sem_campo_cgroup.add("pegasus-sup-x")
++    ok, por_que = janela.parar_transitorias(a, ["pegasus-sup-x.service"])
++    assert not ok and "sem ControlGroup" in por_que
++
++
++def test_b_r5_confirma_a_ausencia_das_unidades_experimentais(criar):
++    a, s = criar()
++    _ate_experimento(a, s)
++    assert janela.limpar_inferencia(a) == (True, "ok")
++    parada = _i(s.comandos, "stop pegasus-exp-vllm.service")
++    listagens = [
++        i for i, c in enumerate(s.comandos) if "list-units pegasus-exp-*" in c and i > parada
++    ]
++    assert listagens and not any(u.startswith("pegasus-exp-") for u in s.unidades)
++
++
++def test_b_r5_com_unidade_ainda_carregada_bloqueia_o_r6(criar):
++    # Uma unidade sem --collect fica listada (parada) depois do stop: não é ausência.
++    a, s = criar()
++    _ate_experimento(a, s)
++    s.com_collect.discard("pegasus-exp-vllm")
++    final = janela.recuperar(a, "J1", "teste")
++    assert final["terminal"] == janela.NAO_RESTAURADA
++    assert "ainda carregadas" in final["motivo"] and s.iniciadas("pegasus-llm") == 0
++
++
++def test_b_r5_com_a_listagem_final_falhando_bloqueia_o_r6(criar):
++    a, s = criar()
++    _ate_experimento(a, s)
++    s.quando("stop pegasus-exp-vllm.service", lambda: s.falhar.add("list-units pegasus-exp-"))
++    ok, por_que = janela.limpar_inferencia(a)
++    assert not ok and "depois do R5" in por_que
++
++
++def test_b_p4_revisao_comprovada_pelo_argumento_revision():
++    sha = "b" * 40
++    base = "{'model': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', "
++    r0 = {
++        "modelo": {"root": "RedHatAI/Qwen3.5-9B-FP8-dynamic"},
++        "args_vllm": base + f"'revision': '{sha}'}}",
++    }
++    assert janela.revisao_do_modelo(r0) == {
++        "revisao": sha,
++        "comprovada": True,
++        "fonte": "args_revision",
++    }
++    mesma = base + f"'revision': '{sha}', 'tokenizer_revision': '{sha}'}}"
++    assert janela.revisao_do_modelo({"modelo": None, "args_vllm": mesma})["comprovada"]
++
++
++@pytest.mark.parametrize(
++    "args",
++    [
++        "{'model': 'x', 'revision': 'main'}",  # nome de ramo: pode ter mudado
++        "{'model': 'x', 'revision': 'b7b02b9'}",  # commit abreviado
++        "{'model': 'x', 'revision': '%s', 'tokenizer_revision': 'main'}" % ("b" * 40),
++        "{'model': 'x', 'code_revision': '%s'}" % ("b" * 40),
++    ],
++)
++def test_b_p4_revisao_sem_prova(args):
++    assert not janela.revisao_do_modelo({"modelo": None, "args_vllm": args})["comprovada"]
++
++
++# --- Checkpoint B: R8 no caminho da guarda com o script da janela morto ----------------
++
++
++def test_b_guarda_com_o_script_morto_encerra_e_libera_a_proxima_janela(criar):
++    a, s = criar()
++    _ate_experimento(a, s)  # o script "morreu" no experimento: ninguém segura janela.lock
++    final = janela.caminho_da_guarda(a, "J1")
++    assert final["terminal"] == janela.RESTAURADA and final["encerrada"]
++    assert final["encerrada_por"] == "guarda" and final["supervisao_encerrada"]
++    assert (a.exp / "execucoes" / "J1" / "relatorio_janela.json").exists()
++    assert PROC_EXP[0] not in s.gpu and s.iniciadas("pegasus-llm") == 1
++    assert janela.executar_janela(a, [], 60, TURNO, "J2")["terminal"] == janela.RESTAURADA
++
++
++def test_b_guarda_com_o_script_vivo_nao_encerra_por_ele(criar):
++    a, s = criar()
++    _ate_experimento(a, s)
++    with janela._flock(a, "janela.lock"):  # o script da janela ainda está rodando
++        final = janela.caminho_da_guarda(a, "J1")
++    assert final["terminal"] == janela.RESTAURADA and not final.get("encerrada")
++
++
++def test_b_guarda_que_nao_restaura_encerra_mas_a_recusa_bloqueia(criar):
++    a, s = criar()
++    _ate_experimento(a, s)
++    s.exp_resiste = True
++    final = janela.caminho_da_guarda(a, "J1")
++    assert final["terminal"] == janela.NAO_RESTAURADA and final["encerrada"]
++    with pytest.raises(janela.JanelaOcupada, match="nao_restaurada"):
++        janela.executar_janela(a, [], 60, TURNO, "J2")
++
++
++def test_b_guarda_atrasada_de_outra_janela_nao_encerra_nada(criar):
++    a, s = criar()
++    janela.executar_janela(a, [], 60, TURNO, "J1")
++    with pytest.raises(janela.EstadoInconsistente):
++        janela.caminho_da_guarda(a, "J0")

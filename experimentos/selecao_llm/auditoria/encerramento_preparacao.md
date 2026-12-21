@@ -108,6 +108,8 @@ No SciTech Ear, só `is-active` e `nvidia-smi`, pela verificação de exclusivid
 
 ## 5. P4: proposta de comprovação da revisão
 
+> **Substituída no checkpoint B** ([`checkpoint_B.md`](checkpoint_B.md), §3): trocar o `PEGASUS_MODELO` pelo caminho do snapshot quebraria a API, que usa a mesma variável como nome do modelo. O procedimento válido usa `--revision <commit>`.
+
 A limitação continua registrada. A produção não foi reiniciada e `--aceitar-revisao-nao-comprovada` não foi usado.
 
 **Proposta**, para uma reinicialização programada e autorizada da produção, fora deste branch e por decisão do coordenador:
@@ -131,6 +133,8 @@ A limitação continua registrada. A produção não foi reiniciada e `--aceitar
 **Até a decisão:** a janela aborta antes do R2 (desligar a produção), como projetado. A outra opção é o coordenador aceitar formalmente a limitação para essa janela, com registro no relatório.
 
 ## 6. Plano da 1ª janela experimental
+
+> **Substituído no checkpoint B** por [`plano_janela_1.md`](plano_janela_1.md) (guarda de duração + 15 min, ciclo B com `--duracao-min 5`, tempos e rollback consolidados).
 
 **Objetivo:**
 1. validar a recuperação real da produção;

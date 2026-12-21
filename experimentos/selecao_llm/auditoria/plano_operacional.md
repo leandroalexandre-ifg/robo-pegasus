@@ -50,7 +50,7 @@ As baterias completas (940 casos) são escritas em paralelo, a partir do A2. Ela
    - subir;
    - interromper o script de propósito, para testar o `trap`;
    - conferir R5 e R6 com a verificação;
-   - repetir com a guarda configurada para 5 min.
+   - repetir deixando a guarda disparar. *(Checkpoint B: a guarda é a duração + 15 min no código; o "5 min" foi substituído por `--duracao-min 5`, com disparo aos 20 min. Ver `plano_janela_1.md`.)*
    - **Se o R6 não restaurar como previsto, a janela termina e o problema vai ao relatório.**
 4. Validação da instrumentação (E2, §7.1) com a API experimental e a B1.
 5. Verificação empírica dos marcadores de cache (E2, §11) com a B1.
