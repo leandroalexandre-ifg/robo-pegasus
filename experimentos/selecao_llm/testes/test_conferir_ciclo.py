@@ -130,6 +130,21 @@ def test_indisponibilidade_da_manutencao_pelos_marcos_registrados():
     assert cc.indisponibilidade_manutencao(texto) == 5.5
     with pytest.raises(ValueError):
         cc.indisponibilidade_manutencao("2026-12-22T22:03:10Z producao_parada\n")
+    # rollback depois da validação: dois intervalos
+    dois = (
+        texto + "2026-12-22T22:10:00Z rollback_parada\n2026-12-22T22:13:30Z rollback_restaurada\n"
+    )
+    assert cc.indisponibilidade_manutencao(dois) == 9.0
+    # subida que falhou: o intervalo emenda no rollback
+    emenda = (
+        "2026-12-22T22:03:10Z producao_parada\n"
+        "2026-12-22T22:05:40Z rollback_parada\n"
+        "2026-12-22T22:07:10Z rollback_restaurada\n"
+    )
+    assert cc.indisponibilidade_manutencao(emenda) == 4.0
+    aberto = emenda.replace("rollback_restaurada", "llm_parado_por_seguranca")
+    with pytest.raises(ValueError):
+        cc.indisponibilidade_manutencao(aberto)
 
 
 def test_orcamento_so_libera_a_proxima_intervencao_com_os_45_min_de_reserva():

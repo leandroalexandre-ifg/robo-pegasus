@@ -153,17 +153,28 @@ def veredito(ciclo: str, estado: dict, vivo: dict) -> dict:
 
 
 def indisponibilidade_manutencao(texto: str) -> float:
-    """Minutos entre os marcos `producao_parada` e `producao_restaurada` do registro de
-    tempos da manutenção (linhas `<ISO UTC> <marco>`, gravadas pelo operador). Sem os
-    dois marcos, erro: o orçamento nunca usa estimativa no lugar de medida."""
-    marcos = {}
+    """Minutos sem o LLM no registro de tempos da manutenção (linhas `<ISO UTC> <marco>`,
+    gravadas pelo `manutencao_p4`): soma os intervalos de cada `*_parada` até o
+    `*_restaurada` seguinte, em ordem (com rollback, `producao_parada` pode emendar em
+    `rollback_parada`). Registro que termina com o LLM fora, ou sem nenhum intervalo,
+    é erro: o orçamento nunca usa estimativa no lugar de medida."""
+    fora_desde = None
+    total = 0.0
+    intervalos = 0
     for linha in texto.splitlines():
         partes = linha.split()
-        if len(partes) == 2:
-            marcos.setdefault(partes[1], _t(partes[0]))
-    if "producao_parada" not in marcos or "producao_restaurada" not in marcos:
-        raise ValueError("registro de tempos sem producao_parada e producao_restaurada")
-    return (marcos["producao_restaurada"] - marcos["producao_parada"]) / 60
+        if len(partes) != 2:
+            continue
+        instante, marco = _t(partes[0]), partes[1]
+        if marco.endswith("_parada") and fora_desde is None:
+            fora_desde = instante
+        elif marco.endswith("_restaurada") and fora_desde is not None:
+            total += instante - fora_desde
+            fora_desde = None
+            intervalos += 1
+    if fora_desde is not None or intervalos == 0:
+        raise ValueError("registro de tempos sem restauração do LLM: indisponibilidade aberta")
+    return total / 60
 
 
 def orcamento(

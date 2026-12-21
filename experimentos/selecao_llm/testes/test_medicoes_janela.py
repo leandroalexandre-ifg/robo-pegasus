@@ -247,3 +247,18 @@ def test_executar_contra_um_vllm_simulado():
     r = cm.executar(cm.Cliente("http://vllm", httpx.MockTransport(responder)))
     assert r["ok"], r
     assert len(r["frios"]) == 20 and r["quentes"][1]["hits"] == 832
+
+
+def test_3_6_linha_de_base_com_a_revisao_ja_fixada():
+    """Condicionante 3.6: depois da P4, a linha de base passiva antes de uma janela
+    (fase antes) com --revisao-esperada <commit> exige a revisão, em vez de recusá-la."""
+    destino = str(p4.PERFIL)
+    assert p4.configuracao("antes", PERFIL_DEPOIS, destino, REVISAO_9B)["ok"]
+    assert not p4.configuracao("antes", PERFIL_ANTES, destino, REVISAO_9B)["ok"]
+    assert p4.configuracao("depois", PERFIL_ANTES, destino, None)["ok"]  # rollback
+    args = f"{{'model': '{MODELO_9B}', 'revision': '{REVISAO_9B}'}}"
+    modelos = {"id": MODELO_9B, "root": MODELO_9B}
+    r = p4.revisao_carregada("antes", _log(REVISAO_9B, REVISAO_9B), args, modelos, REVISAO_9B)
+    assert r["ok"] is True
+    r = p4.revisao_carregada("antes", _log("main", "main"), None, modelos, REVISAO_9B)
+    assert r["ok"] is False

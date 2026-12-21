@@ -122,11 +122,21 @@ def ler_perfil(texto: str) -> dict[str, str]:
     return valores
 
 
-def configuracao(fase: str, perfil_texto: str, destino_llm_env: str | None) -> dict:
+_PADRAO = object()
+
+
+def revisao_padrao(fase: str) -> str | None:
+    """Sem `--revisao-esperada`: antes da P4, nenhuma; depois, a fixada."""
+    return REVISAO_9B if fase == "depois" else None
+
+
+def configuracao(
+    fase: str, perfil_texto: str, destino_llm_env: str | None, esperada=_PADRAO
+) -> dict:
     p = ler_perfil(perfil_texto)
     args = p.get("PEGASUS_LLM_ARGS", "").split()
     revisao = args[args.index("--revision") + 1] if "--revision" in args else None
-    esperado = REVISAO_9B if fase == "depois" else None
+    esperado = revisao_padrao(fase) if esperada is _PADRAO else esperada
     return {
         "ok": p.get("PEGASUS_MODELO") == MODELO_9B
         and revisao == esperado
@@ -138,17 +148,19 @@ def configuracao(fase: str, perfil_texto: str, destino_llm_env: str | None) -> d
     }
 
 
-def revisao_carregada(fase: str, log: str, args_vllm: str | None, modelos: dict | None) -> dict:
+def revisao_carregada(
+    fase: str, log: str, args_vllm: str | None, modelos: dict | None, esperada=_PADRAO
+) -> dict:
+    """Com uma revisão esperada (a fase `depois`, ou qualquer fase com
+    `--revisao-esperada <commit>`, como a linha de base de uma janela depois da P4), ela
+    tem de estar no engine e comprovada. Sem revisão esperada (antes da P4), só registra."""
     engines = _ENGINE.findall(log)
     revisao, tokenizer = engines[-1] if engines else (None, None)
     prova = janela.revisao_do_modelo({"modelo": modelos, "args_vllm": args_vllm})
-    if fase == "antes":
+    esperado = revisao_padrao(fase) if esperada is _PADRAO else esperada
+    if esperado is None:
         return {"ok": None, "engine": [revisao, tokenizer], "prova": prova}
-    ok = (
-        revisao == tokenizer == REVISAO_9B
-        and prova["comprovada"]
-        and prova["revisao"] == REVISAO_9B
-    )
+    ok = revisao == tokenizer == esperado and prova["comprovada"] and prova["revisao"] == esperado
     return {"ok": ok, "engine": [revisao, tokenizer], "prova": prova}
 
 
@@ -254,7 +266,7 @@ def _executar(comando: list[str], limite: float = 60) -> tuple[int, str]:
     return r.returncode, r.stdout
 
 
-def coletar(fase: str, com_pedidos: bool, anterior: dict | None) -> dict:
+def coletar(fase: str, com_pedidos: bool, anterior: dict | None, esperada=_PADRAO) -> dict:
     amb = janela.Ambiente()
     log = janela.log_da_execucao(amb, "pegasus-llm", "Initializing a V1 LLM engine") or ""
     destino = janela._saida(amb, ["readlink", "-f", str(janela.LLM_ENV)])
@@ -262,8 +274,8 @@ def coletar(fase: str, com_pedidos: bool, anterior: dict | None) -> dict:
     r: dict = {
         "fase": fase,
         "integridade": integridade(hashes_do_manifesto(MANIFESTO.read_text(encoding="utf-8"))),
-        "configuracao": configuracao(fase, PERFIL.read_text(encoding="utf-8"), destino),
-        "revisao": revisao_carregada(fase, log, janela.args_do_vllm(amb), modelos),
+        "configuracao": configuracao(fase, PERFIL.read_text(encoding="utf-8"), destino, esperada),
+        "revisao": revisao_carregada(fase, log, janela.args_do_vllm(amb), modelos, esperada),
         "compatibilidade": compatibilidade(modelos, janela.status_da_api(amb)),
         "processos_5090": janela._processos(amb),
     }
@@ -297,6 +309,11 @@ def main() -> None:
     parser.add_argument("fase", choices=("antes", "depois"))
     parser.add_argument("--sem-pedidos", action="store_true")
     parser.add_argument("--saida", type=Path, required=True)
+    parser.add_argument(
+        "--revisao-esperada",
+        help="'nenhuma' ou o commit; padrão: nenhuma antes, b7b02b9b… depois (3.6: use "
+        "o commit na linha de base de uma janela depois da P4)",
+    )
     args = parser.parse_args()
     if args.fase == "depois" and args.sem_pedidos:
         raise SystemExit("a fase depois sempre faz os pedidos")
@@ -308,7 +325,15 @@ def main() -> None:
     destino = args.saida / nome
     if destino.exists():
         raise SystemExit(f"{destino} já existe")
-    r = coletar(args.fase, not args.sem_pedidos, anterior)
+    esperada = _PADRAO
+    if args.revisao_esperada == "nenhuma":
+        esperada = None
+    elif args.revisao_esperada:
+        if not re.fullmatch(r"[0-9a-f]{40}", args.revisao_esperada):
+            raise SystemExit("--revisao-esperada: 'nenhuma' ou um commit de 40 dígitos")
+        esperada = args.revisao_esperada
+    r = coletar(args.fase, not args.sem_pedidos, anterior, esperada)
+    r["revisao_esperada"] = revisao_padrao(args.fase) if esperada is _PADRAO else esperada
     destino.write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({"ok": r["ok"], "arquivo": str(destino)}))
     sys.exit(0 if r["ok"] else 1)
