@@ -1,0 +1,38 @@
+{
+ "gpu": {
+  "amostras": 599,
+  "invalidas": 0,
+  "frequencia_hz": 4.991350841600991,
+  "limite_lacuna_s": 1.0,
+  "lacuna_inicial_s": 0.05839732615277171,
+  "lacuna_final_s": 0.20386762684211135,
+  "lacunas_internas_s": 0,
+  "fracao_lacunas": 0.0,
+  "encerramento_prematuro": false,
+  "valida": true
+ },
+ "processos": {
+  "amostras": 599,
+  "invalidas": 0,
+  "frequencia_hz": 4.990706845146126,
+  "limite_lacuna_s": 1.0,
+  "lacuna_inicial_s": 0.058567618019878864,
+  "lacuna_final_s": 0.18372139800339937,
+  "lacunas_internas_s": 0,
+  "fracao_lacunas": 0.0,
+  "encerramento_prematuro": false,
+  "valida": true
+ },
+ "metrics": {
+  "amostras": 120,
+  "invalidas": 0,
+  "frequencia_hz": 0.9991133066480151,
+  "limite_lacuna_s": 2.0,
+  "lacuna_inicial_s": 0.06298898532986641,
+  "lacuna_final_s": 0.995836429297924,
+  "lacunas_internas_s": 0,
+  "fracao_lacunas": 0.0,
+  "encerramento_prematuro": false,
+  "valida": true
+ }
+}

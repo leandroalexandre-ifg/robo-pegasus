@@ -70,3 +70,29 @@ Pela condição 8, interrompi aqui. A E2 não foi iniciada e o código **não fo
 1. **Regra de lacunas por fonte.** Proposta: lacuna é o intervalo acima de 1 s nas fontes de 5 Hz, como está, e acima de 2 s (duas vezes o período) no `/metrics` de 1 Hz. A regra da energia não muda. Na E1, essa regra daria 0 lacuna nas três fontes. A correção virá com um teste reproduzindo a sequência real de intervalos, que está no `metrics.jsonl` da E1.
 2. **Revisão do modelo:** registrar a limitação. Daqui para a frente, qualquer subida experimental passa o snapshot (caminho com o commit) em vez do nome do repositório, o que torna a revisão comprovável pelo próprio log. A produção atual continua sem comprovação até a decisão.
 3. **Retomar a E2**, como já autorizada, depois da decisão sobre o item 1.
+
+## Adendo: correção da análise de lacunas (parecer dos ensaios)
+
+Parecer recebido:
+
+- aprovados: exclusividade, cgroups e coletor;
+- satisfatório: sobrecarga;
+- **análise temporal: requer correção**;
+- revisão do modelo: pendente;
+- E2: aprovada com condicionantes;
+- E3 e E4: bloqueados.
+
+Correção feita em `de779e2`:
+- O limite de lacuna passa a depender da frequência nominal de cada fonte (`limite_de_lacuna`):
+  - 1 s nas fontes de 5 Hz (GPU, e processos com `--processos-hz 5`), sem mudança em relação à E2 §15.1;
+  - dois períodos nas fontes de 1 Hz (`/metrics`, e processos no modo padrão, que tinham o mesmo defeito).
+- A regra da energia não muda.
+- O resumo registra o limite usado (`limite_lacuna_s`) e recusa um manifesto sem a frequência de processos.
+- Testes novos:
+  - instantes reais do `/metrics` da E1 (`testes/dados/e1_metrics_instantes.json`), que reproduzem o defeito com o limite antigo e dão 0 lacuna com o novo;
+  - perda real a 1 Hz (3 s) continua lacuna e invalida a coleta;
+  - resumo com o limite de cada fonte;
+  - manifesto sem a frequência.
+- 207 testes passaram, ruff limpo e a GPU ficou igual antes e depois.
+
+Reanálise dos brutos da E1, sem nova coleta (`evidencias_ensaios/E1/resumo_corrigido.json`): GPU, processos e `/metrics` com 0 lacuna e válidos. Os brutos conferem com o `SHA256SUMS`.
