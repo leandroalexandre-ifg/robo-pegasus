@@ -16,8 +16,23 @@ for u in pegasus-llm pegasus-api pegasus-busca; do
   echo
 done
 echo "## unidades experimentais e de supervisão (pegasus-exp-*, pegasus-sup-*)"
-systemctl --user list-units --all --no-legend --plain 'pegasus-exp-*' 'pegasus-sup-*'
-echo "total: $(systemctl --user list-units --all --no-legend --plain 'pegasus-exp-*' 'pegasus-sup-*' | wc -l)"
+# P3: processos pelos cgroups das unidades; falha de consulta é ERRO, nunca 0.
+if unidades=$(systemctl --user list-units --all --no-legend --plain 'pegasus-exp-*' 'pegasus-sup-*'); then
+  printf '%s\n' "$unidades" | grep . || true
+  echo "total: $(printf '%s' "$unidades" | grep -c .)"
+  n=0; erro=0
+  for u in $(printf '%s\n' "$unidades" | awk 'NF {print $1}'); do
+    if ! cg=$(systemctl --user show "$u" -p ControlGroup --value); then erro=1; continue; fi
+    [ -n "$cg" ] || continue
+    if ! pids=$(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} +); then erro=1; continue; fi
+    echo "  $u: $(echo $pids)"
+    n=$((n + $(printf '%s' "$pids" | grep -c .)))
+  done
+  if [ "$erro" = 0 ]; then echo "processos nos cgroups das transitórias: $n"
+  else echo "processos nos cgroups das transitórias: ERRO na consulta"; fi
+else
+  echo "total: ERRO na consulta (systemctl list-units)"
+fi
 echo "## GPU (listagem completa; a GPU0 tem defeito)"
 nvidia-smi --query-gpu=uuid,memory.used,memory.total,utilization.gpu --format=csv,noheader 2>&1
 echo "## processos de computação"
@@ -37,4 +52,22 @@ done
 echo "API /status: HTTP $(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:8100/status)"
 echo "## experimento"
 echo "repo: $(git -C "$EXP/repo" rev-parse --short HEAD)"
-echo "processos experimentais (ensaio_e2, pegasus-exp, pegasus-sup): $(ps -u "$(id -u)" -o args= | grep -cE '[s]cripts\.ensaio_e2|[p]egasus-(exp|sup)-')"
+# P3: processos do venv experimental fora das unidades transitórias (ensaios lançados
+# à mão, por exemplo). A cadeia de processos deste retrato (o próprio comando de
+# inspeção e a sessão que o chamou) fica de fora, para não se contar a si mesma.
+ancestrais=" "; p=$$
+while [ -n "$p" ] && [ "$p" -gt 1 ]; do ancestrais="$ancestrais$p "; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+pids=$(pgrep -u "$(id -u)" -f -- "$EXP/venvs/"); codigo=$?
+if [ "$codigo" -gt 1 ]; then
+  echo "processos do venv experimental fora das transitórias: ERRO na consulta (pgrep $codigo)"
+else
+  fora=""
+  for pid in $pids; do
+    case "$ancestrais" in *" $pid "*) continue ;; esac
+    grep -qE 'pegasus-(exp|sup)-' "/proc/$pid/cgroup" 2>/dev/null && continue
+    [ -d "/proc/$pid" ] || continue
+    fora="$fora $pid"
+    echo "  $pid $(ps -o args= -p "$pid" | cut -c1-150)"
+  done
+  echo "processos do venv experimental fora das transitórias: $(echo $fora | wc -w)"
+fi
