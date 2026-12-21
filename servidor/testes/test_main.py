@@ -1323,7 +1323,8 @@ def test_turno_instrumentado_tem_execucao_e_confirmacao(instrumentado, pipeline)
     [r] = _registros(pipeline)
     assert r["tipo"] == "turno"
     assert r["ms"]["confirmacao"] == 0  # sem prévia, o turno começa já confirmado
-    assert r["execucao"]["frases"] == {"produzidas": 1, "enfileiradas": 1, "entregues": 1}
+    frases = r["execucao"]["frases"]  # sem interrupção, tudo o que foi produzido chega
+    assert frases["produzidas"] == frases["enfileiradas"] == frases["entregues"] == r["frases"]
     e = r["execucao"]
     assert e["caminho_principal"] == "livre"
     assert e["resultado"]["origem_texto"] == "deterministica"  # o gerar falso não chama a API
