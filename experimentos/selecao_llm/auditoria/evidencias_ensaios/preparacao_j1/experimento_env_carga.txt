@@ -1,0 +1,1 @@
+{'porta_8110': True, 'llm_8111': True, 'log_em_exp': True, 'instrumentacao': True, 'modelo_9b': True, 'tablets': ['exp-1', 'exp-2', 'exp-3', 'exp-4', 'exp-5', 'exp-6', 'exp-7', 'exp-8', 'bateria'], 'voz_existe': True, 'hf_offline': True, 'pythonpath': True}

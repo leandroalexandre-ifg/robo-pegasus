@@ -1,0 +1,49 @@
+{
+ "fase": "antes",
+ "integridade": {
+  "ok": false,
+  "divergentes": {},
+  "extras": [
+   ".gitattributes"
+  ]
+ },
+ "configuracao": {
+  "ok": true,
+  "modelo": "RedHatAI/Qwen3.5-9B-FP8-dynamic",
+  "revisao_no_perfil": null,
+  "llm_env": "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env"
+ },
+ "revisao": {
+  "ok": null,
+  "engine": [
+   null,
+   null
+  ],
+  "prova": {
+   "revisao": null,
+   "comprovada": false,
+   "fonte": null
+  }
+ },
+ "compatibilidade": {
+  "ok": true,
+  "id_servido": "RedHatAI/Qwen3.5-9B-FP8-dynamic",
+  "llm_disponivel": true
+ },
+ "processos_5090": [
+  {
+   "pid": 2828858,
+   "memoria": "15196 MiB",
+   "nome": "VLLM::EngineCore"
+  },
+  {
+   "pid": 2934072,
+   "memoria": "2402 MiB",
+   "nome": "ts/leandro/robo-pegasus/.venv/bin/python"
+  }
+ ],
+ "memoria": {
+  "ok": null
+ },
+ "ok": false
+}

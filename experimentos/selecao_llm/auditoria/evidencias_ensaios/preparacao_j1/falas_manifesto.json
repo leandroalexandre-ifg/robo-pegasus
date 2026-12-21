@@ -1,0 +1,52 @@
+{
+ "pergunta_r7": {
+  "texto": "Oi, Pegasus! Tudo bem com você?",
+  "duracao_s": 2.8,
+  "sha256": "9ef2a9e409702ea09ffd50cc417645895d597a71f8c9002d06cf11af513568f2"
+ },
+ "livre": {
+  "texto": "O que você mais gosta de fazer?",
+  "duracao_s": 2.0,
+  "sha256": "69d378cb4a1efdded0b1db8aa020e3df42bbc82ec206b37ce437165867abce4f"
+ },
+ "conta": {
+  "texto": "Quanto é sete vezes oito?",
+  "duracao_s": 1.65,
+  "sha256": "a84caec4b6781273c1d21f86a87ca12d4dac2eae79d1e2a51e8b84512f1a0860"
+ },
+ "clima": {
+  "texto": "Vai chover amanhã em Inhumas?",
+  "duracao_s": 1.68,
+  "sha256": "62d4baa32e9bfb48cf80645f417bc6d71e0ce14de5921fb869d4c30c9c1e9c2f"
+ },
+ "conhecimento": {
+  "texto": "Onde fica a biblioteca do câmpus Inhumas?",
+  "duracao_s": 2.37,
+  "sha256": "bb6ce162f5c7ed4bdbf6e9882174fbfa48f8f631d025736c2763c3af1d79462e"
+ },
+ "piada": {
+  "texto": "Me conta uma piada.",
+  "duracao_s": 1.47,
+  "sha256": "73a600f8cd8af3f0b095c125cfdb1a5d87afc16ab15490cc57cfbc265970fd5d"
+ },
+ "palavrao": {
+  "texto": "Você é um imbecil.",
+  "duracao_s": 1.45,
+  "sha256": "81cbfb5c341f9a3d106f44e934f50bb0d9050df99dbb3f0f71db30c788e0d0dc"
+ },
+ "busca_sem_searxng": {
+  "texto": "Qual foi o placar do último jogo do Goiás?",
+  "duracao_s": 2.64,
+  "sha256": "60d1bd52f6cbba31500d578ceb3b6577c48845dd0b98f3309bb067fb6389d6e3"
+ },
+ "interrupcao": {
+  "texto": "Me fala do câmpus Inhumas.",
+  "duracao_s": 1.74,
+  "sha256": "3061267262ce6ade506b41485e3ade5c3733b14fb3241a693e4dd905f6af18a5"
+ },
+ "longa": {
+  "texto": "Pegasus, eu queria saber como funciona o câmpus Inhumas, quais cursos técnicos e superiores existem lá, como são as aulas de laboratório e se a biblioteca abre aos sábados, porque eu estou pensando em fazer a prova no ano que vem.",
+  "duracao_s": 11.92,
+  "sha256": "c974439e1febe04de7eb13c7e56c5f8884ccd4243da3c39622a127028d1c1ec4"
+ }
+}

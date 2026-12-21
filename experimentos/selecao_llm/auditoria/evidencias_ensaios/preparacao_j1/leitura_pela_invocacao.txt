@@ -1,0 +1,1 @@
+{'resumo_api_atual': True, 'llm_modelo': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'args_vllm_lidos': True}

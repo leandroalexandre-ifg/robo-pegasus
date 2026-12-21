@@ -1,0 +1,1 @@
+{'igual_fora_os_tokens': True, 'linhas': 49}
