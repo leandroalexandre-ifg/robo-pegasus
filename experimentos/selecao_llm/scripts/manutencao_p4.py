@@ -46,19 +46,24 @@ confirmada: coordenador, urgente); 10 p4_aguardando_painel; 11 rollback_aguardan
 
 import argparse
 import ast
+import calendar
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 from scripts import janela
 from scripts.exclusividade import Estado, Indeterminado, pids_das_unidades
 from scripts.validar_p4 import avaliar_resposta, pedidos_de_validacao
 
-COMMIT_ORIGINAL = "05558ce2d4eb883974521f5fb68479bf439a87c7"
-COMMIT_P4 = "23feeb43c8682b140b7c74b3203ec0f05eba0021"
-COMMIT_REVERSAO = "5b190bce3d092c01caa9b3e1c4a25cb573723bca"
-BRANCHES = {COMMIT_P4: "manutencao/p4-revisao-9b", COMMIT_REVERSAO: "manutencao/p4-reversao"}
+# 2ª tentativa (parecer da 1ª execução, 05b49de): a base é a produção depois do rollback
+# da 1ª (5b190bc, árvore idêntica à de 05558ce), com commits novos de aplicação e de
+# reversão. A 1ª tentativa usou 05558ce → 23feeb4 → 5b190bc (relatorio_P4.md).
+COMMIT_ORIGINAL = "5b190bce3d092c01caa9b3e1c4a25cb573723bca"
+COMMIT_P4 = "fc3c4bf8c29d1f597b2294e538a57739eb8c53df"
+COMMIT_REVERSAO = "d69aa90d6a30ccde2ff9c4bc737aed081644b542"
+BRANCHES = {COMMIT_P4: "manutencao/p4b-revisao-9b", COMMIT_REVERSAO: "manutencao/p4b-reversao"}
 REVISAO = "b7b02b9b0e128b5961be3226ce85d71cd52a94a7"
 PERFIL = "servidor/llm/qwen3.5-9b.env"
 LLM = "pegasus-llm"
@@ -107,6 +112,16 @@ INCERTEZA = (
 _ENGINE = re.compile(r"revision=([^,\s]+), tokenizer_revision=([^,\s]+)")
 _KV = re.compile(r"GPU KV cache size: ([\d,]+) tokens")
 _ERROS = "ERROR|Traceback|CRITICAL"
+_ERRO = re.compile(_ERROS)
+# Parecer da 1ª execução, item 2: o único evento tolerado na API, por mensagem exata
+# (o prefixo é o formato do logging da API: data, hora e milissegundos).
+_PREFIXO_LOG = r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} "
+QUEDA_API = "ERROR pegasus.saude: LLM fora do ar; tablets em desconectado"
+VOLTA_API = "INFO pegasus.saude: LLM de volta; tablets liberados"
+_QUEDA = re.compile(_PREFIXO_LOG + re.escape(QUEDA_API))
+_VOLTA = re.compile(_PREFIXO_LOG + re.escape(VOLTA_API))
+_PADRAO_API = _ERROS + "|LLM de volta; tablets liberados"
+ENCERRAMENTOS = "encerramentos.jsonl"
 CURL_JSON = ["curl", "-s", "--max-time", "60", "-H", "Content-Type: application/json"]
 
 
@@ -147,6 +162,162 @@ def linhas_da_execucao(amb: janela.Ambiente, unidade: str, padrao: str) -> list[
     return [linha for linha in saida.splitlines() if linha.strip()]
 
 
+def cursor_do_journal(amb: janela.Ambiente, unidade: str) -> str | None:
+    """Cursor da última entrada do journal da unidade: as linhas novas são as que vêm
+    depois dele (`--after-cursor`), sem depender de horário nem de contagem."""
+    codigo, saida = amb.rodar(["journalctl", "--user", "-u", unidade, "-n", "1", "-o", "json"], 30)
+    try:
+        return json.loads(saida.strip().splitlines()[-1])["__CURSOR"] if codigo == 0 else None
+    except (ValueError, IndexError, KeyError):
+        return None
+
+
+def _entrada(dados: dict) -> dict:
+    mensagem = dados.get("MESSAGE")
+    if isinstance(mensagem, list):  # o journal entrega bytes quando não é UTF-8
+        mensagem = bytes(mensagem).decode("utf-8", "replace")
+    return {
+        "t": int(dados["__REALTIME_TIMESTAMP"]) / 1e6,
+        "mensagem": mensagem or "",
+        "invocacao": dados.get("_SYSTEMD_INVOCATION_ID"),
+        "pid": str(dados.get("_PID")),
+        "cursor": dados["__CURSOR"],
+    }
+
+
+def ler_entradas(texto: str) -> list[dict] | None:
+    """Linhas `journalctl -o json` → entradas; None se alguma não for legível."""
+    try:
+        return [_entrada(json.loads(x)) for x in texto.splitlines() if x.strip()]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def linhas_novas(amb: janela.Ambiente, unidade: str, cursor: str | None, padrao: str):
+    """Entradas da unidade depois do cursor cuja mensagem casa com o padrão; None se o
+    cursor falta ou a consulta falhou (desconhecido reprova)."""
+    if not cursor:
+        return None
+    comando = ["journalctl", "--user", "-u", unidade, f"--after-cursor={cursor}"]
+    codigo, saida = amb.rodar([*comando, "-o", "json", "-g", padrao], 60)
+    if codigo == 1 and not saida.strip():
+        return []
+    return ler_entradas(saida) if codigo == 0 else None
+
+
+def _t(iso: str) -> float:
+    """Marco `AAAA-MM-DDTHH:MM:SSZ` → segundos desde a época, em UTC (o `_t` do
+    conferir_ciclo lê como hora local, o que basta para diferenças, não para instantes)."""
+    return float(calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")))
+
+
+def interrupcoes(texto: str) -> list[tuple[float, float]]:
+    """Intervalos (início, fim) sem LLM comandados por este executor, de `tempos_p4.txt`:
+    cada `*_parada` até o `*_restaurada` seguinte. Um intervalo aberto não entra."""
+    r, inicio = [], None
+    for linha in texto.splitlines():
+        partes = linha.split()
+        if len(partes) != 2:
+            continue
+        if partes[1].endswith("_parada") and inicio is None:
+            inicio = _t(partes[0])
+        elif partes[1].endswith("_restaurada") and inicio is not None:
+            r.append((inicio, _t(partes[0])))
+            inicio = None
+    return r
+
+
+def classificar_api(linhas, invocacao, pid, janelas) -> dict:
+    """Item 2: uma linha de erro nova da API só é tolerada se for exatamente o aviso de
+    queda do monitor de saúde, da execução e do processo da API registrados no original,
+    dentro de uma interrupção do executor (marcos com resolução de 1 s), a primeira
+    daquela interrupção, e seguida, na mesma interrupção, da linha de volta. O resto
+    reprova. Cada linha tolerada é listada."""
+    da_api = [x for x in linhas if x["invocacao"] == invocacao and x["pid"] == str(pid)]
+    voltas = [x for x in da_api if _VOLTA.fullmatch(x["mensagem"])]
+    tolerados, nao_tolerados, usadas = [], [], set()
+    for x in linhas:
+        if not _ERRO.search(x["mensagem"]):
+            continue  # linhas de volta e outras INFO não são erros
+        # A primeira interrupção ainda sem ocorrência que contém o instante (com marcos de
+        # 1 s, duas interrupções seguidas podem se tocar). Nunca mais de uma por interrupção.
+        contem = [k for k, (a, b) in enumerate(janelas) if a <= x["t"] <= b + 1]
+        livres = [k for k in contem if k not in usadas]
+        i = livres[0] if livres else (contem[0] if contem else None)
+        motivo = None
+        if not _QUEDA.fullmatch(x["mensagem"]):
+            motivo = "mensagem diferente"
+        elif x not in da_api:
+            motivo = "outra execução ou outro processo da API"
+        elif i is None:
+            motivo = "fora de uma interrupção do executor"
+        elif i in usadas:
+            motivo = "segunda ocorrência na mesma interrupção"
+        elif not any(x["t"] < v["t"] <= janelas[i][1] + 1 for v in voltas):
+            motivo = "sem a volta do LLM na mesma interrupção"
+        if motivo:
+            nao_tolerados.append({**x, "motivo": motivo})
+        else:
+            usadas.add(i)
+            tolerados.append({**x, "interrupcao": i})
+    return {"tolerados": tolerados, "nao_tolerados": nao_tolerados}
+
+
+def classificar_encerramento(linhas, invocacao_atual, encerramentos) -> dict:
+    """Item 3: erros do vLLM depois do cursor original. Na execução atual, ou fora do
+    intervalo de uma parada pedida por este executor (operação normal), reprovam. Dentro
+    de uma parada pedida, só o encerramento conhecido é não bloqueante: todas as linhas
+    do processo HTTP parado (`(APIServer pid=<MainPID>) ERROR`), com
+    `AsyncLLM output_handler failed` e `EngineDeadError`. Não há exceção genérica para
+    o EngineDeadError: fora dessas condições, ele reprova como qualquer erro."""
+    nao_tolerados, grupos = [], {}
+    for x in linhas:
+        e = next((e for e in encerramentos if e["invocacao"] == x["invocacao"]), None)
+        if x["invocacao"] == invocacao_atual:
+            nao_tolerados.append({**x, "motivo": "execução atual do LLM"})
+        elif e is None:
+            nao_tolerados.append({**x, "motivo": "execução sem parada registrada"})
+        elif not e["inicio"] - 1 <= x["t"] <= e["fim"] + 1:
+            nao_tolerados.append({**x, "motivo": "fora da parada pedida (operação normal)"})
+        else:
+            grupos.setdefault(e["invocacao"], (e, []))[1].append(x)
+    nao_bloqueantes = []
+    for e, grupo in grupos.values():
+        mensagens = [x["mensagem"] for x in grupo]
+        assinatura = (
+            all(m.startswith(f"(APIServer pid={e['pid']}) ERROR") for m in mensagens)
+            and any("AsyncLLM output_handler failed" in m for m in mensagens)
+            and any("EngineDeadError" in m for m in mensagens)
+        )
+        alvo = nao_bloqueantes if assinatura else nao_tolerados
+        motivo = "encerramento da parada pedida" if assinatura else "fora da assinatura"
+        alvo.extend({**x, "motivo": motivo} for x in grupo)
+    return {"nao_bloqueantes": nao_bloqueantes, "nao_tolerados": nao_tolerados}
+
+
+def avaliar_erros(original: dict, atual: dict, esperado: dict) -> tuple[bool, dict]:
+    """O critério `sem_erros_novos` corrigido: 0 erros na execução atual do LLM; as
+    linhas novas (pelo cursor do original) classificadas; desconhecido reprova."""
+    novas = atual.get("linhas_novas") or {}
+    api, llm = novas.get("pegasus-api"), novas.get(LLM)
+    erros_llm = (atual.get("erros") or {}).get(LLM)
+    observado: dict = {"erros_execucao_atual_llm": erros_llm}
+    if api is None or llm is None:
+        return False, {**observado, "linhas_novas": "ilegíveis ou sem cursor"}
+    classe_api = classificar_api(
+        api,
+        (original.get("invocacao") or {}).get("pegasus-api"),
+        ((original.get("unidades") or {}).get("pegasus-api") or {}).get("MainPID"),
+        esperado.get("interrupcoes") or [],
+    )
+    classe_llm = classificar_encerramento(
+        llm, (atual.get("invocacao") or {}).get(LLM), esperado.get("encerramentos") or []
+    )
+    observado.update(api=classe_api, llm=classe_llm)
+    ok = erros_llm == 0 and not classe_api["nao_tolerados"] and not classe_llm["nao_tolerados"]
+    return ok, observado
+
+
 def memoria_por_unidade(amb: janela.Ambiente, unidades: list[str]) -> dict[str, int] | None:
     """MiB na 5090 dos processos de cada unidade (pelo cgroup); None se indeterminado."""
     processos = janela._processos(amb)
@@ -183,6 +354,7 @@ def registrar(amb: janela.Ambiente) -> dict:
         },
         memoria=memoria_por_unidade(amb, [LLM, "pegasus-api"]),
         exclusividade=amb.verificar("restauracao").estado.value,
+        cursores={u: cursor_do_journal(amb, u) for u in (LLM, "pegasus-api")},
     )
     return r
 
@@ -273,7 +445,7 @@ def marca(saida: Path, amb: janela.Ambiente, nome: str) -> None:
         f.write(f"{janela._iso(amb)} {nome}\n")
 
 
-def parar_llm(amb: janela.Ambiente, prazo: Prazo) -> float:
+def parar_llm(amb: janela.Ambiente, prazo: Prazo, saida: Path | None = None) -> float:
     """Para só o pegasus-llm e confirma (inactive e PIDs fora da 5090) dentro do limite."""
     inicio = amb.agora()
     limite = prazo.limite(LIMITE_PARADA_S, "parada")
@@ -281,6 +453,11 @@ def parar_llm(amb: janela.Ambiente, prazo: Prazo) -> float:
         pids = pids_das_unidades(amb.executor, [LLM], amb.ler_cgroup)
     except Indeterminado as e:
         raise FalhaTroca(f"PIDs do {LLM} indeterminados: {e}") from e
+    encerrada = {
+        "invocacao": propriedade(amb, LLM, "InvocationID"),
+        "pid": propriedade(amb, LLM, "MainPID"),
+        "inicio": amb.relogio(),
+    }
     codigo, _ = amb.rodar(["systemctl", "--user", "stop", LLM], limite)
     while True:
         estado = janela.estados_individuais(amb, [LLM])
@@ -292,6 +469,9 @@ def parar_llm(amb: janela.Ambiente, prazo: Prazo) -> float:
             and processos is not None
             and not pids & {p["pid"] for p in processos}
         ):
+            if saida is not None:
+                with (saida / ENCERRAMENTOS).open("a", encoding="utf-8") as f:
+                    f.write(json.dumps({**encerrada, "fim": amb.relogio()}) + "\n")
             return amb.agora() - inicio
         if codigo != 0 or amb.agora() - inicio >= limite:
             raise FalhaTroca(f"parada não confirmada em {limite:.0f} s (código {codigo})")
@@ -344,7 +524,7 @@ def trocar(
     prazo = Prazo(amb, segundos)
     parada_s = None
     if (janela.estados_individuais(amb, [LLM]) or {}).get(LLM) not in janela.PARADAS:
-        parada_s = parar_llm(amb, prazo)
+        parada_s = parar_llm(amb, prazo, saida)
     if alvo is not None:
         git = ["git", "-C", str(amb.producao)]
         limite = prazo.limite(LIMITE_GIT_S, "checkout")
@@ -493,13 +673,7 @@ def comparar(original: dict, atual: dict, esperado: dict, troca: dict) -> dict:
         and api.get("ativacao") == api0.get("ativacao"),
         {"disponivel": api.get("llm", {}).get("disponivel")},
     )
-    erros, erros0 = atual.get("erros") or {}, original.get("erros") or {}
-    c["sem_erros_novos"] = (
-        erros.get(LLM) == 0
-        and erros.get("pegasus-api") is not None
-        and erros.get("pegasus-api") == erros0.get("pegasus-api"),
-        erros,
-    )
+    c["sem_erros_novos"] = avaliar_erros(original, atual, esperado)
     return {k: {"ok": ok, "observado": v} for k, (ok, v) in c.items()}
 
 
@@ -539,8 +713,27 @@ def veredito(verificacao: dict) -> str:
     return "aprovado" if painel["ok"] is True else "reprovado"
 
 
+def _contexto_de_erros(saida: Path) -> dict:
+    tempos = saida / "tempos_p4.txt"
+    arquivo = saida / ENCERRAMENTOS
+    return {
+        "interrupcoes": interrupcoes(tempos.read_text(encoding="utf-8")) if tempos.exists() else [],
+        "encerramentos": [
+            json.loads(x) for x in arquivo.read_text(encoding="utf-8").splitlines() if x.strip()
+        ]
+        if arquivo.exists()
+        else [],
+    }
+
+
 def validar(amb, saida, original, esperado, troca, turno, nome) -> dict:
     atual = registrar(amb)
+    cursores = original.get("cursores") or {}
+    atual["linhas_novas"] = {
+        "pegasus-api": linhas_novas(amb, "pegasus-api", cursores.get("pegasus-api"), _PADRAO_API),
+        LLM: linhas_novas(amb, LLM, cursores.get(LLM), _ERROS),
+    }
+    esperado = {**esperado, **_contexto_de_erros(saida)}
     janela.escrever_atomico(saida / f"registro_{nome}.json", atual)
     v = {
         "nome": nome,
@@ -741,16 +934,87 @@ def registrar_painel(saida: Path, ok: bool, observacao: str, relogio: str) -> Pa
     return destino
 
 
+def reanalisar(saida: Path, api_jsonl: str, llm_jsonl: str) -> dict:
+    """Reanálise da 1ª execução (05b49de) com o critério corrigido, só sobre arquivos; o
+    veredito histórico não muda. A 1ª execução não gravou cursores: as linhas novas são
+    as do journal (`-o json`) a partir do instante do registro original, e as paradas
+    pedidas são reconstruídas dos registros (InvocationID e MainPID antes de cada parada)
+    e dos marcos de tempo com a duração medida de cada parada."""
+
+    def ler(nome):
+        return json.loads((saida / nome).read_text(encoding="utf-8"))
+
+    original, p4, rollback = ler(REGISTRO), ler("registro_p4.json"), ler("registro_rollback.json")
+    troca_p4, troca_rb = (
+        ler("verificacao_p4.json")["troca"],
+        ler("verificacao_rollback.json")["troca"],
+    )
+    tempos = (saida / "tempos_p4.txt").read_text(encoding="utf-8")
+    marcos = {linha.split()[1]: _t(linha.split()[0]) for linha in tempos.splitlines()}
+    janelas = interrupcoes(tempos)
+    encerramentos = [
+        {
+            "invocacao": original["invocacao"][LLM],
+            "pid": original["unidades"][LLM]["MainPID"],
+            "inicio": marcos["producao_parada"],
+            "fim": marcos["producao_parada"] + troca_p4["parada_s"],
+        },
+        {
+            "invocacao": p4["invocacao"][LLM],
+            "pid": p4["unidades"][LLM]["MainPID"],
+            "inicio": marcos["rollback_parada"],
+            "fim": marcos["rollback_parada"] + troca_rb["parada_s"],
+        },
+    ]
+    inicio = _t(original["t"])
+    api, llm = ler_entradas(api_jsonl), ler_entradas(llm_jsonl)
+    if api is None or llm is None:
+        raise SystemExit("journal ilegível")
+    r = {
+        "nota": "Reanálise com o critério corrigido; não altera o veredito histórico "
+        "(rollback_reprovado, código 2).",
+        "base": "linhas a partir do registro original (sem cursor na 1ª execução)",
+        "interrupcoes": janelas,
+        "encerramentos": encerramentos,
+    }
+    for nome, registro, n in (("p4", p4, 1), ("rollback", rollback, 2)):
+        ate = _t(registro["t"]) + 5
+        novas = {
+            "pegasus-api": [x for x in api if inicio <= x["t"] <= ate],
+            LLM: [x for x in llm if inicio <= x["t"] <= ate],
+        }
+        ok, observado = avaliar_erros(
+            original,
+            {**registro, "linhas_novas": novas},
+            {"interrupcoes": janelas[:n], "encerramentos": encerramentos[:n]},
+        )
+        r[nome] = {"sem_erros_novos": ok, "observado": observado}
+    return r
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="acao", required=True)
-    for nome in ("registrar", "aplicar", "reverter", "painel"):
+    for nome in ("registrar", "aplicar", "reverter", "painel", "reanalisar"):
         p = sub.add_parser(nome)
         p.add_argument("--saida", type=Path, required=True)
+        if nome == "reanalisar":
+            p.add_argument("--journal-api", type=Path, required=True)
+            p.add_argument("--journal-llm", type=Path, required=True)
+            p.add_argument("--destino", type=Path, required=True)
         if nome == "painel":
             p.add_argument("--resultado", choices=("ok", "falha"), required=True)
             p.add_argument("--observacao", default="")
     args = parser.parse_args()
+    if args.acao == "reanalisar":
+        r = reanalisar(
+            args.saida,
+            args.journal_api.read_text(encoding="utf-8"),
+            args.journal_llm.read_text(encoding="utf-8"),
+        )
+        janela.escrever_atomico(args.destino, r)
+        print(json.dumps({k: r[k]["sem_erros_novos"] for k in ("p4", "rollback")}))
+        sys.exit(0)
     amb = janela.Ambiente()
     turno = [str(Path(__file__).resolve().parent / "turno_r7.sh")]
     args.saida.mkdir(parents=True, exist_ok=True)
@@ -761,6 +1025,7 @@ def main() -> None:
         r = registrar(amb)
         janela.escrever_atomico(destino, r)
         faltam = [k for k, v in r.items() if v is None and k not in ("api",)]
+        faltam += [f"cursor {u}" for u, c in r["cursores"].items() if not c]
         resumo = {"git_head": r["git_head"], "exclusividade": r["exclusividade"], "faltam": faltam}
         print(json.dumps(resumo))
         sys.exit(0 if not faltam and r["exclusividade"] == "LIVRE" else 3)

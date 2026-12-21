@@ -2,7 +2,7 @@
 
 Avaliação experimental dos modelos de linguagem candidatos para o robô, com pontos de controle e auditoria externa.
 
-**Estado: P4 executada em 21/12/2026 (20h09–20h12) e revertida: a única reprovação foi o aviso esperado do monitor de saúde da API (`LLM fora do ar`) no critério `sem_erros_novos`. Produção no ar na configuração original (`5b190bc`, perfil idêntico ao `05558ce`), painel confirmado, 2,13 min sem LLM. Relatório e proposta de correção do critério: [`auditoria/relatorio_P4.md`](auditoria/relatorio_P4.md). Aguardando o parecer do auditor; nada de ciclos A/B nem benchmarks.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
+**Estado: 1ª execução da P4 (21/12/2026) revertida, veredito preservado ([`auditoria/relatorio_P4.md`](auditoria/relatorio_P4.md)). Critério `sem_erros_novos` corrigido conforme o parecer (cursor do journal; só o aviso de queda do monitor de saúde é tolerado) e commits da 2ª tentativa prontos (`fc3c4bf` aplicação, `d69aa90` reversão, sobre `5b190bc`): [`auditoria/correcao_criterio_P4.md`](auditoria/correcao_criterio_P4.md). Aguardando autorização expressa para a 2ª execução; nada de Checkpoint B nem benchmarks.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
 
 | Entregável | Arquivo |
 | --- | --- |

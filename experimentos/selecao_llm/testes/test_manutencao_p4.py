@@ -35,8 +35,35 @@ class Producao(Sistema):
         self.ausentes: set[str] = set()
         self.start_falha_depois = None  # o N-ésimo start sai com erro
         self.config_llm = ORIGINAL  # o commit com que o vLLM em execução subiu
+        # journal com cursor: o monitor de saúde da API avisa a queda ~7 s depois da
+        # parada do LLM e a volta quando o vê de novo; `engine_dead` grava o encerramento
+        # conhecido do vLLM parado.
+        self.relogio = lambda: 1_800_000_000.0
+        self.journal: list[dict] = []
+        self.api_fora = False
+        self.engine_dead = False
         self.memoria_llm = PROC_PRODUCAO["pegasus-llm"][1]
         self.root_modelo = "RedHatAI/Qwen3.5-9B-FP8-dynamic"  # na produção, o nome
+        for u in ("pegasus-api", "pegasus-llm"):
+            self.anotar(u, "INFO início")
+
+    def anotar(self, unidade, mensagem, t=None, invocacao=None, pid=None):
+        import time as _time
+
+        t = self.relogio() if t is None else t
+        if unidade == "pegasus-api" and not mensagem.startswith("INFO início"):
+            carimbo = _time.strftime("%Y-%m-%d %H:%M:%S", _time.gmtime(t))
+            mensagem = f"{carimbo},000 {mensagem}"
+        self.journal.append(
+            {
+                "unidade": unidade,
+                "MESSAGE": mensagem,
+                "__REALTIME_TIMESTAMP": str(int(t * 1e6)),
+                "_SYSTEMD_INVOCATION_ID": invocacao or self.invocacao[unidade],
+                "_PID": pid or self.mainpid[unidade],
+                "__CURSOR": f"s={len(self.journal)}",
+            }
+        )
 
     def _executar(self, comando):
         texto = " ".join(comando)
@@ -61,6 +88,23 @@ class Producao(Sistema):
             u = self.chave(comando[3])
             mainpid = self.mainpid.get(u, 1) if self.unidades.get(u) == "active" else 0
             return resposta[0], resposta[1].replace("MainPID=1", f"MainPID={mainpid}")
+        if comando[:3] == ["systemctl", "--user", "stop"] and "pegasus-llm" in comando[3:]:
+            ativo = self.unidades.get("pegasus-llm") == "active"
+            invocacao, pid = self.invocacao["pegasus-llm"], self.mainpid["pegasus-llm"]
+            r = super()._executar(comando)
+            if ativo and self.unidades.get("pegasus-llm") != "active":
+                if self.engine_dead:
+                    for linha in ENGINE_DEAD:
+                        self.anotar(
+                            "pegasus-llm",
+                            f"(APIServer pid={pid}) ERROR 12-21 [async_llm.py:943] {linha}",
+                            invocacao=invocacao,
+                            pid=pid,
+                        )
+                if "pegasus-api" not in comando[3:] and not self.api_fora:  # só na transição
+                    self.anotar("pegasus-api", m.QUEDA_API)
+                    self.api_fora = True
+            return r
         if comando[:3] == ["systemctl", "--user", "reset-failed"]:
             self.comandos.append(texto)
             return 0, ""
@@ -101,11 +145,16 @@ class Producao(Sistema):
         if texto.startswith("curl") and "status" in texto:
             self.comandos.append(texto)
             disponivel = self.unidades["pegasus-llm"] == "active" and self.health > 0
+            if disponivel and self.api_fora:
+                self.api_fora = False
+                self.anotar("pegasus-api", m.VOLTA_API, t=self.relogio() + 0.5)
             return 0, json.dumps(
                 {"versao_protocolo": 1, "ativacao": "palavra", "llm": {"disponivel": disponivel}}
             )
         if texto.startswith("journalctl"):
             self.comandos.append(texto)
+            if "-n" in comando or any(x.startswith("--after-cursor=") for x in comando):
+                return self._journal_cursor(comando)
             return self._journal(comando)
         return super()._executar(comando)
 
@@ -131,6 +180,23 @@ class Producao(Sistema):
             self.hash_llm = P4_SHA if self.head == P4 else ORIGINAL_SHA
             return 0, ""
         raise AssertionError(f"git inesperado: {args}")
+
+    def _journal_cursor(self, comando):
+        import re as _re
+
+        u = comando[comando.index("-u") + 1]
+        da_unidade = [e for e in self.journal if e["unidade"] == u]
+        if "-n" in comando:
+            return 0, json.dumps({"__CURSOR": da_unidade[-1]["__CURSOR"]}) + "\n"
+        cursor = next(x for x in comando if x.startswith("--after-cursor=")).split("=", 1)[1]
+        n = int(cursor.split("=")[1])
+        padrao = _re.compile(comando[comando.index("-g") + 1])
+        linhas = [
+            json.dumps({k: v for k, v in e.items() if k != "unidade"})
+            for e in da_unidade
+            if int(e["__CURSOR"].split("=")[1]) > n and padrao.search(e["MESSAGE"])
+        ]
+        return (0, "\n".join(linhas) + "\n") if linhas else (1, "")
 
     def _journal(self, comando):
         u = comando[comando.index("-u") + 1]
@@ -168,6 +234,8 @@ def prod(tmp_path, criar):  # noqa: F811
     refs = a.producao / "modelos" / "hub" / "models--RedHatAI--x" / "refs"
     refs.mkdir(parents=True)
     (refs / "main").write_text(m.REVISAO)
+    a.relogio = lambda: 1_800_000_000.0 + a.agora()
+    s.relogio = a.relogio
     saida = tmp_path / "manutencao"
     saida.mkdir()
     a.turnos.parent.mkdir(parents=True, exist_ok=True)
@@ -547,3 +615,200 @@ def test_pasta_reutilizada_e_recusada(prod):
     (saida / "painel_p4.json").write_text("{}")
     with pytest.raises(SystemExit):
         m.aplicar(a, saida, TURNO)
+
+
+# --- critério sem_erros_novos corrigido (parecer da 1ª execução, itens 2 e 3) ---------
+
+INV_API, PID_API = "a" * 32, "2934072"
+JANELAS = [(1000.0, 1077.0), (1079.0, 1130.0)]
+
+
+def _linha(t, mensagem, invocacao=INV_API, pid=PID_API, prefixo=True):
+    if prefixo:
+        mensagem = f"2026-12-21 23:09:59,083 {mensagem}"
+    return {"t": t, "mensagem": mensagem, "invocacao": invocacao, "pid": pid, "cursor": f"s={t}"}
+
+
+def _api(*linhas):
+    return m.classificar_api(list(linhas), INV_API, PID_API, JANELAS)
+
+
+def test_queda_valida_e_tolerada_e_listada():
+    r = _api(_linha(1007, m.QUEDA_API), _linha(1076, m.VOLTA_API))
+    assert len(r["tolerados"]) == 1 and r["tolerados"][0]["interrupcao"] == 0
+    assert r["nao_tolerados"] == []
+
+
+def test_uma_queda_por_interrupcao_nas_duas_interrupcoes():
+    r = _api(
+        _linha(1007, m.QUEDA_API),
+        _linha(1076, m.VOLTA_API),
+        _linha(1087, m.QUEDA_API),
+        _linha(1129, m.VOLTA_API),
+    )
+    assert [x["interrupcao"] for x in r["tolerados"]] == [0, 1] and not r["nao_tolerados"]
+
+
+@pytest.mark.parametrize(
+    ("linhas", "motivo"),
+    [
+        (  # duplicada na mesma interrupção
+            [_linha(1007, m.QUEDA_API), _linha(1010, m.QUEDA_API), _linha(1076, m.VOLTA_API)],
+            "segunda ocorrência na mesma interrupção",
+        ),
+        (  # fora de qualquer interrupção (operação normal)
+            [_linha(1200, m.QUEDA_API), _linha(1201, m.VOLTA_API)],
+            "fora de uma interrupção do executor",
+        ),
+        ([_linha(1007, m.QUEDA_API)], "sem a volta do LLM na mesma interrupção"),
+        (  # volta só depois do fim da interrupção
+            [_linha(1007, m.QUEDA_API), _linha(1079.5, m.VOLTA_API)],
+            "sem a volta do LLM na mesma interrupção",
+        ),
+        (  # outra execução da API
+            [_linha(1007, m.QUEDA_API, invocacao="b" * 32), _linha(1076, m.VOLTA_API)],
+            "outra execução ou outro processo da API",
+        ),
+        (  # outro processo
+            [_linha(1007, m.QUEDA_API, pid="1"), _linha(1076, m.VOLTA_API)],
+            "outra execução ou outro processo da API",
+        ),
+        (  # mensagem quase igual
+            [_linha(1007, m.QUEDA_API + "!"), _linha(1076, m.VOLTA_API)],
+            "mensagem diferente",
+        ),
+        (  # mesma mensagem dentro de outra
+            [_linha(1007, "x " + m.QUEDA_API, prefixo=False), _linha(1076, m.VOLTA_API)],
+            "mensagem diferente",
+        ),
+        (
+            [_linha(1007, "ERROR pegasus.stt: falhou"), _linha(1076, m.VOLTA_API)],
+            "mensagem diferente",
+        ),
+        ([_linha(1007, "Traceback (most recent call last):", prefixo=False)], "mensagem diferente"),
+        ([_linha(1007, "CRITICAL pegasus.api: parou")], "mensagem diferente"),
+    ],
+)
+def test_outros_casos_da_api_nao_sao_tolerados(linhas, motivo):
+    r = _api(*linhas)
+    assert r["nao_tolerados"] and r["nao_tolerados"][-1]["motivo"] == motivo
+
+
+INV_VELHA, PID_VELHO, INV_NOVA = "c" * 32, "2828499", "d" * 32
+ENCERRAMENTO = [{"invocacao": INV_VELHA, "pid": PID_VELHO, "inicio": 1000.0, "fim": 1000.9}]
+ENGINE_DEAD = [
+    "AsyncLLM output_handler failed.",
+    "Traceback (most recent call last):",
+    "vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue.",
+]
+
+
+def _vllm(t, texto, invocacao=INV_VELHA, pid=PID_VELHO):
+    mensagem = f"(APIServer pid={pid}) ERROR 12-21 23:09:52 [async_llm.py:943] {texto}"
+    return _linha(t, mensagem, invocacao=invocacao, pid=pid, prefixo=False)
+
+
+def test_engine_dead_na_parada_pedida_e_nao_bloqueante():
+    r = m.classificar_encerramento([_vllm(1000.3, x) for x in ENGINE_DEAD], INV_NOVA, ENCERRAMENTO)
+    assert len(r["nao_bloqueantes"]) == 3 and r["nao_tolerados"] == []
+
+
+@pytest.mark.parametrize(
+    ("linhas", "motivo"),
+    [
+        (  # na operação normal, antes da parada
+            [_vllm(900, x) for x in ENGINE_DEAD],
+            "fora da parada pedida (operação normal)",
+        ),
+        (  # na execução nova
+            [_vllm(1100, x, invocacao=INV_NOVA, pid="3000051") for x in ENGINE_DEAD],
+            "execução atual do LLM",
+        ),
+        (  # de uma execução que o executor não parou
+            [_vllm(1000.3, x, invocacao="e" * 32) for x in ENGINE_DEAD],
+            "execução sem parada registrada",
+        ),
+        (  # na parada, mas sem a assinatura completa (outro erro)
+            [_vllm(1000.3, "CUDA error: an illegal memory access")],
+            "fora da assinatura",
+        ),
+        (  # assinatura com uma linha de outro processo
+            [*[_vllm(1000.3, x) for x in ENGINE_DEAD], _vllm(1000.4, "x", pid="1")],
+            "fora da assinatura",
+        ),
+    ],
+)
+def test_engine_dead_fora_das_condicoes_reprova(linhas, motivo):
+    r = m.classificar_encerramento(linhas, INV_NOVA, ENCERRAMENTO)
+    assert r["nao_tolerados"] and r["nao_tolerados"][0]["motivo"] == motivo
+    assert r["nao_bloqueantes"] == []
+
+
+def test_sem_cursor_ou_journal_ilegivel_reprova():
+    ok, observado = m.avaliar_erros({}, {"erros": {"pegasus-llm": 0}, "linhas_novas": {}}, {})
+    assert ok is False and "sem cursor" in observado["linhas_novas"]
+    assert m.ler_entradas('{"MESSAGE": "x"}\n') is None
+
+
+def test_p4_real_com_queda_da_api_e_engine_dead_e_aprovada_e_registra_tudo(prod):
+    """De ponta a ponta, como na 1ª execução: aviso de queda e volta na API a cada
+    parada e o encerramento do vLLM parado. Agora aprovada, com tudo listado."""
+    a, s, saida = prod
+    s.engine_dead = True
+    r = _registrar(a, saida)
+    assert all(r["cursores"].values())
+    _painel(s, saida, True)
+    assert m.aplicar(a, saida, TURNO) == 0
+    v = json.loads((saida / "verificacao_p4.json").read_text())
+    obs = v["comparacao"]["sem_erros_novos"]["observado"]
+    assert v["comparacao"]["sem_erros_novos"]["ok"] is True
+    assert len(obs["api"]["tolerados"]) == 1 and len(obs["llm"]["nao_bloqueantes"]) == 3
+    assert (saida / m.ENCERRAMENTOS).exists()
+
+
+def test_p4_com_outro_erro_na_api_continua_reprovando(prod):
+    a, s, saida = prod
+    _registrar(a, saida)
+    s.quando(
+        "systemctl --user start pegasus-llm",
+        lambda: s.anotar("pegasus-api", "ERROR pegasus.stt: falha no Whisper"),
+    )
+    _painel(s, saida, None, True)
+    # reprovada e revertida; o erro continua novo em relação ao original, e o rollback
+    # também reprova (fica no ar na configuração original)
+    assert m.aplicar(a, saida, TURNO) == 2
+    assert _estado(saida)["servicos"]["estados"]["pegasus-llm"] == "active"
+    v = json.loads((saida / "verificacao_p4.json").read_text())
+    nao = v["comparacao"]["sem_erros_novos"]["observado"]["api"]["nao_tolerados"]
+    assert [x["motivo"] for x in nao] == ["mensagem diferente"]
+
+
+def test_queda_sem_volta_na_mesma_interrupcao_reprova_de_ponta_a_ponta(prod, monkeypatch):
+    a, s, saida = prod
+    _registrar(a, saida)
+    monkeypatch.setattr(m, "VOLTA_API", "nunca")
+    s.quando("systemctl --user stop pegasus-llm", lambda: setattr(s, "api_fora", True))
+    s.anotar("pegasus-api", m.QUEDA_API)  # aviso antes da parada: fora da interrupção
+    _painel(s, saida, None, True)
+    assert m.aplicar(a, saida, TURNO) == 2  # P4 e rollback reprovados
+    v = json.loads((saida / "verificacao_p4.json").read_text())
+    assert not v["comparacao"]["sem_erros_novos"]["ok"]
+
+
+def test_reanalise_da_1a_execucao_sobre_as_evidencias_reais():
+    """Os dados reais da 1ª execução (05b49de): com o critério corrigido, P4 e rollback
+    passam em `sem_erros_novos`; o veredito histórico continua o mesmo."""
+    from pathlib import Path
+
+    base = Path(__file__).resolve().parents[1] / "auditoria" / "evidencias_ensaios" / "P4"
+    saida, journal = base / "manutencao", base / "reanalise_criterio"
+    r = m.reanalisar(
+        saida,
+        (journal / "journal_api.jsonl").read_text(encoding="utf-8"),
+        (journal / "journal_llm.jsonl").read_text(encoding="utf-8"),
+    )
+    assert r["p4"]["sem_erros_novos"] and r["rollback"]["sem_erros_novos"]
+    tolerados = r["rollback"]["observado"]["api"]["tolerados"]
+    assert [x["interrupcao"] for x in tolerados] == [0, 1]
+    assert len(r["rollback"]["observado"]["llm"]["nao_bloqueantes"]) == 8
+    assert json.loads((saida / "estado.json").read_text())["estado"] == "rollback_reprovado"

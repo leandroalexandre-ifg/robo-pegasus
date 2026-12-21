@@ -1,0 +1,212 @@
+{
+ "nota": "Reanálise com o critério corrigido; não altera o veredito histórico (rollback_reprovado, código 2).",
+ "base": "linhas a partir do registro original (sem cursor na 1ª execução)",
+ "interrupcoes": [
+  [
+   1797894592.0,
+   1797894669.0
+  ],
+  [
+   1797894671.0,
+   1797894722.0
+  ]
+ ],
+ "encerramentos": [
+  {
+   "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+   "pid": "2828499",
+   "inicio": 1797894592.0,
+   "fim": 1797894592.9
+  },
+  {
+   "invocacao": "91a2de4a1713422ca17cffa7ff735fdd",
+   "pid": "3000051",
+   "inicio": 1797894671.0,
+   "fim": 1797894671.5
+  }
+ ],
+ "p4": {
+  "sem_erros_novos": true,
+  "observado": {
+   "erros_execucao_atual_llm": 0,
+   "api": {
+    "tolerados": [
+     {
+      "t": 1797894599.083731,
+      "mensagem": "2026-12-21 23:09:59,083 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado",
+      "invocacao": "e4e4de3d0a9b487a872448749006848d",
+      "pid": "2934072",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b73;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c26c2f29;t=6632cf4ec06d3;x=c611bfe15ddcd878",
+      "interrupcao": 0
+     }
+    ],
+    "nao_tolerados": []
+   },
+   "llm": {
+    "nao_bloqueantes": [
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943] AsyncLLM output_handler failed.",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b52;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=33588768de6744cd",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943] Traceback (most recent call last):",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b53;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=16dddd326c260244",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]   File \"/data/projects/leandro/robo-pegasus/.venv/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 880, in output_handler",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b54;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=5e23ec822991d51d",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]     outputs = await engine_core.get_output_async()",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b55;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=2f84f41ff644e5f1",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b56;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=4284ad0685249621",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]   File \"/data/projects/leandro/robo-pegasus/.venv/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1278, in get_output_async",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b57;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=6fc231d11bffb57a",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]     raise self._format_exception(outputs) from None",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b58;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=92c91caa10ea8df3",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause.",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b59;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=5102a62e8f4a5e56",
+      "motivo": "encerramento da parada pedida"
+     }
+    ],
+    "nao_tolerados": []
+   }
+  }
+ },
+ "rollback": {
+  "sem_erros_novos": true,
+  "observado": {
+   "erros_execucao_atual_llm": 0,
+   "api": {
+    "tolerados": [
+     {
+      "t": 1797894599.083731,
+      "mensagem": "2026-12-21 23:09:59,083 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado",
+      "invocacao": "e4e4de3d0a9b487a872448749006848d",
+      "pid": "2934072",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b73;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c26c2f29;t=6632cf4ec06d3;x=c611bfe15ddcd878",
+      "interrupcao": 0
+     },
+     {
+      "t": 1797894679.12137,
+      "mensagem": "2026-12-21 23:11:19,121 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado",
+      "invocacao": "e4e4de3d0a9b487a872448749006848d",
+      "pid": "2934072",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6c43;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c7317630;t=6632cf9b14dda;x=22781b9d9847f8a9",
+      "interrupcao": 1
+     }
+    ],
+    "nao_tolerados": []
+   },
+   "llm": {
+    "nao_bloqueantes": [
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943] AsyncLLM output_handler failed.",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b52;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=33588768de6744cd",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943] Traceback (most recent call last):",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b53;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=16dddd326c260244",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]   File \"/data/projects/leandro/robo-pegasus/.venv/lib/python3.12/site-packages/vllm/v1/engine/async_llm.py\", line 880, in output_handler",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b54;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=5e23ec822991d51d",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]     outputs = await engine_core.get_output_async()",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b55;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=2f84f41ff644e5f1",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b56;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=4284ad0685249621",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]   File \"/data/projects/leandro/robo-pegasus/.venv/lib/python3.12/site-packages/vllm/v1/engine/core_client.py\", line 1278, in get_output_async",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b57;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=6fc231d11bffb57a",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943]     raise self._format_exception(outputs) from None",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b58;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=92c91caa10ea8df3",
+      "motivo": "encerramento da parada pedida"
+     },
+     {
+      "t": 1797894592.519594,
+      "mensagem": "(APIServer pid=2828499) ERROR 12-21 23:09:52 [async_llm.py:943] vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause.",
+      "invocacao": "be46e7099f424278a30f4984dd56a7b0",
+      "pid": "2828499",
+      "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc6b59;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b5c20805ff;t=6632cf487ddaa;x=5102a62e8f4a5e56",
+      "motivo": "encerramento da parada pedida"
+     }
+    ],
+    "nao_tolerados": []
+   }
+  }
+ }
+}
