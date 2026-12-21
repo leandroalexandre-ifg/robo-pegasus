@@ -1,6 +1,8 @@
 # Ensaios E0, E1 e E2: relatório consolidado
 
 Autoria: Leandro Alexandre Freitas. Data: 2026-12-21.
+
+**Atualização:** P1 a P3 corrigidas e a E2 revalidada em [`encerramento_preparacao.md`](encerramento_preparacao.md), que também traz a matriz atualizada, a proposta para a P4 e o plano da 1ª janela.
 Branch: `experimentos/selecao-llm`. Para deliberação do auditor.
 
 Relatórios de cada ensaio:

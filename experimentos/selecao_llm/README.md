@@ -2,7 +2,7 @@
 
 Avaliação experimental dos modelos de linguagem candidatos para o robô, com pontos de controle e auditoria externa.
 
-**Estado: ensaios E0, E1 e E2 concluídos (2026-12-21), com pendências P1 a P5 para o parecer do auditor; E3 e E4 e o B continuam bloqueados.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
+**Estado: preparação experimental encerrada (2026-12-21): E0 a E2 concluídos, P1 a P3 corrigidas e a E2 revalidada. Aguarda as autorizações administrativas e o parecer final do auditor; E3, E4 e o B continuam bloqueados.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
 
 | Entregável | Arquivo |
 | --- | --- |
@@ -10,6 +10,7 @@ Avaliação experimental dos modelos de linguagem candidatos para o robô, com p
 | Revisão corretiva do A2 (4º parecer) | [auditoria/checkpoint_A2_revisao.md](auditoria/checkpoint_A2_revisao.md) |
 | Ajustes do 5º parecer | [auditoria/checkpoint_A2_revisao2.md](auditoria/checkpoint_A2_revisao2.md) |
 | Ensaios E0–E2: consolidado, rastreabilidade, pendências e recomendações | [auditoria/ensaios_E0_E2_consolidado.md](auditoria/ensaios_E0_E2_consolidado.md) |
+| Encerramento da preparação: P1–P3, revalidação da E2, P4 e plano da 1ª janela | [auditoria/encerramento_preparacao.md](auditoria/encerramento_preparacao.md) |
 | Resumo para o auditor (etapas 0–2) | [auditoria/checkpoint_A.md](auditoria/checkpoint_A.md) |
 | Respostas aos pareceres do Checkpoint A (rastreabilidade) | [auditoria/resposta_parecer_A.md](auditoria/resposta_parecer_A.md) |
 | Plano operacional por pontos de controle, recursos e autorizações | [auditoria/plano_operacional.md](auditoria/plano_operacional.md) |
