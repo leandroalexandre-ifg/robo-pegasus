@@ -187,11 +187,16 @@ class Ensaio:
         if f"path={self.amb.python} " not in servico.get("ExecStart", ""):
             problemas.append("ExecStart sem o interpretador absoluto")
         if rodando:
-            from scripts.exclusividade import pids_das_unidades
-            from scripts.janela import ler_cgroup
+            # Direto pelo cgroup: `pids_das_unidades` ignora de propósito as unidades de
+            # supervisão (nunca autorizam processos na GPU), e por isso deu vazio na 1ª
+            # execução da E2.
+            from scripts.exclusividade import cgroup_da_unidade, ler_cgroup
 
-            pids = pids_das_unidades(self.amb.executor, [nome], ler_cgroup)
-            self.passo("cgroup", unidade=nome, pids=sorted(pids))
+            cgroup = servico.get("ControlGroup", "")
+            if not cgroup_da_unidade(nome, cgroup):
+                problemas.append(f"cgroup que não é o da unidade: {cgroup}")
+            pids = ler_cgroup(cgroup)
+            self.passo("cgroup", unidade=nome, cgroup=cgroup, pids=sorted(pids))
             if int(servico.get("MainPID", 0)) not in pids:
                 problemas.append(f"MainPID {servico.get('MainPID')} fora do cgroup {pids}")
         if timer:
