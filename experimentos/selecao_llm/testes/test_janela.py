@@ -300,7 +300,8 @@ def test_janela_completa_na_ordem_certa(criar):
     assert "--setenv=CUDA_VISIBLE_DEVICES=" in c[_i(c, "--unit pegasus-sup-vigia")]
     assert not any("pegasus-status" in x for x in c)  # R7 sem o pegasus-status
     # R5 antes do R6; subida na ordem; supervisão parada só depois do R7
-    assert _i(c, "stop pegasus-exp-*") < _i(c, "start pegasus-busca")
+    # Revisão final (P2): o R5 para pelo nome exato (antes, "stop pegasus-exp-*").
+    assert _i(c, "stop pegasus-exp-vllm.service") < _i(c, "start pegasus-busca")
     assert _i(c, "start pegasus-busca") < _i(c, "start pegasus-llm") < _i(c, "start pegasus-api")
     assert _i(c, "turno-teste") < _i(c, "stop pegasus-sup-guarda.timer")
     assert not any("pegasus-ligar" in x for x in c)
@@ -567,8 +568,9 @@ def test_inferencia_que_nao_encerra_impede_o_r6(criar):
 @pytest.mark.parametrize(
     ("como", "trecho"),
     [
-        ("falhar", "stop pegasus-exp-*"),
-        ("timeout", "stop pegasus-exp-*"),
+        # Revisão final (P2): stop pelo nome exato (antes, "stop pegasus-exp-*").
+        ("falhar", "stop pegasus-exp-vllm.service"),
+        ("timeout", "stop pegasus-exp-vllm.service"),
         ("timeout", "list-units"),
     ],
 )
@@ -865,7 +867,7 @@ def test_cenario_3_vigia_na_recuperacao_verifica_no_modo_da_etapa(criar):
     def vigia():  # no R5 o processo experimental ainda está na GPU: modo experimento
         resultados.append((janela.ler_estado(a)["etapa"], janela.passo_vigia(a, "J1")))
 
-    s.quando("stop pegasus-exp-*", vigia)
+    s.quando("stop pegasus-exp-vllm.service", vigia)  # P2: nome exato
     s.quando("start pegasus-busca", vigia)
     final = janela.recuperar(a, "J1", "fim")
     assert resultados == [("r5", "livre"), ("r6", "livre")]
