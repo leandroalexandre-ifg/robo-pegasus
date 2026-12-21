@@ -182,3 +182,36 @@ def test_selo_detecta_arquivo_alterado(tmp_path):
     assert "sha256 diferente do selo: o arquivo mudou depois de selado" in baterias.conferir_selo(
         v, selo
     )
+
+
+# --- 5º parecer: selo das falas em voz da V (arquivos sintéticos) ---------------------------
+
+
+def _voz(tmp_path, n=20):
+    pasta = tmp_path / "wavs"
+    pasta.mkdir()
+    for i in range(n):
+        (pasta / f"v{i:02d}.wav").write_bytes(b"RIFF" + bytes([i]) * 10)
+    roteiro = tmp_path / "roteiro.toml"
+    roteiro.write_text('[[falas]]\narquivo = "v00.wav"\n')
+    return pasta, roteiro
+
+
+def test_selo_da_voz_confere_quantidade_roteiro_e_cada_wav(tmp_path):
+    pasta, roteiro = _voz(tmp_path)
+    selo = baterias.selar_voz(pasta, roteiro)
+    assert selo["quantidade"] == 20 and len(selo["wavs"]) == 20
+    assert baterias.conferir_selo_voz(pasta, roteiro, selo) == []
+    (pasta / "v03.wav").write_bytes(b"outro")
+    (pasta / "v20.wav").write_bytes(b"extra")
+    roteiro.write_text("mudou")
+    erros = baterias.conferir_selo_voz(pasta, roteiro, selo)
+    assert "v03.wav: sha256 diferente do selo" in erros
+    assert "v20.wav: não está no selo" in erros
+    assert "roteiro diferente do selo" in erros
+
+
+def test_selo_da_voz_com_quantidade_errada(tmp_path):
+    pasta, roteiro = _voz(tmp_path, 19)
+    selo = baterias.selar_voz(pasta, roteiro)
+    assert "selo com 19 WAVs, esperado 20" in baterias.conferir_selo_voz(pasta, roteiro, selo)

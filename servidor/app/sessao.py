@@ -250,6 +250,7 @@ class Sessao:
         if self._previa is None and previa_s and vad.fim is not None and vad.silencio_s >= previa_s:
             turno = Turno()
             turno.vad_s = vad.silencio_s
+            turno.previa = True
             liberar = asyncio.Event()
             tarefa = iniciar(self._recortar(), turno, liberar)
             self._previa = _Previa(vad.fim, turno, liberar, tarefa)
@@ -692,6 +693,8 @@ class Sessao:
     ):
         passo = int(taxa * BLOCO_SAIDA_S) * 2
         self._frase_aberta = True
+        if turno is not None and resposta:
+            turno.frases_enfileiradas += 1
         await self.enviar_json({"type": "tts_start", "text": frase, "sample_rate": taxa})
         for i in range(0, len(pcm), passo):
             await self.enviar_audio(pcm[i : i + passo])
@@ -700,6 +703,8 @@ class Sessao:
                 turno.marcar("resposta_primeiro_envio" if resposta else "intermediario_envio")
         await self.enviar_json({"type": "tts_end"})
         self._frase_aberta = False
+        if turno is not None and resposta:
+            turno.frases_entregues += 1
 
     async def _falhar(self, mensagem: str) -> None:
         # A conexão pode já ter caído; nesse caso não há a quem avisar.
@@ -746,11 +751,17 @@ class Sessao:
     def _execucao(self, turno: Turno, tipo: str, ms: dict) -> dict:
         """Instrumentação da seleção do LLM (PEGASUS_INSTRUMENTACAO=1). Os tempos ficam
         em `ms`: o turno começa na prévia (0); `confirmacao` é quando o VAD confirmou o
-        fim da fala (0 sem prévia)."""
+        fim da fala: 0 sem prévia (o turno começa já confirmado) e ausente (None, nunca
+        0) numa prévia que não chegou a ser confirmada."""
         if not self.config.instrumentacao:
             return {}
-        ms["confirmacao"] = ms.get("liberado", 0)
+        ms["confirmacao"] = ms.get("liberado") if turno.previa else 0
         resumo = turno.execucao.resumo(frases=len(turno.frases), tipo=tipo, reserva=turno.reserva)
+        resumo["frases"] = {
+            "produzidas": len(turno.frases),
+            "enfileiradas": turno.frases_enfileiradas,
+            "entregues": turno.frases_entregues,
+        }
         return {"execucao": resumo}
 
     @staticmethod

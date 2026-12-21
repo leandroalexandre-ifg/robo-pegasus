@@ -365,3 +365,57 @@ def test_determinismo_aponta_os_casos_variaveis():
         for v, t in enumerate(["a", "a", "b"])
     ]
     assert bi.determinismo(rs) == {"deterministica": False, "variaveis": ["d:1"]}
+
+
+# --- 5º parecer: argumentos das chamadas ----------------------------------------------------
+
+CLIMA = [
+    {
+        "type": "function",
+        "function": {
+            "name": "clima",
+            "parameters": {
+                "type": "object",
+                "properties": {"cidade": {"type": "string"}, "dia": {"type": "string"}},
+                "required": ["cidade"],
+            },
+        },
+    }
+]
+
+
+@pytest.mark.parametrize(
+    ("argumentos", "valido", "erro"),
+    [
+        ('{"cidade": "Goiânia"}', True, None),
+        ('{"cidade": "  goiânia "}', True, None),  # caixa e espaços não contam
+        ('{"cidade": "Anápolis"}', False, "cidade"),
+        ("{}", False, "esquema"),  # falta o obrigatório
+        ('{"cidade": 3}', False, "esquema"),
+        ("{cidade", False, "JSON"),
+        ("[]", False, "objeto"),
+    ],
+)
+def test_argumentos_validados(argumentos, valido, erro):
+    ok, motivo = bi.validar_argumentos(
+        {"nome": "clima", "argumentos": argumentos}, CLIMA, {"cidade": "Goiânia"}
+    )
+    assert ok is valido and (erro is None or erro in motivo)
+
+
+def test_ferramenta_nao_oferecida_e_invalida():
+    ok, motivo = bi.validar_argumentos({"nome": "busca_web", "argumentos": "{}"}, CLIMA, None)
+    assert not ok and "não oferecida" in motivo
+
+
+def test_argumentos_errados_sao_falha_do_modelo_e_nao_contam_na_f1():
+    caso = {
+        "id": "F1-x",
+        "estrato": "ferramenta",
+        "gabarito": {"ferramenta": "clima", "argumentos": {"cidade": "Goiânia"}},
+    }
+    r = bi.Resposta("E", "F1-x", "F1", "ferramenta", "A", 0, None)
+    r.chamadas = [{"nome": "clima", "argumentos": '{"cidade": "Anápolis"}'}]
+    bi.classificar(r, caso, CLIMA)
+    assert r.origem_falha == "modelo" and r.argumentos_validos is False
+    assert bi.resumo_f1([r], [caso])["ferramentas_extraidas"] == "0/1"

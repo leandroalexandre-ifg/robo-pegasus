@@ -5,6 +5,8 @@
     python -m scripts.baterias sortear-triagem datasets/I*.toml -o datasets/triagem.toml
     python -m scripts.baterias selar V.toml                     # sha256 e contagens (bateria V)
     python -m scripts.baterias conferir-selo V.toml auditoria/selo_bateria_V.json
+    python -m scripts.baterias selar-voz PASTA_WAVS roteiro.toml     # as 20 falas em voz
+    python -m scripts.baterias conferir-selo-voz PASTA_WAVS roteiro.toml selo_voz.json
 
 A especificação dos estratos (contagens da bateria completa e da triagem) está em
 `datasets/estratos.toml`. Os casos são escritos por pessoas e revisados por duas
@@ -174,6 +176,50 @@ def conferir_selo(arquivo: Path, selo: dict) -> list[str]:
     return erros
 
 
+FALAS_EM_VOZ_V = 20
+
+
+def _sha256(caminho: Path) -> str:
+    h = hashlib.sha256()
+    with caminho.open("rb") as f:
+        for bloco in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def selar_voz(pasta: Path, roteiro: Path) -> dict:
+    """Selo das falas em voz da V (5º parecer): sha256 de cada WAV e do roteiro. Só
+    hashes e nomes; o conteúdo (áudio e texto) não sai da máquina do coordenador."""
+    wavs = sorted(pasta.glob("*.wav"))
+    return {
+        "roteiro": roteiro.name,
+        "roteiro_sha256": _sha256(roteiro),
+        "wavs": {w.name: _sha256(w) for w in wavs},
+        "quantidade": len(wavs),
+    }
+
+
+def conferir_selo_voz(pasta: Path, roteiro: Path, selo: dict) -> list[str]:
+    """Erros do selo das falas em voz: quantidade, roteiro e cada WAV."""
+    atual = selar_voz(pasta, roteiro)
+    erros = []
+    if selo.get("quantidade") != FALAS_EM_VOZ_V:
+        erros.append(f"selo com {selo.get('quantidade')} WAVs, esperado {FALAS_EM_VOZ_V}")
+    if atual["quantidade"] != selo.get("quantidade"):
+        erros.append(f"{atual['quantidade']} WAVs na pasta, {selo.get('quantidade')} no selo")
+    if atual["roteiro_sha256"] != selo.get("roteiro_sha256"):
+        erros.append("roteiro diferente do selo")
+    esperado = selo.get("wavs", {})
+    for nome in sorted(set(esperado) | set(atual["wavs"])):
+        if nome not in atual["wavs"]:
+            erros.append(f"{nome}: falta na pasta")
+        elif nome not in esperado:
+            erros.append(f"{nome}: não está no selo")
+        elif atual["wavs"][nome] != esperado[nome]:
+            erros.append(f"{nome}: sha256 diferente do selo")
+    return erros
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="acao", required=True)
@@ -185,6 +231,13 @@ def main() -> None:
     t.add_argument("-o", "--saida", type=Path, required=True)
     s = sub.add_parser("selar")
     s.add_argument("arquivo", type=Path)
+    sv = sub.add_parser("selar-voz")
+    sv.add_argument("pasta", type=Path)
+    sv.add_argument("roteiro", type=Path)
+    cv = sub.add_parser("conferir-selo-voz")
+    cv.add_argument("pasta", type=Path)
+    cv.add_argument("roteiro", type=Path)
+    cv.add_argument("selo", type=Path)
     c = sub.add_parser("conferir-selo")
     c.add_argument("arquivo", type=Path)
     c.add_argument("selo", type=Path)
@@ -204,6 +257,17 @@ def main() -> None:
         erros = conferir_composicao(selo)
         print(json.dumps(selo, ensure_ascii=False, indent=1))
         print("\n".join(erros) or "composição ok", file=sys.stderr)
+        sys.exit(1 if erros else 0)
+    elif args.acao == "selar-voz":
+        selo = selar_voz(args.pasta, args.roteiro)
+        print(json.dumps(selo, ensure_ascii=False, indent=1))
+        ok = selo["quantidade"] == FALAS_EM_VOZ_V
+        print("quantidade ok" if ok else f"esperado {FALAS_EM_VOZ_V} WAVs", file=sys.stderr)
+        sys.exit(0 if ok else 1)
+    elif args.acao == "conferir-selo-voz":
+        selo = json.loads(args.selo.read_text(encoding="utf-8"))
+        erros = conferir_selo_voz(args.pasta, args.roteiro, selo)
+        print("\n".join(erros) or "selo ok")
         sys.exit(1 if erros else 0)
     elif args.acao == "conferir-selo":
         erros = conferir_selo(args.arquivo, json.loads(args.selo.read_text(encoding="utf-8")))

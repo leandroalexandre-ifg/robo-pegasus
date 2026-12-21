@@ -1323,6 +1323,7 @@ def test_turno_instrumentado_tem_execucao_e_confirmacao(instrumentado, pipeline)
     [r] = _registros(pipeline)
     assert r["tipo"] == "turno"
     assert r["ms"]["confirmacao"] == 0  # sem prévia, o turno começa já confirmado
+    assert r["execucao"]["frases"] == {"produzidas": 1, "enfileiradas": 1, "entregues": 1}
     e = r["execucao"]
     assert e["caminho_principal"] == "livre"
     assert e["resultado"]["origem_texto"] == "deterministica"  # o gerar falso não chama a API
@@ -1340,6 +1341,9 @@ def test_previa_cancelada_e_registrada_com_a_instrumentacao(instrumentado, pipel
     assert tipos == ["previa_cancelada", "turno"]
     cancelada = _registros(pipeline)[0]
     assert "execucao" in cancelada and "primeiro_envio" not in cancelada["ms"]
+    # 5º parecer: prévia não confirmada pelo VAD tem a confirmação ausente, nunca 0
+    assert cancelada["ms"]["confirmacao"] is None
+    assert cancelada["execucao"]["frases"]["entregues"] == 0
 
 
 def test_interrupcao_instrumentada_marca_interrompido(instrumentado, pipeline):
@@ -1354,3 +1358,7 @@ def test_interrupcao_instrumentada_marca_interrompido(instrumentado, pipeline):
     [r] = _registros(pipeline)
     assert r["tipo"] == "interrompido"
     assert r["execucao"]["resultado"]["interrompido"] is True
+    # 5º parecer: produzidas, enfileiradas e entregues separadas no turno interrompido
+    frases = r["execucao"]["frases"]
+    assert frases["entregues"] == 1
+    assert frases["produzidas"] >= frases["enfileiradas"] >= frases["entregues"]

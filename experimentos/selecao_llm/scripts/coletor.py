@@ -23,6 +23,8 @@ Uso (só no B, com autorização; até lá só os testes):
 import argparse
 import asyncio
 import json
+import math
+import secrets
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import asdict, dataclass
@@ -37,6 +39,8 @@ LACUNA_S = 1.0  # intervalo acima disso é lacuna (E2, §15.1)
 LACUNAS_MAX = 0.01  # execução inválida com mais de 1% do tempo em lacunas
 LIMITE_NVIDIA_S = 5.0
 LIMITE_HTTP_S = 2.0
+MANIFESTO = "manifesto.json"
+ARQUIVOS = ("gpu.jsonl", "processos.jsonl", "metrics.jsonl", "eventos.jsonl")
 METRICAS = (
     "vllm:num_requests_running",
     "vllm:num_requests_waiting",
@@ -57,7 +61,7 @@ def ler_linha_gpu(linha: str) -> dict | None:
     if len(partes) != 6 or partes[0] != UUID_5090:
         return None
     try:
-        return {
+        valores = {
             "potencia_w": float(partes[2]),
             "memoria_mib": int(partes[3]),
             "uso_pct": int(partes[4]),
@@ -65,6 +69,12 @@ def ler_linha_gpu(linha: str) -> dict | None:
         }
     except ValueError:
         return None
+    # 5º parecer: "nan", "inf" e negativos não são medidas (float("nan") passava)
+    if not all(math.isfinite(v) and v >= 0 for v in valores.values()):
+        return None
+    if valores["uso_pct"] > 100:
+        return None
+    return valores
 
 
 def ler_processos(saida: str) -> dict[str, int] | None:
@@ -100,9 +110,12 @@ def ler_prometheus(texto: str, nomes: tuple[str, ...] = METRICAS) -> dict[str, f
         partes = [r for r in rotulos.split(",") if r and not r.startswith(("model_name", "engine"))]
         chave = nome + (f"{{{','.join(partes)}}}" if partes else "")
         try:
-            valores[chave] = valores.get(chave, 0.0) + float(valor)
+            numero = float(valor)
         except ValueError:
             continue
+        if not math.isfinite(numero):  # NaN/Inf: ausente (5º parecer)
+            continue
+        valores[chave] = valores.get(chave, 0.0) + numero
     return valores
 
 
@@ -218,15 +231,34 @@ def picos(amostras_processos: list[dict]) -> dict[int, int]:
 # --- coleta ------------------------------------------------------------------------------
 
 
+class SeriesMisturadas(Exception):
+    """Registros de outra coleta na pasta (ou pasta sem manifesto)."""
+
+
 class Gravador:
-    def __init__(self, pasta: Path, relogio: Callable[[], float], mono: Callable[[], float]):
+    """Uma coleta por pasta (5º parecer): a pasta precisa estar vazia, o manifesto é
+    criado com escrita exclusiva e todo registro leva o id da coleta."""
+
+    def __init__(
+        self,
+        pasta: Path,
+        relogio: Callable[[], float],
+        mono: Callable[[], float],
+        parametros: dict | None = None,
+    ):
         self.pasta = pasta
         self.relogio = relogio
         self.mono = mono
         pasta.mkdir(parents=True, exist_ok=True)
+        if any(pasta.iterdir()):
+            raise FileExistsError(f"pasta de coleta já usada: {pasta}")
+        self.coleta = secrets.token_hex(6)
+        manifesto = {"coleta": self.coleta, "t": relogio(), "m": mono(), **(parametros or {})}
+        with (pasta / MANIFESTO).open("x", encoding="utf-8") as f:
+            json.dump(manifesto, f, ensure_ascii=False)
 
     def gravar(self, arquivo: str, **dados) -> None:
-        registro = {"t": self.relogio(), "m": self.mono(), **dados}
+        registro = {"c": self.coleta, "t": self.relogio(), "m": self.mono(), **dados}
         with (self.pasta / arquivo).open("a", encoding="utf-8") as f:
             f.write(json.dumps(registro, ensure_ascii=False) + "\n")
 
@@ -358,8 +390,23 @@ def ler_jsonl(caminho: Path) -> list[dict]:
     ]
 
 
+def conferir_series(pasta: Path) -> str:
+    """O id da coleta do manifesto; levanta `SeriesMisturadas` se algum registro é de
+    outra coleta."""
+    try:
+        coleta = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))["coleta"]
+    except (OSError, ValueError, KeyError) as e:
+        raise SeriesMisturadas(f"sem manifesto válido em {pasta}") from e
+    for arquivo in ARQUIVOS:
+        for registro in ler_jsonl(pasta / arquivo):
+            if registro.get("c") != coleta:
+                raise SeriesMisturadas(f"{arquivo}: registro de outra coleta ({registro.get('c')})")
+    return coleta
+
+
 def resumo(pasta: Path) -> dict:
-    """Integridade de cada fonte, a partir dos arquivos brutos."""
+    """Integridade de cada fonte, a partir dos arquivos brutos (de uma só coleta)."""
+    conferir_series(pasta)
     eventos = ler_jsonl(pasta / "eventos.jsonl")
     saida = {}
     for fonte, arquivo in (
@@ -383,13 +430,19 @@ def resumo(pasta: Path) -> dict:
 
 
 async def coletar(pasta: Path, duracao_s: float, metrics: str | None, processos_hz: float) -> None:
-    g = Gravador(pasta, time.time, time.monotonic)
+    g = Gravador(
+        pasta,
+        time.time,
+        time.monotonic,
+        {"duracao_s": duracao_s, "metrics": metrics, "processos_hz": processos_hz},
+    )
     ate = time.monotonic() + duracao_s
     tarefas = [coletar_gpu(g, ate), coletar_processos(g, ate, processos_hz)]
     if metrics:
         tarefas.append(coletar_metricas(g, metrics, ate))
     await asyncio.gather(*tarefas)
-    (pasta / "resumo.json").write_text(json.dumps(resumo(pasta), indent=1), encoding="utf-8")
+    with (pasta / "resumo.json").open("x", encoding="utf-8") as f:
+        json.dump(resumo(pasta), f, indent=1)
 
 
 def main() -> None:

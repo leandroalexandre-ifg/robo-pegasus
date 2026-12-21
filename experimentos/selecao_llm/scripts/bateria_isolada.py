@@ -152,6 +152,8 @@ class Resposta:
     pontuavel: bool = True
     json_valido: bool | None = None
     json_erro: str | None = None
+    argumentos_validos: bool | None = None  # None: sem chamada esperada para conferir
+    argumentos_erro: str | None = None
 
     @property
     def item(self) -> str:
@@ -225,7 +227,46 @@ def validar_json(texto: str, esquema: dict) -> tuple[bool, str | None]:
     return True, None
 
 
-def classificar(r: Resposta, caso: dict) -> None:
+def _normalizar_valor(valor):
+    if isinstance(valor, str):
+        return " ".join(valor.lower().split())
+    return valor
+
+
+def validar_argumentos(
+    chamada: dict, oferecidas: list[dict] | None, esperados: dict | None
+) -> tuple[bool, str | None]:
+    """Argumentos de uma chamada (5º parecer): JSON válido, conforme o esquema
+    `parameters` da ferramenta oferecida e, se o gabarito tiver `argumentos`, com os
+    valores esperados (texto sem diferença de caixa e espaços)."""
+    try:
+        args = json.loads(chamada.get("argumentos") or "{}")
+    except ValueError as e:
+        return False, f"argumentos não são JSON: {e.msg}"
+    if not isinstance(args, dict):
+        return False, "argumentos não são um objeto"
+    if oferecidas is not None:  # sem as definições (testes), só JSON e valores
+        definicao = next(
+            (
+                d["function"]
+                for d in oferecidas
+                if d.get("function", {}).get("name") == chamada["nome"]
+            ),
+            None,
+        )
+        if definicao is None:
+            return False, f"ferramenta não oferecida: {chamada['nome']}"
+        try:
+            jsonschema.validate(args, definicao.get("parameters") or {"type": "object"})
+        except jsonschema.ValidationError as e:
+            return False, f"esquema: {e.message}"
+    for campo, valor in (esperados or {}).items():
+        if _normalizar_valor(args.get(campo)) != _normalizar_valor(valor):
+            return False, f"{campo}: {args.get(campo)!r}, esperado {valor!r}"
+    return True, None
+
+
+def classificar(r: Resposta, caso: dict, oferecidas: list[dict] | None = None) -> None:
     """Origem provisória da falha. Infraestrutura e dublê não penalizam o modelo
     (`pontuavel = False`); "parser_ou_template" fica para a análise humana com outro
     template (E2, §6)."""
@@ -241,13 +282,21 @@ def classificar(r: Resposta, caso: dict) -> None:
         if not r.json_valido:
             r.origem_falha = "modelo"
             return
-    esperada = (caso.get("gabarito") or {}).get("ferramenta")
+    gabarito = caso.get("gabarito") or {}
+    esperada = gabarito.get("ferramenta")
+    certas = [c for c in r.chamadas if esperada and c["nome"] == esperada]
+    if certas:
+        r.argumentos_validos, r.argumentos_erro = validar_argumentos(
+            certas[0], oferecidas, gabarito.get("argumentos")
+        )
     if r.chamada_no_texto and not r.chamadas:
         r.origem_falha = "parser_ou_template"
-    elif esperada and not any(c["nome"] == esperada for c in r.chamadas):
+    elif esperada and not certas:
         r.origem_falha = "modelo"
     elif esperada == "" and r.chamadas:
         r.origem_falha = "modelo"  # chamou ferramenta sem precisar
+    elif r.argumentos_validos is False:
+        r.origem_falha = "modelo"  # ferramenta certa, argumentos errados
 
 
 def hash_dos_casos(casos: list[dict]) -> str:
@@ -297,9 +346,11 @@ async def rodar(
             "saida": saida.name,
         }
         manifesto_arquivo = saida.with_name(saida.stem + ".manifesto.json")
-        if manifesto_arquivo.exists():
-            raise SaidaExistente(str(manifesto_arquivo))
-        manifesto_arquivo.write_text(json.dumps(manifesto, ensure_ascii=False, indent=1))
+        try:  # escrita exclusiva: nunca sobrescreve um manifesto (5º parecer)
+            with manifesto_arquivo.open("x", encoding="utf-8") as m:
+                json.dump(manifesto, m, ensure_ascii=False, indent=1)
+        except FileExistsError as e:
+            raise SaidaExistente(str(manifesto_arquivo)) from e
         with saida.open("x", encoding="utf-8") as f:
             for repeticao, seed in enumerate(seeds):
                 for caso in casos:
@@ -319,7 +370,7 @@ async def rodar(
                             geracao=geracao_efetiva(corpo),
                         )
                         r = await executar_caso(c, url, corpo, r)
-                        classificar(r, caso)
+                        classificar(r, caso, corpo.get("tools"))
                         f.write(json.dumps(asdict(r) | {"item": r.item}, ensure_ascii=False) + "\n")
                         respostas.append(r)
     return respostas
@@ -366,8 +417,10 @@ def resumo_f1(respostas: list[Resposta], casos: list[dict]) -> dict:
     por_id = {c["id"]: c for c in casos}
     pontuaveis = [r for r in respostas if r.pontuavel]
     ferramenta = [r for r in pontuaveis if por_id[r.id]["estrato"] == "ferramenta"]
+    # Antes da F2 (5º parecer): conta a ferramenta certa **com argumentos válidos**.
     extraidas = sum(
         any(ch["nome"] == por_id[r.id]["gabarito"]["ferramenta"] for ch in r.chamadas)
+        and r.argumentos_validos is not False
         for r in ferramenta
     )
     jsons = [r for r in pontuaveis if por_id[r.id]["estrato"] == "json"]

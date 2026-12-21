@@ -85,6 +85,12 @@ class Turno:
     # O que executou no turno (instrumentação da seleção do LLM; vai ao registro só com
     # PEGASUS_INSTRUMENTACAO=1).
     execucao: Execucao = field(default_factory=Execucao, repr=False, compare=False)
+    # Instrumentação (5º parecer): o turno começou como prévia do VAD; frases que a
+    # sessão começou a enviar (tts_start) e que terminou de enviar (tts_end). As
+    # produzidas são `frases`.
+    previa: bool = False
+    frases_enfileiradas: int = 0
+    frases_entregues: int = 0
     _inicio: float = field(default_factory=time.perf_counter, repr=False)
 
     def marcar(self, etapa: str) -> None:

@@ -227,17 +227,58 @@ def test_metrics_fora_do_ar(tmp_path):
 
 
 def test_resumo_a_partir_dos_brutos(tmp_path):
+    # Mudança do 5º parecer: o resumo exige o manifesto e o id da coleta em cada
+    # registro (séries de coletas diferentes não se misturam).
+    (tmp_path / "manifesto.json").write_text(json.dumps({"coleta": "C1"}))
     (tmp_path / "eventos.jsonl").write_text(
         "\n".join(
             json.dumps(e)
             for e in (
-                {"m": 0.0, "fonte": "gpu", "evento": "inicio"},
-                {"m": 10.0, "fonte": "gpu", "evento": "fim"},
+                {"c": "C1", "m": 0.0, "fonte": "gpu", "evento": "inicio"},
+                {"c": "C1", "m": 10.0, "fonte": "gpu", "evento": "fim"},
             )
         )
     )
     (tmp_path / "gpu.jsonl").write_text(
-        "\n".join(json.dumps({"m": i * 0.2, "potencia_w": 5.0}) for i in range(51))
+        "\n".join(json.dumps({"c": "C1", "m": i * 0.2, "potencia_w": 5.0}) for i in range(51))
     )
     r = coletor.resumo(tmp_path)["gpu"]
     assert r["valida"] and r["frequencia_hz"] == pytest.approx(5.0)
+
+
+# --- 5º parecer ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "campos",
+    ["nan, 1, 2, 3", "inf, 1, 2, 3", "-5.0, 1, 2, 3", "5.0, 1, 101, 3", "5.0, -1, 2, 3"],
+)
+def test_numeros_nao_finitos_ou_impossiveis_sao_invalidos(campos):
+    assert coletor.ler_linha_gpu(f"{UUID_5090}, x, {campos}") is None
+
+
+def test_prometheus_nao_finito_fica_ausente():
+    texto = "vllm:num_requests_running NaN\nvllm:num_requests_waiting +Inf\n"
+    assert coletor.ler_prometheus(texto) == {}
+
+
+def test_pasta_de_coleta_nao_e_reutilizada(tmp_path):
+    g = _g(tmp_path)
+    g.gravar("gpu.jsonl", potencia_w=1.0)
+    with pytest.raises(FileExistsError):
+        _g(tmp_path)
+    manifesto = json.loads((tmp_path / "manifesto.json").read_text())
+    assert manifesto["coleta"] == g.coleta
+    assert coletor.ler_jsonl(tmp_path / "gpu.jsonl")[0]["c"] == g.coleta
+
+
+def test_series_de_outra_coleta_sao_recusadas(tmp_path):
+    g = _g(tmp_path)
+    g.gravar("eventos.jsonl", fonte="gpu", evento="inicio")
+    with (tmp_path / "gpu.jsonl").open("a") as f:
+        f.write(json.dumps({"c": "outra", "m": 1.0, "potencia_w": 5.0}) + "\n")
+    with pytest.raises(coletor.SeriesMisturadas):
+        coletor.resumo(tmp_path)
+    (tmp_path / "manifesto.json").unlink()
+    with pytest.raises(coletor.SeriesMisturadas, match="manifesto"):
+        coletor.resumo(tmp_path)

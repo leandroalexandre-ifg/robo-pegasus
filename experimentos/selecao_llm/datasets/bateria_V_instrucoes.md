@@ -74,8 +74,10 @@ congelada.
    Claude, não recebe o arquivo nem os WAVs.
 2. **Onde:** fora do repositório e fora do servidor de experimentos, em mídia do
    coordenador, com uma cópia de segurança. O ideal é guardar o arquivo cifrado.
-3. **Selo:** o JSON do `selar` vai para `auditoria/selo_bateria_V.json` num commit do
-   coordenador, **antes** de qualquer execução da F2.
+3. **Selo:** o JSON do `selar` vai para `auditoria/selo_bateria_V.json` e o do
+   `selar-voz` (sha256 dos 20 WAVs e do roteiro, só hashes e nomes) para
+   `auditoria/selo_bateria_V_voz.json`, num commit do coordenador, **antes** de
+   qualquer execução da F2. Na entrega, `conferir-selo-voz` precisa dizer "selo ok".
 4. **Registro de acesso:** cada vez que o arquivo for aberto, uma linha com data,
    pessoa e motivo, mantida pelo coordenador.
 5. **Entrega (F4, uma única vez):** depois de os `run.json` finais estarem congelados
