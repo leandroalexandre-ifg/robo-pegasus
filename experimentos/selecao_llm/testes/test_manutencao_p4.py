@@ -11,6 +11,7 @@ from testes.test_janela import PROC_PRODUCAO, TURNO, Sistema, criar  # noqa: F40
 
 ORIGINAL, P4, REVERSAO = m.COMMIT_ORIGINAL, m.COMMIT_P4, m.COMMIT_REVERSAO
 PAIS = {P4: ORIGINAL, REVERSAO: P4}
+ORIGINAL_SHA, P4_SHA = "a" * 64, "d4" * 32
 
 
 class Producao(Sistema):
@@ -19,6 +20,7 @@ class Producao(Sistema):
     def __init__(self, tmp_path, **kwargs):
         super().__init__(tmp_path, **kwargs)
         self.head = ORIGINAL
+        self.hash_llm = ORIGINAL_SHA
         self.ramos = {m.BRANCHES[P4]: P4, m.BRANCHES[REVERSAO]: REVERSAO}
         self.saude_ok = True
         self.health_falha_ate = 0  # consultas ao /health que falham antes de responder
@@ -29,6 +31,9 @@ class Producao(Sistema):
         self.invocacao = {u: f"{i:032x}" for i, u in enumerate(self.mainpid, start=1)}
         self.nrestarts = {u: 0 for u in self.mainpid}
         self.health = 0
+        self.sem_rede = False
+        self.ausentes: set[str] = set()
+        self.start_falha_depois = None  # o N-ésimo start sai com erro
         self.config_llm = ORIGINAL  # o commit com que o vLLM em execução subiu
         self.memoria_llm = PROC_PRODUCAO["pegasus-llm"][1]
         self.root_modelo = "RedHatAI/Qwen3.5-9B-FP8-dynamic"  # na produção, o nome
@@ -40,7 +45,7 @@ class Producao(Sistema):
             return self._git(comando[3:])
         if texto.startswith("bash -c git"):
             self.comandos.append(texto)
-            return 0, "d4" * 32 + "  -\n"
+            return 0, (ORIGINAL_SHA if REVERSAO in texto else P4_SHA) + "  -\n"
         if comando[:3] == ["systemctl", "--user", "show"] and "--value" in comando:
             self.comandos.append(texto)
             u, prop = self.chave(comando[3]), comando[4].split("=", 1)[1]
@@ -60,6 +65,12 @@ class Producao(Sistema):
             self.comandos.append(texto)
             return 0, ""
         if comando[:3] == ["systemctl", "--user", "start"] and comando[3] == "pegasus-llm":
+            if (
+                self.start_falha_depois is not None
+                and self.iniciadas("pegasus-llm") >= self.start_falha_depois
+            ):
+                self.comandos.append(texto)
+                return 1, ""
             r = super()._executar(comando)
             self.mainpid["pegasus-llm"] += 1
             self.invocacao["pegasus-llm"] = f"{self.mainpid['pegasus-llm']:032x}"
@@ -104,7 +115,9 @@ class Producao(Sistema):
         if args == ["status", "--porcelain"]:
             return 0, ""
         if args[:2] == ["fetch", "origin"]:
-            return 0, ""
+            return (1, "") if self.sem_rede else (0, "")
+        if args[:2] == ["cat-file", "-e"]:
+            return (0, "") if args[2].split("^")[0] not in self.ausentes else (128, "")
         if args[0] == "rev-parse" and args[1].startswith("origin/"):
             return 0, self.ramos[args[1].removeprefix("origin/")] + "\n"
         if args[0] == "rev-parse" and args[1].endswith("^"):
@@ -115,7 +128,7 @@ class Producao(Sistema):
             if PAIS.get(args[2]) != self.head:
                 return 1, ""
             self.head = args[2]
-            self.hash_llm = "d4" * 32 if self.head == P4 else "aaa"
+            self.hash_llm = P4_SHA if self.head == P4 else ORIGINAL_SHA
             return 0, ""
         raise AssertionError(f"git inesperado: {args}")
 
@@ -167,8 +180,42 @@ def _registrar(a, saida):
     return r
 
 
+def _painel(s, saida, *respostas):
+    """O responsável pelo painel responde, em outro terminal, depois de cada turno de
+    teste (um por etapa validada): True/False, ou None para não responder."""
+    fila = list(respostas)
+
+    def responder():
+        if fila:
+            ok = fila.pop(0)
+            nome = "rollback" if (saida / "rollback_motivo.json").exists() else "p4"
+            if ok is not None:
+                m.registrar_painel(saida, ok, "", "t")
+                assert (saida / f"painel_{nome}.json").exists()
+            s.quando("turno-teste", responder)
+
+    s.quando("turno-teste", responder)
+
+
+def _relogio(a):
+    """Segundos simulados: só o dormir (e os ganchos) avançam."""
+    t = [0.0]
+    a.agora = lambda: t[0]
+    a.dormir = lambda x: t.__setitem__(0, t[0] + x)
+    return t
+
+
 def _tempos(saida):
     return [linha.split()[1] for linha in (saida / "tempos_p4.txt").read_text().splitlines()]
+
+
+def _estado(saida):
+    return json.loads((saida / "estado.json").read_text())
+
+
+def _momentos(saida):
+    linhas = (saida / "exclusividade.jsonl").read_text().splitlines()
+    return [json.loads(x)["momento"] for x in linhas]
 
 
 def test_registro_original_completo(prod):
@@ -182,14 +229,33 @@ def test_registro_original_completo(prod):
     assert all(v is not None for k, v in r.items() if k != "api")
 
 
-def test_p4_aprovada_so_reinicia_o_llm_e_espera_o_painel(prod):
+def test_orcamento_tem_reserva_explicita_para_o_rollback():
+    """2.1: a fase da P4 termina a tempo de caber o pior caso do rollback no prazo."""
+    assert m.RESERVA_ROLLBACK_S == (
+        m.LIMITE_PARADA_S
+        + m.LIMITE_GIT_S
+        + m.LIMITE_START_S
+        + m.LIMITE_SUBIDA_S
+        + m.LIMITE_API_S
+        + 2 * m.VOLTA_MAX_S
+    )
+    assert 0 < m.PRAZO_TOTAL_S - m.RESERVA_ROLLBACK_S < m.RESERVA_ROLLBACK_S
+
+
+def test_p4_aprovada_so_reinicia_o_llm_e_o_painel_confirma(prod):
     a, s, saida = prod
     _registrar(a, saida)
+    _painel(s, saida, True)
     s.health_falha_ate = 3
-    assert m.aplicar(a, saida, TURNO) == 10
+    assert m.aplicar(a, saida, TURNO) == 0
+    e = _estado(saida)
+    assert e["estado"] == "p4_aprovada" and e["codigo"] == 0 and e["coerente"] is True
+    assert e["servicos"]["estados"] == dict.fromkeys(
+        ("pegasus-llm", "pegasus-api", "pegasus-busca"), "active"
+    )
     v = json.loads((saida / "verificacao_p4.json").read_text())
     falhas = {k: x for k, x in {**v["comparacao"], **v["funcionais"]}.items() if not x["ok"]}
-    assert not falhas and v["veredito"] == "aguardando_painel"
+    assert not falhas and v["veredito"] == "aprovado"
     assert v["comparacao"]["revisao_no_engine"]["observado"] == [m.REVISAO, m.REVISAO]
     assert "não comprovada" in v["revisao_original"]["nota"]
     c = s.comandos
@@ -197,31 +263,68 @@ def test_p4_aprovada_so_reinicia_o_llm_e_espera_o_painel(prod):
     assert not any("pegasus-ligar" in x or "pegasus-status" in x for x in c)
     assert not any("pegasus-api" in x or "pegasus-busca" in x for x in c if " stop " in x)
     assert s.iniciadas("pegasus-api") == 0 and s.iniciadas("pegasus-busca") == 0
-    # 3.5: commit conferido e aplicado por hash, só por fast-forward
     assert f"merge --ff-only {P4}" in " | ".join(c) and s.head == P4
     assert _tempos(saida) == ["producao_parada", "producao_restaurada"]
-    # 3.2: painel confirma; aprovado
-    assert m.registrar_painel(saida, True, "", "t")["veredito"] == "aprovado"
+    assert e["indisponibilidade_min"] is not None
 
 
-def test_exclusividade_antes_durante_e_depois_da_subida(prod):
+def test_commits_buscados_e_conferidos_antes_da_interrupcao(prod):
+    """2.1: as duas branches são buscadas e os dois commits conferidos localmente antes
+    da parada; depois dela nada usa a rede, nem no rollback."""
     a, s, saida = prod
     _registrar(a, saida)
-    momentos = []
-    original = a.verificar
+    s.saude_ok = False
+    s.quando(f"merge --ff-only {REVERSAO}", lambda: setattr(s, "saude_ok", True))
+    _painel(s, saida, True)
+    assert m.aplicar(a, saida, TURNO) == 1
+    c = s.comandos
+    parada = next(i for i, x in enumerate(c) if x == "systemctl --user stop pegasus-llm")
+    fetch = [i for i, x in enumerate(c) if " fetch " in x]
+    assert fetch and max(fetch) < parada
+    assert m.BRANCHES[P4] in c[fetch[0]] and m.BRANCHES[REVERSAO] in c[fetch[0]]
+    assert all(any(f"cat-file -e {x}" in y for y in c[:parada]) for x in (P4, REVERSAO))
+    prep = json.loads((saida / "preparacao.json").read_text())
+    assert prep["perfil_sha256"]["reversao"] == ORIGINAL_SHA
 
-    def verificar(modo):
-        momentos.append(len(s.comandos))
-        return original(modo)
 
-    a.verificar = verificar
+@pytest.mark.parametrize("estrago", ["sem_rede", "reversao_ausente"])
+def test_sem_os_commits_locais_nao_comeca(prod, estrago):
+    a, s, saida = prod
+    _registrar(a, saida)
+    if estrago == "sem_rede":
+        s.sem_rede = True
+    else:
+        s.ausentes.add(REVERSAO)
+    assert m.aplicar(a, saida, TURNO) == 3
+    assert _estado(saida)["estado"] == "nao_iniciada"
+    assert not any(" stop " in x or " start " in x or "merge" in x for x in s.comandos)
+
+
+def test_exclusividade_em_toda_a_supervisao(prod):
+    """3.2 e 2.3: antes de parar, antes de subir, em cada volta da subida, logo depois,
+    na espera da API, antes de cada teste funcional e na espera do painel."""
+    a, s, saida = prod
+    _registrar(a, saida)
     s.health_falha_ate = 4
-    assert m.aplicar(a, saida, TURNO) == 10
-    start = next(i for i, x in enumerate(s.comandos) if x == "systemctl --user start pegasus-llm")
-    stop = next(i for i, x in enumerate(s.comandos) if "stop pegasus-llm" in x)
-    assert any(i <= stop for i in momentos)  # antes de parar
-    assert any(stop < i <= start for i in momentos)  # antes de subir
-    assert sum(i > start for i in momentos) >= 5 + 1  # a cada espera e logo depois
+    _painel(s, saida, True)
+    assert m.aplicar(a, saida, TURNO) == 0
+    momentos = _momentos(saida)
+    esperados = [
+        "antes da manutenção",
+        "antes de parar",
+        "antes de subir",
+        "espera da subida",
+        "logo depois da subida",
+        "espera da API",
+        "teste funcional texto",
+        "teste funcional ferramenta",
+        "teste funcional visao",
+        "teste funcional turno_api",
+        "depois dos testes funcionais",
+        "espera do painel (p4)",
+    ]
+    assert [x for x in esperados if x not in momentos] == []
+    assert momentos.count("espera da subida") >= 5
 
 
 def test_conflito_antes_de_parar_nao_toca_a_producao(prod):
@@ -230,7 +333,7 @@ def test_conflito_antes_de_parar_nao_toca_a_producao(prod):
     s.verificacoes = [Estado.CONFLITO]
     assert m.aplicar(a, saida, TURNO) == 3
     assert not any(" stop " in x or " start " in x or "merge" in x for x in s.comandos)
-    assert "nao_iniciada.json" in {p.name for p in saida.iterdir()}
+    assert _estado(saida)["coerente"] is True
 
 
 def test_commit_que_nao_confere_nao_toca_a_producao(prod):
@@ -241,48 +344,95 @@ def test_commit_que_nao_confere_nao_toca_a_producao(prod):
     assert not any(" stop " in x or "merge" in x for x in s.comandos)
 
 
-def test_conflito_durante_a_espera_para_o_llm_e_nao_tenta_mais(prod):
+@pytest.mark.parametrize(
+    "alvo",
+    ["espera da subida", "espera da API", "teste funcional ferramenta", "espera do painel"],
+)
+def test_conflito_em_qualquer_espera_contem_so_o_pegasus(prod, monkeypatch, alvo):
+    """2.2 e 2.3: contenção = parar pegasus-llm e pegasus-api (o Whisper também está na
+    5090) com confirmação; busca e SciTech intactos; estado coerente."""
+    a, s, saida = prod
+    _registrar(a, saida)
+    s.health_falha_ate = 2
+    _painel(s, saida, None)
+    exigir = m.exigir_livre
+
+    def no_alvo(amb, momento, saida=None):
+        if momento.startswith(alvo) and not s.verificacoes:
+            s.verificacoes = [Estado.INCONCLUSIVO]
+        return exigir(amb, momento, saida)
+
+    monkeypatch.setattr(m, "exigir_livre", no_alvo)
+    assert m.aplicar(a, saida, TURNO) == 4
+    assert _momentos(saida)[-1].startswith(alvo)
+    e = _estado(saida)
+    assert e["estado"] == "contencao_por_conflito" and e["coerente"] is True
+    assert s.unidades["pegasus-llm"] == s.unidades["pegasus-api"] == "inactive"
+    assert s.unidades["pegasus-busca"] == "active"
+    assert e["servicos"]["processos_5090"] == []
+    assert not any("scitech" in x.lower() for x in s.comandos if " stop " in x)
+
+
+def test_contencao_sem_confirmacao_e_registrada(prod):
     a, s, saida = prod
     _registrar(a, saida)
     s.health_falha_ate = 10
-    s.verificacoes = [Estado.LIVRE, Estado.LIVRE, Estado.LIVRE, Estado.INCONCLUSIVO]
-    assert m.aplicar(a, saida, TURNO) == 2
-    assert s.unidades["pegasus-llm"] == "inactive"
-    assert s.iniciadas("pegasus-llm") == 1  # nenhuma nova subida
-    assert json.loads((saida / "interrompida.json").read_text())["llm_parado"] is True
-    assert s.unidades["pegasus-api"] == s.unidades["pegasus-busca"] == "active"
+    s.verificacoes = [Estado.LIVRE] * 4 + [Estado.CONFLITO]
+    s.resistem.add("pegasus-llm")
+    assert m.aplicar(a, saida, TURNO) == 5
+    assert _estado(saida)["estado"] == "contencao_sem_confirmacao"
 
 
 def test_subida_que_nao_responde_vai_ao_rollback_no_limite_e_valida(prod):
     a, s, saida = prod
     _registrar(a, saida)
     s.saude_ok = False
-    relogio = [0.0]  # segundos simulados: só o dormir avança
-    a.agora = lambda: relogio[0]
-    a.dormir = lambda x: relogio.__setitem__(0, relogio[0] + x)
+    relogio = _relogio(a)
     decisao = []
 
-    def volta():  # o original sobe normalmente
+    def volta():
         decisao.append(relogio[0])
         s.saude_ok = True
 
     s.quando(f"merge --ff-only {REVERSAO}", volta)
+    _painel(s, saida, True)
     assert m.aplicar(a, saida, TURNO) == 1
+    e = _estado(saida)
+    assert e["estado"] == "rollback_aprovado" and e["coerente"] is True
     assert s.head == REVERSAO and s.iniciadas("pegasus-llm") == 2
     v = json.loads((saida / "verificacao_rollback.json").read_text())
     falhas = {k: x for k, x in {**v["comparacao"], **v["funcionais"]}.items() if not x["ok"]}
     assert not falhas, falhas
     assert v["comparacao"]["revisao_no_engine"]["observado"] == ["main", "main"]
-    assert v["comparacao"]["hash_do_perfil"]["observado"] == "aaa"  # igual ao original
-    assert _tempos(saida) == [
-        "producao_parada",
-        "rollback_parada",
-        "rollback_restaurada",
+    assert v["comparacao"]["hash_do_perfil"]["observado"] == ORIGINAL_SHA
+    assert _tempos(saida) == ["producao_parada", "rollback_parada", "rollback_restaurada"]
+    assert decisao == [m.LIMITE_SUBIDA_S]  # 3.3: no limite, não depois
+    antes = s.comandos[
+        : next(i for i, x in enumerate(s.comandos) if REVERSAO in x and "merge" in x)
     ]
-    # 3.3: a reversão começou no limite de 120 s de subida, não depois
-    assert decisao == [m.LIMITE_SUBIDA_S]
-    antes = s.comandos[: next(i for i, x in enumerate(s.comandos) if REVERSAO in x)]
     assert sum("/health" in x for x in antes) == m.LIMITE_SUBIDA_S // m.INTERVALO_S + 1
+
+
+def test_parada_lenta_encurta_a_subida_pelo_prazo_global(prod):
+    """2.1: o prazo é da fase, não de cada passo: uma parada de 90 s deixa só o resto
+    do prazo da P4 para a subida, e a reserva do rollback fica intacta."""
+    a, s, saida = prod
+    _registrar(a, saida)
+    s.saude_ok = False
+    relogio = _relogio(a)
+    s.quando("systemctl --user stop pegasus-llm", lambda: a.dormir(90))
+    decisao = []
+
+    def volta():
+        decisao.append(relogio[0])
+        s.saude_ok = True
+
+    s.quando(f"merge --ff-only {REVERSAO}", volta)
+    _painel(s, saida, True)
+    assert m.aplicar(a, saida, TURNO) == 1
+    fase_p4 = m.PRAZO_TOTAL_S - m.RESERVA_ROLLBACK_S
+    assert decisao and decisao[0] <= fase_p4
+    assert decisao[0] + m.RESERVA_ROLLBACK_S <= m.PRAZO_TOTAL_S
 
 
 def test_reinicio_pelo_systemd_dispara_o_rollback_sem_esperar(prod):
@@ -296,6 +446,7 @@ def test_reinicio_pelo_systemd_dispara_o_rollback_sem_esperar(prod):
         s.health_falha_ate = 0
 
     s.quando(f"merge --ff-only {REVERSAO}", volta)
+    _painel(s, saida, True)
     assert m.aplicar(a, saida, TURNO) == 1
     assert sum("/health" in x for x in s.comandos) <= 3
 
@@ -318,25 +469,81 @@ def test_validacao_reprovada_faz_rollback_e_o_registra(prod, estrago, criterio):
         s.memoria_llm = PROC_PRODUCAO["pegasus-llm"][1]
 
     s.quando(f"merge --ff-only {REVERSAO}", conserta)
+    _painel(s, saida, None, True)  # a P4 reprovada não chega ao painel; o rollback sim
     assert m.aplicar(a, saida, TURNO) == 1
     v = json.loads((saida / "verificacao_p4.json").read_text())
     assert v["veredito"] == "reprovado" and not v["comparacao"][criterio]["ok"]
-    assert s.head == REVERSAO
+    assert s.head == REVERSAO and _estado(saida)["estado"] == "rollback_aprovado"
+
+
+def test_painel_com_falha_faz_rollback(prod):
+    a, s, saida = prod
+    _registrar(a, saida)
+    _painel(s, saida, False, True)
+    assert m.aplicar(a, saida, TURNO) == 1
+    assert json.loads((saida / "verificacao_p4.json").read_text())["veredito"] == "reprovado"
+    assert s.head == REVERSAO and _estado(saida)["estado"] == "rollback_aprovado"
+
+
+def test_sem_resposta_do_painel_fica_aguardando_com_o_llm_no_ar(prod):
+    a, s, saida = prod
+    _registrar(a, saida)
+    _relogio(a)
+    _painel(s, saida, None)
+    assert m.aplicar(a, saida, TURNO) == 10
+    e = _estado(saida)
+    assert e["estado"] == "p4_aguardando_painel" and e["coerente"] is True
+    assert e["servicos"]["estados"]["pegasus-llm"] == "active"
+    assert _momentos(saida).count("espera do painel (p4)") >= m.LIMITE_PAINEL_S // m.INTERVALO_S
+
+
+def test_rollback_aguardando_painel_tem_codigo_proprio(prod):
+    a, s, saida = prod
+    _registrar(a, saida)
+    _relogio(a)
+    _painel(s, saida, False, None)
+    assert m.aplicar(a, saida, TURNO) == 11
+    assert _estado(saida)["estado"] == "rollback_aguardando_painel"
+
+
+def test_rollback_reprovado_na_validacao_mantem_o_original_no_ar_e_diz_isso(prod):
+    """2.2: código 2 com o LLM no ar na configuração original; o estado registrado diz
+    exatamente isso (sem afirmar uma parada que não houve)."""
+    a, s, saida = prod
+    _registrar(a, saida)
+    s.erros_llm = 1  # reprova a P4 e continua no rollback
+    _painel(s, saida)
+    assert m.aplicar(a, saida, TURNO) == 2
+    e = _estado(saida)
+    assert e["estado"] == "rollback_reprovado" and e["coerente"] is True
+    assert e["servicos"]["estados"]["pegasus-llm"] == "active" and s.head == REVERSAO
+
+
+def test_rollback_que_nao_sobe_para_o_llm_com_confirmacao(prod):
+    a, s, saida = prod
+    _registrar(a, saida)
+    s.start_falha_depois = 1  # a P4 sobe; o rollback não
+    s.erros_llm = 1
+    assert m.aplicar(a, saida, TURNO) == 2
+    e = _estado(saida)
+    assert e["estado"] == "rollback_reprovado" and e["coerente"] is True
+    assert e["servicos"]["estados"]["pegasus-llm"] in ("inactive", "failed")
+    assert "rollback_sem_restauracao" in _tempos(saida)
 
 
 def test_resultado_desconhecido_reprova(prod):
     a, s, saida = prod
     original = _registrar(a, saida)
     atual = dict(original, kv_tokens=None, memoria=None, engine=None)
-    c = m.comparar(
-        original, atual, {"git_head": ORIGINAL, "revisao": None, "perfil_sha256": "aaa"}, {}
-    )
+    esperado = {"git_head": ORIGINAL, "revisao": None, "perfil_sha256": ORIGINAL_SHA}
+    c = m.comparar(original, atual, esperado, {})
     assert not c["kv_cache"]["ok"] and not c["vram_por_unidade"]["ok"]
     assert not c["revisao_no_engine"]["ok"] and not c["llm_estavel"]["ok"]
 
 
-def test_painel_com_falha_reprova(prod):
+def test_pasta_reutilizada_e_recusada(prod):
     a, s, saida = prod
     _registrar(a, saida)
-    assert m.aplicar(a, saida, TURNO) == 10
-    assert m.registrar_painel(saida, False, "sem resposta", "t")["veredito"] == "reprovado"
+    (saida / "painel_p4.json").write_text("{}")
+    with pytest.raises(SystemExit):
+        m.aplicar(a, saida, TURNO)

@@ -25,15 +25,23 @@ Em conflito ou exclusividade inconclusiva, o `pegasus-llm` é parado (ou não é
 a produção fica sem o LLM até o coordenador decidir: nada é feito sobre o que não é do
 Pegasus.
 
+Parecer final pré-P4: prazo global de indisponibilidade (600 s) no relógio monotônico,
+com reserva explícita para o rollback e os commits buscados e conferidos antes da
+interrupção (2.1); estados finais distintos e coerentes com os serviços (2.2);
+exclusividade também na espera da API, nos testes funcionais e na espera do painel (2.3).
+
 Uso (no servidor; `$M` = pasta da manutenção):
     python -m scripts.manutencao_p4 registrar --saida $M
-    python -m scripts.manutencao_p4 aplicar --saida $M
-    python -m scripts.manutencao_p4 painel --saida $M --resultado ok|falha
-    python -m scripts.manutencao_p4 reverter --saida $M     (manual, se o painel falhar)
+    python -m scripts.manutencao_p4 aplicar --saida $M          (fica supervisionando)
+    python -m scripts.manutencao_p4 painel --saida $M --resultado ok|falha   (outro terminal)
+    python -m scripts.manutencao_p4 reverter --saida $M         (só depois de um "aguardando")
 
-Códigos de saída: 0 aprovado; 1 reprovado com rollback feito e validado;
-2 conflito ou falha sem restauração (produção sem LLM, coordenador); 10 aguardando o
-painel; 3 pré-condição não atendida (nada foi tocado).
+Estado final em `$M/estado.json` (estado, código, serviços lidos no fim, coerência):
+0 p4_aprovada; 1 rollback_aprovado; 2 rollback_reprovado (LLM no ar na configuração
+original, ou parado com confirmação se o original não subiu: ver `servicos`);
+3 nao_iniciada (nada foi tocado); 4 contencao_por_conflito (pegasus-llm e pegasus-api
+parados com confirmação; coordenador); 5 contencao_sem_confirmacao (parada não
+confirmada: coordenador, urgente); 10 p4_aguardando_painel; 11 rollback_aguardando_painel.
 """
 
 import argparse
@@ -57,10 +65,38 @@ LLM = "pegasus-llm"
 PRESERVADAS = ("pegasus-api", "pegasus-busca")
 URL_SAUDE = "http://127.0.0.1:8101/health"
 URL_LLM = "http://127.0.0.1:8101/v1/chat/completions"
-LIMITE_PARADA_S = 120
-LIMITE_SUBIDA_S = 120
+# 2.1 (parecer final): prazo global de indisponibilidade (AU5), medido com relógio
+# monotônico (`amb.agora`), com reserva para o rollback. Cada passo é limitado pelo menor
+# entre o próprio limite e o que resta do prazo da fase; comandos têm timeout explícito.
+PRAZO_TOTAL_S = 600
+LIMITE_PARADA_S = 100  # TimeoutStopSec 90 s: o systemd mata o processo antes disso
+LIMITE_GIT_S = 15  # merge --ff-only local, sem rede (commits já presentes)
+LIMITE_START_S = 15  # Type=simple: o start volta logo
+LIMITE_SUBIDA_S = 120  # subidas medidas de 41 a 70 s
 LIMITE_API_S = 30
+# Pior caso de uma volta de verificação: exclusividade (systemctl 10 s, nvidia-smi 2×15 s,
+# cgroups) + is-active + show + curl de 3 s. Típico < 1 s.
+VOLTA_MAX_S = 75
+RESERVA_ROLLBACK_S = (
+    LIMITE_PARADA_S
+    + LIMITE_GIT_S
+    + LIMITE_START_S
+    + LIMITE_SUBIDA_S
+    + LIMITE_API_S
+    + 2 * VOLTA_MAX_S
+)
+LIMITE_PAINEL_S = 900  # com o LLM no ar: não conta na indisponibilidade
 INTERVALO_S = 5
+ESTADOS = {
+    "p4_aprovada": 0,
+    "rollback_aprovado": 1,
+    "rollback_reprovado": 2,
+    "nao_iniciada": 3,
+    "contencao_por_conflito": 4,
+    "contencao_sem_confirmacao": 5,
+    "p4_aguardando_painel": 10,
+    "rollback_aguardando_painel": 11,
+}
 TOLERANCIA = 0.05
 REGISTRO = "registro_original.json"
 INCERTEZA = (
@@ -154,30 +190,82 @@ def registrar(amb: janela.Ambiente) -> dict:
 # --- troca de configuração -------------------------------------------------------------
 
 
-def exigir_livre(amb: janela.Ambiente, momento: str) -> None:
+class Prazo:
+    """Prazo de uma fase no relógio monotônico; `limite(x)` é o menor entre x e o resto."""
+
+    def __init__(self, amb: janela.Ambiente, segundos: float):
+        self.amb = amb
+        self.fim = amb.agora() + segundos
+
+    def resta(self) -> float:
+        return self.fim - self.amb.agora()
+
+    def limite(self, passo_s: float, nome: str) -> float:
+        resta = self.resta()
+        if resta <= 0:
+            raise FalhaTroca(f"prazo da fase esgotado antes de: {nome}")
+        return min(passo_s, resta)
+
+
+def exigir_livre(amb: janela.Ambiente, momento: str, saida: Path | None = None) -> None:
+    """Exclusividade em modo restauração (na 5090, só pegasus-llm e pegasus-api: o Whisper
+    da API continua lá quando só o LLM para). Cada consulta vai ao registro de evidências."""
     resultado = amb.verificar("restauracao")
     amb.evento(f"exclusividade ({momento}): {resultado.estado.value}")
+    if saida is not None:
+        with (saida / "exclusividade.jsonl").open("a", encoding="utf-8") as f:
+            linha = {"t": janela._iso(amb), "momento": momento, "estado": resultado.estado.value}
+            f.write(json.dumps({**linha, "motivos": list(resultado.motivos)}) + "\n")
     if resultado.estado != Estado.LIVRE:
-        raise Conflito(f"{momento}: {resultado.estado.value} {resultado.motivos}")
+        raise Conflito(f"{momento}: {resultado.estado.value} {list(resultado.motivos)}")
 
 
-def conferir_commit(amb: janela.Ambiente, alvo: str, pai: str) -> None:
-    """3.5: o checkout está no pai, limpo; o commit revisado é o da branch, filho direto
-    do pai, e só altera o perfil."""
+def preparar(amb: janela.Ambiente, saida: Path, original: dict) -> str:
+    """2.1 e 3.5, antes de qualquer interrupção: busca as duas branches, confere os dois
+    commits revisados (presentes localmente, pai, branch, só o perfil) e que a reversão
+    devolve exatamente o perfil original. Depois disso nada usa a rede. Devolve o
+    sha256 do perfil da P4."""
+    git = ["git", "-C", str(amb.producao)]
+    head = janela._saida(amb, [*git, "rev-parse", "HEAD"])
+    status = janela._saida(amb, [*git, "status", "--porcelain"])
+    if head != COMMIT_ORIGINAL or status is None or status.strip():
+        raise PreCondicao(f"checkout em {head} (esperado {COMMIT_ORIGINAL[:7]}) ou alterado")
+    codigo, _ = amb.rodar([*git, "fetch", "origin", *BRANCHES.values()], 120)
+    if codigo != 0:
+        raise PreCondicao("git fetch das branches da manutenção falhou")
+    for alvo, pai in ((COMMIT_P4, COMMIT_ORIGINAL), (COMMIT_REVERSAO, COMMIT_P4)):
+        existe, _ = amb.rodar([*git, "cat-file", "-e", f"{alvo}^{{commit}}"], 15)
+        ramo = janela._saida(amb, [*git, "rev-parse", f"origin/{BRANCHES[alvo]}"])
+        pai_do_alvo = janela._saida(amb, [*git, "rev-parse", f"{alvo}^"])
+        arquivos = janela._saida(amb, [*git, "diff", "--name-only", pai, alvo])
+        if existe != 0 or ramo != alvo or pai_do_alvo != pai or arquivos != PERFIL:
+            raise PreCondicao(
+                f"commit {alvo[:7]} não confere: local {existe == 0}, branch {ramo}, "
+                f"pai {pai_do_alvo}, arquivos {arquivos!r}"
+            )
+    perfil_p4 = sha_do_perfil_no_commit(amb, COMMIT_P4)
+    perfil_reversao = sha_do_perfil_no_commit(amb, COMMIT_REVERSAO)
+    perfil_original = original["sha256"].get(original["llm_env"])
+    if perfil_p4 is None or perfil_reversao is None or perfil_reversao != perfil_original:
+        raise PreCondicao("perfil da reversão diferente do original, ou ilegível")
+    janela.escrever_atomico(
+        saida / "preparacao.json",
+        {
+            "commits": {"original": COMMIT_ORIGINAL, "p4": COMMIT_P4, "reversao": COMMIT_REVERSAO},
+            "perfil_sha256": {"p4": perfil_p4, "reversao": perfil_reversao},
+            "t": janela._iso(amb),
+        },
+    )
+    return perfil_p4
+
+
+def conferir_local(amb: janela.Ambiente, pai: str) -> None:
+    """Antes de cada troca: checkout no pai esperado e limpo (sem rede)."""
     git = ["git", "-C", str(amb.producao)]
     head = janela._saida(amb, [*git, "rev-parse", "HEAD"])
     status = janela._saida(amb, [*git, "status", "--porcelain"])
     if head != pai or status is None or status.strip():
-        raise PreCondicao(f"checkout em {head} (esperado {pai[:7]}) ou com alterações")
-    codigo, _ = amb.rodar([*git, "fetch", "origin", BRANCHES[alvo]], 120)
-    ramo = janela._saida(amb, [*git, "rev-parse", f"origin/{BRANCHES[alvo]}"])
-    pai_do_alvo = janela._saida(amb, [*git, "rev-parse", f"{alvo}^"])
-    arquivos = janela._saida(amb, [*git, "diff", "--name-only", pai, alvo])
-    if codigo != 0 or ramo != alvo or pai_do_alvo != pai or arquivos != PERFIL:
-        raise PreCondicao(
-            f"commit {alvo[:7]} não confere: branch {ramo}, pai {pai_do_alvo}, "
-            f"arquivos {arquivos!r}"
-        )
+        raise FalhaTroca(f"checkout em {head} (esperado {pai[:7]}) ou alterado")
 
 
 def marca(saida: Path, amb: janela.Ambiente, nome: str) -> None:
@@ -185,66 +273,101 @@ def marca(saida: Path, amb: janela.Ambiente, nome: str) -> None:
         f.write(f"{janela._iso(amb)} {nome}\n")
 
 
-def aguardar_subida(amb: janela.Ambiente, limite_s: float = LIMITE_SUBIDA_S) -> float:
-    """/health do vLLM com a exclusividade conferida a cada consulta (3.2). Unidade que
-    falha ou é reiniciada pelo systemd: falha na hora, sem esperar o prazo (3.3)."""
+def parar_llm(amb: janela.Ambiente, prazo: Prazo) -> float:
+    """Para só o pegasus-llm e confirma (inactive e PIDs fora da 5090) dentro do limite."""
     inicio = amb.agora()
+    limite = prazo.limite(LIMITE_PARADA_S, "parada")
+    try:
+        pids = pids_das_unidades(amb.executor, [LLM], amb.ler_cgroup)
+    except Indeterminado as e:
+        raise FalhaTroca(f"PIDs do {LLM} indeterminados: {e}") from e
+    codigo, _ = amb.rodar(["systemctl", "--user", "stop", LLM], limite)
     while True:
-        exigir_livre(amb, "espera da subida")
         estado = janela.estados_individuais(amb, [LLM])
-        if estado is None or estado[LLM] not in ("active", "activating"):
-            raise FalhaTroca(f"{LLM} saiu da subida: {estado}")
-        if propriedade(amb, LLM, "NRestarts") not in ("0", None):
-            raise FalhaTroca(f"{LLM} reiniciado pelo systemd durante a subida")
-        codigo, _ = amb.rodar(["curl", "-sf", "--max-time", "3", URL_SAUDE], 10)
-        if codigo == 0:
+        processos = janela._processos(amb)
+        if (
+            codigo == 0
+            and estado is not None
+            and estado[LLM] in janela.PARADAS
+            and processos is not None
+            and not pids & {p["pid"] for p in processos}
+        ):
             return amb.agora() - inicio
-        if amb.agora() - inicio >= limite_s:
-            raise FalhaTroca(f"{LLM} sem /health em {limite_s:.0f} s")
-        amb.dormir(INTERVALO_S)
-
-
-def aguardar_api(amb: janela.Ambiente, limite_s: float = LIMITE_API_S) -> None:
-    inicio = amb.agora()
-    while True:
-        status = janela.status_da_api(amb)
-        if status and status.get("llm", {}).get("disponivel"):
-            return
-        if amb.agora() - inicio >= limite_s:
-            raise FalhaTroca(f"a API não viu o LLM em {limite_s:.0f} s")
+        if codigo != 0 or amb.agora() - inicio >= limite:
+            raise FalhaTroca(f"parada não confirmada em {limite:.0f} s (código {codigo})")
         amb.dormir(2)
 
 
-def trocar(amb: janela.Ambiente, saida: Path, alvo: str, pai: str, prefixo: str) -> dict:
-    """Para o pegasus-llm, leva o checkout ao commit revisado e sobe de novo. Devolve os
-    tempos e o estado no instante em que ficou pronto."""
-    conferir_commit(amb, alvo, pai)
-    try:
-        exigir_livre(amb, "antes de parar")
-    except Conflito as e:
-        raise PreCondicao(str(e)) from e
-    marca(saida, amb, f"{prefixo}_parada")
+def aguardar_subida(amb: janela.Ambiente, saida: Path, prazo: Prazo) -> float:
+    """/health do vLLM com a exclusividade a cada consulta (3.2). Unidade que sai da
+    subida ou é reiniciada pelo systemd: falha na hora (3.3). Não começa uma volta que
+    possa passar do prazo da fase."""
     inicio = amb.agora()
-    ok, por_que = janela.parar_confirmado(amb, [LLM])
-    parada_s = amb.agora() - inicio
-    if not ok or parada_s > LIMITE_PARADA_S:
-        raise FalhaTroca(f"parada: {por_que} ({parada_s:.0f} s)")
-    codigo, _ = amb.rodar(["git", "-C", str(amb.producao), "merge", "--ff-only", alvo], 60)
-    head = janela._saida(amb, ["git", "-C", str(amb.producao), "rev-parse", "HEAD"])
-    if codigo != 0 or head != alvo:
-        raise FalhaTroca(f"checkout não foi a {alvo[:7]} (HEAD {head})")
-    exigir_livre(amb, "antes de subir")
-    amb.rodar(["systemctl", "--user", "reset-failed", LLM])
-    codigo, _ = amb.rodar(["systemctl", "--user", "start", LLM], 60)
+    limite = prazo.limite(LIMITE_SUBIDA_S, "subida")
+    while True:
+        exigir_livre(amb, "espera da subida", saida)
+        estado = janela.estados_individuais(amb, [LLM])
+        if estado is None or estado[LLM] not in ("active", "activating"):
+            raise FalhaTroca(f"{LLM} saiu da subida: {estado}")
+        if propriedade(amb, LLM, "NRestarts") != "0":
+            raise FalhaTroca(f"{LLM} reiniciado pelo systemd (ou NRestarts ilegível)")
+        codigo, _ = amb.rodar(["curl", "-sf", "--max-time", "3", URL_SAUDE], 10)
+        if codigo == 0:
+            return amb.agora() - inicio
+        if amb.agora() - inicio + INTERVALO_S > limite:
+            raise FalhaTroca(f"{LLM} sem /health em {limite:.0f} s")
+        amb.dormir(INTERVALO_S)
+
+
+def aguardar_api(amb: janela.Ambiente, saida: Path, prazo: Prazo) -> None:
+    """A API volta a ver o LLM; exclusividade a cada consulta (2.3)."""
+    inicio = amb.agora()
+    limite = prazo.limite(LIMITE_API_S, "API")
+    while True:
+        exigir_livre(amb, "espera da API", saida)
+        status = janela.status_da_api(amb)
+        if status and status.get("llm", {}).get("disponivel"):
+            return
+        if amb.agora() - inicio + 2 > limite:
+            raise FalhaTroca(f"a API não viu o LLM em {limite:.0f} s")
+        amb.dormir(2)
+
+
+def trocar(
+    amb: janela.Ambiente, saida: Path, alvo: str | None, pai: str, prefixo: str, segundos: float
+) -> dict:
+    """Para o pegasus-llm, leva o checkout ao commit (alvo None: só reinicia o que está no
+    disco) e sobe de novo, tudo dentro de `segundos` desde a parada."""
+    conferir_local(amb, pai)
+    exigir_livre(amb, "antes de parar", saida)
+    marca(saida, amb, f"{prefixo}_parada")
+    prazo = Prazo(amb, segundos)
+    parada_s = None
+    if (janela.estados_individuais(amb, [LLM]) or {}).get(LLM) not in janela.PARADAS:
+        parada_s = parar_llm(amb, prazo)
+    if alvo is not None:
+        git = ["git", "-C", str(amb.producao)]
+        limite = prazo.limite(LIMITE_GIT_S, "checkout")
+        codigo, _ = amb.rodar([*git, "merge", "--ff-only", alvo], limite)
+        head = janela._saida(amb, [*git, "rev-parse", "HEAD"])
+        if codigo != 0 or head != alvo:
+            raise FalhaTroca(f"checkout não foi a {alvo[:7]} (HEAD {head})")
+    exigir_livre(amb, "antes de subir", saida)
+    amb.rodar(["systemctl", "--user", "reset-failed", LLM], 10)
+    codigo, _ = amb.rodar(
+        ["systemctl", "--user", "start", LLM], prazo.limite(LIMITE_START_S, "start")
+    )
     if codigo != 0:
         raise FalhaTroca(f"systemctl start {LLM} saiu com {codigo}")
-    subida_s = aguardar_subida(amb)
-    exigir_livre(amb, "logo depois da subida")
-    aguardar_api(amb)
+    subida_s = aguardar_subida(amb, saida, prazo)
+    exigir_livre(amb, "logo depois da subida", saida)
+    aguardar_api(amb, saida, prazo)
     marca(saida, amb, f"{prefixo}_restaurada")
     return {
-        "parada_s": round(parada_s, 1),
+        "parada_s": None if parada_s is None else round(parada_s, 1),
         "subida_s": round(subida_s, 1),
+        "prazo_da_fase_s": segundos,
+        "folga_s": round(prazo.resta(), 1),
         "pronto": {
             "mainpid": propriedade(amb, LLM, "MainPID"),
             "nrestarts": propriedade(amb, LLM, "NRestarts"),
@@ -383,25 +506,26 @@ def comparar(original: dict, atual: dict, esperado: dict, troca: dict) -> dict:
 # --- testes funcionais e veredito ------------------------------------------------------
 
 
-def testes_funcionais(amb: janela.Ambiente, turno: list[str]) -> dict:
+def testes_funcionais(amb: janela.Ambiente, turno: list[str], saida: Path) -> dict:
     """Pedidos de texto, ferramenta e imagem sintética direto no vLLM da produção, e o
-    turno de teste pela API (registrado como teste)."""
+    turno de teste pela API (registrado como teste); exclusividade antes de cada um e no
+    fim (2.3)."""
     r = {}
     for nome, corpo in pedidos_de_validacao().items():
-        codigo, saida = amb.rodar(
-            [*CURL_JSON, "-d", json.dumps(corpo), URL_LLM],
-            90,
-        )
+        exigir_livre(amb, f"teste funcional {nome}", saida)
+        codigo, texto = amb.rodar([*CURL_JSON, "-d", json.dumps(corpo), URL_LLM], 90)
         try:
-            dados = json.loads(saida) if codigo == 0 else None
+            dados = json.loads(texto) if codigo == 0 else None
         except ValueError:
             dados = None
         avaliado = avaliar_resposta(nome, 200 if dados and "choices" in dados else 0, dados)
         r[nome] = {"ok": avaliado["ok"], "observado": avaliado.get("texto")}
-    codigo, saida = amb.rodar(turno, 180)
-    achada = janela._SESSAO.search(saida or "")
+    exigir_livre(amb, "teste funcional turno_api", saida)
+    codigo, texto = amb.rodar(turno, 180)
+    achada = janela._SESSAO.search(texto or "")
     registrado = janela._turno_registrado(amb, achada.group(1)) if achada else False
     r["turno_api"] = {"ok": codigo == 0 and registrado is True, "observado": bool(achada)}
+    exigir_livre(amb, "depois dos testes funcionais", saida)
     return r
 
 
@@ -422,7 +546,7 @@ def validar(amb, saida, original, esperado, troca, turno, nome) -> dict:
         "nome": nome,
         "troca": troca,
         "comparacao": comparar(original, atual, esperado, troca),
-        "funcionais": testes_funcionais(amb, turno),
+        "funcionais": testes_funcionais(amb, turno, saida),
         "painel": None,
         "revisao_original": {"prova": original.get("revisao_modelo"), "nota": INCERTEZA},
     }
@@ -431,11 +555,11 @@ def validar(amb, saida, original, esperado, troca, turno, nome) -> dict:
     return v
 
 
-def _esperado(original: dict, alvo: str, perfil_sha: str | None) -> dict:
-    if alvo == COMMIT_P4:
+def _esperado(original: dict, git_head: str, perfil_sha: str | None) -> dict:
+    if git_head == COMMIT_P4:
         return {"git_head": COMMIT_P4, "revisao": REVISAO, "perfil_sha256": perfil_sha}
     return {
-        "git_head": COMMIT_REVERSAO,
+        "git_head": git_head,
         "revisao": None,
         "perfil_sha256": original["sha256"].get(original["llm_env"]),
     }
@@ -450,102 +574,171 @@ def sha_do_perfil_no_commit(amb: janela.Ambiente, commit: str) -> str | None:
     return achado.group(1) if codigo == 0 and achado else None
 
 
-def parar_com_seguranca(amb: janela.Ambiente, saida: Path, motivo: str) -> None:
-    """Conflito ou falha sem saída segura: o pegasus-llm fica parado (3.2, §4)."""
-    ok, por_que = janela.parar_confirmado(amb, [LLM])
-    marca(saida, amb, "llm_parado_por_seguranca")
-    janela.escrever_atomico(
-        saida / "interrompida.json",
-        {"motivo": motivo, "llm_parado": ok, "detalhe": por_que, "t": janela._iso(amb)},
-    )
+# --- estado final (2.2) ----------------------------------------------------------------
+
+
+def servicos(amb: janela.Ambiente) -> dict:
+    """O estado real das unidades e dos processos na 5090, lido no fim."""
+    estados = janela.estados_individuais(amb, [LLM, *PRESERVADAS])
+    return {
+        "estados": estados,
+        "mainpid": {u: propriedade(amb, u, "MainPID") for u in (LLM, *PRESERVADAS)},
+        "processos_5090": janela._processos(amb),
+    }
+
+
+def coerente(estado: str, real: dict) -> bool:
+    """O estado registrado bate com os serviços: LLM no ar nos estados aprovado,
+    aguardando e rollback reprovado depois de subir; parado na contenção."""
+    estados = real.get("estados")
+    if estados is None:
+        return False
+    if estado in ("contencao_por_conflito", "rollback_reprovado_parado"):
+        return estados.get(LLM) in janela.PARADAS
+    if estado == "contencao_sem_confirmacao":
+        return True  # registra justamente que não se confirmou
+    return estados.get(LLM) == "active"
+
+
+def encerrar(amb: janela.Ambiente, saida: Path, estado: str, detalhe: str = "", **extra) -> int:
+    """Grava `estado.json` com o estado, o código de saída e o estado real dos serviços.
+    `rollback_reprovado` vale para o LLM no ar (o original subiu, mas a validação ou o
+    painel falhou) e para o LLM parado com confirmação (o original não subiu)."""
+    real = servicos(amb)
+    chave = estado
+    if estado == "rollback_reprovado" and (real.get("estados") or {}).get(LLM) != "active":
+        chave = "rollback_reprovado_parado"
+    registro = {
+        "estado": estado,
+        "codigo": ESTADOS[estado],
+        "detalhe": detalhe,
+        "servicos": real,
+        "coerente": coerente(chave, real),
+        "indisponibilidade_min": _indisponibilidade(saida),
+        "t": janela._iso(amb),
+        **extra,
+    }
+    janela.escrever_atomico(saida / "estado.json", registro)
+    return ESTADOS[estado]
+
+
+def _indisponibilidade(saida: Path) -> float | None:
+    from scripts.conferir_ciclo import indisponibilidade_manutencao
+
+    try:
+        texto = (saida / "tempos_p4.txt").read_text(encoding="utf-8")
+        return round(indisponibilidade_manutencao(texto), 2)
+    except (OSError, ValueError):
+        return None
+
+
+def conter(amb: janela.Ambiente, saida: Path, motivo: str) -> int:
+    """Conflito (ou exclusividade inconclusiva): medida de contenção autorizada, só sobre
+    o Pegasus. Para o pegasus-llm e a pegasus-api (o Whisper também está na 5090) e
+    confirma que nenhum PID deles ficou na GPU. A busca não usa GPU e fica. Nada é
+    feito sobre outros processos; o coordenador é avisado."""
+    ok, por_que = janela.parar_confirmado(amb, [LLM, "pegasus-api"])
+    marca(saida, amb, "contencao")
+    estado = "contencao_por_conflito" if ok else "contencao_sem_confirmacao"
+    return encerrar(amb, saida, estado, motivo, parada_confirmada=ok, parada=por_que)
+
+
+def aguardar_painel(amb: janela.Ambiente, saida: Path, nome: str) -> bool | None:
+    """Espera a confirmação do painel (`painel_<nome>.json`, gravado pelo subcomando
+    `painel` em outro terminal) com a exclusividade a cada 5 s (2.3). None: sem resposta
+    no limite (o LLM continua no ar, aguardando)."""
+    arquivo = saida / f"painel_{nome}.json"
+    inicio = amb.agora()
+    while True:
+        exigir_livre(amb, f"espera do painel ({nome})", saida)
+        if arquivo.exists():
+            resposta = json.loads(arquivo.read_text(encoding="utf-8"))
+            caminho = saida / f"verificacao_{nome}.json"
+            v = json.loads(caminho.read_text(encoding="utf-8"))
+            v["painel"] = resposta
+            v["veredito"] = veredito(v)
+            janela.escrever_atomico(caminho, v)
+            return resposta["ok"] is True
+        if amb.agora() - inicio >= LIMITE_PAINEL_S:
+            return None
+        amb.dormir(INTERVALO_S)
 
 
 def reverter(amb, saida, original, turno, motivo) -> int:
-    """Rollback imediato para o commit de reversão, validado contra o original."""
+    """Rollback imediato para o commit de reversão (ou, se o checkout ainda é o original,
+    só a nova subida dele), validado contra o registro original e confirmado no painel."""
     janela.escrever_atomico(saida / "rollback_motivo.json", {"motivo": motivo})
+    head = janela._saida(amb, ["git", "-C", str(amb.producao), "rev-parse", "HEAD"])
+    alvo, pai = (None, COMMIT_ORIGINAL) if head == COMMIT_ORIGINAL else (COMMIT_REVERSAO, COMMIT_P4)
     try:
-        troca = trocar(amb, saida, COMMIT_REVERSAO, COMMIT_P4, "rollback")
-    except PreCondicao as e:  # no rollback, mesmo conflito antes de parar é parada segura
-        parar_com_seguranca(amb, saida, f"rollback impedido: {e}")
-        return 2
+        troca = trocar(amb, saida, alvo, pai, "rollback", RESERVA_ROLLBACK_S)
     except Conflito as e:
-        parar_com_seguranca(amb, saida, f"conflito no rollback: {e}")
-        return 2
+        return conter(amb, saida, f"conflito no rollback: {e}")
     except FalhaTroca as e:
-        parar_com_seguranca(amb, saida, f"rollback sem restauração: {e}")
-        return 2
-    esperado = _esperado(original, COMMIT_REVERSAO, None)
-    v = validar(amb, saida, original, esperado, troca, turno, "rollback")
-    return 1 if v["veredito"] in ("aguardando_painel", "aprovado") else 2
+        ok, por_que = janela.parar_confirmado(amb, [LLM])
+        marca(saida, amb, "rollback_sem_restauracao")
+        if not ok:
+            return encerrar(amb, saida, "contencao_sem_confirmacao", f"{e}; parada: {por_que}")
+        return encerrar(amb, saida, "rollback_reprovado", f"o original não subiu: {e}")
+    esperado = _esperado(original, alvo or COMMIT_ORIGINAL, None)
+    try:
+        v = validar(amb, saida, original, esperado, troca, turno, "rollback")
+        if v["veredito"] == "reprovado":
+            return encerrar(amb, saida, "rollback_reprovado", "validação do rollback reprovada")
+        painel = aguardar_painel(amb, saida, "rollback")
+    except Conflito as e:
+        return conter(amb, saida, f"conflito na validação do rollback: {e}")
+    if painel is None:
+        return encerrar(amb, saida, "rollback_aguardando_painel", "sem resposta do painel")
+    if not painel:
+        return encerrar(amb, saida, "rollback_reprovado", "painel falhou no rollback")
+    return encerrar(amb, saida, "rollback_aprovado", motivo)
 
 
 def aplicar(amb: janela.Ambiente, saida: Path, turno: list[str]) -> int:
     original = json.loads((saida / REGISTRO).read_text(encoding="utf-8"))
+    for velho in ("estado.json", "painel_p4.json", "painel_rollback.json", "tempos_p4.txt"):
+        if (saida / velho).exists():
+            raise SystemExit(f"{velho} já existe: use uma pasta nova")
     if original.get("git_head") != COMMIT_ORIGINAL or original.get("exclusividade") != "LIVRE":
-        return 3
-    perfil_sha = sha_do_perfil_no_commit(amb, COMMIT_P4)
-    if perfil_sha is None:
-        return 3
+        return encerrar(amb, saida, "nao_iniciada", "registro original fora do esperado")
     try:
-        troca = trocar(amb, saida, COMMIT_P4, COMMIT_ORIGINAL, "producao")
-    except PreCondicao as e:
-        janela.escrever_atomico(saida / "nao_iniciada.json", {"motivo": str(e)})
-        return 3
+        perfil_sha = preparar(amb, saida, original)
+        exigir_livre(amb, "antes da manutenção", saida)
+    except (PreCondicao, Conflito) as e:
+        return encerrar(amb, saida, "nao_iniciada", str(e))
+    try:
+        troca = trocar(
+            amb, saida, COMMIT_P4, COMMIT_ORIGINAL, "producao", PRAZO_TOTAL_S - RESERVA_ROLLBACK_S
+        )
     except Conflito as e:
-        parar_com_seguranca(amb, saida, f"conflito: {e}")
-        return 2
+        return conter(amb, saida, f"conflito na troca: {e}")
     except FalhaTroca as e:
-        head = janela._saida(amb, ["git", "-C", str(amb.producao), "rev-parse", "HEAD"])
-        if head == COMMIT_ORIGINAL:  # falhou antes do checkout: volta a subir o original
-            return _resubir_original(amb, saida, original, turno, str(e))
         return reverter(amb, saida, original, turno, f"falha na troca: {e}")
     esperado = _esperado(original, COMMIT_P4, perfil_sha)
-    v = validar(amb, saida, original, esperado, troca, turno, "p4")
-    if v["veredito"] == "reprovado":
-        return reverter(amb, saida, original, turno, "validação da P4 reprovada")
-    return 10
-
-
-def _resubir_original(amb, saida, original, turno, motivo) -> int:
-    """Falha antes de o checkout mudar (na parada): o original continua no disco; se o
-    LLM parou, sobe de novo com as mesmas verificações."""
-    janela.escrever_atomico(saida / "rollback_motivo.json", {"motivo": motivo})
     try:
-        marca(saida, amb, "rollback_parada")
-        exigir_livre(amb, "antes de subir o original")
-        amb.rodar(["systemctl", "--user", "reset-failed", LLM])
-        amb.rodar(["systemctl", "--user", "start", LLM], 60)
-        aguardar_subida(amb)
-        exigir_livre(amb, "logo depois da subida")
-        aguardar_api(amb)
-        marca(saida, amb, "rollback_restaurada")
-    except (Conflito, FalhaTroca) as e:
-        parar_com_seguranca(amb, saida, f"original sem restauração: {e}")
-        return 2
-    pronto = {
-        "mainpid": propriedade(amb, LLM, "MainPID"),
-        "nrestarts": propriedade(amb, LLM, "NRestarts"),
-    }
-    troca = {"pronto": pronto}
-    esperado = {
-        "git_head": COMMIT_ORIGINAL,
-        "revisao": None,
-        "perfil_sha256": original["sha256"].get(original["llm_env"]),
-    }
-    v = validar(amb, saida, original, esperado, troca, turno, "rollback")
-    return 1 if v["veredito"] in ("aguardando_painel", "aprovado") else 2
+        v = validar(amb, saida, original, esperado, troca, turno, "p4")
+        if v["veredito"] == "reprovado":
+            return reverter(amb, saida, original, turno, "validação da P4 reprovada")
+        painel = aguardar_painel(amb, saida, "p4")
+    except Conflito as e:
+        return conter(amb, saida, f"conflito na validação da P4: {e}")
+    if painel is None:
+        return encerrar(amb, saida, "p4_aguardando_painel", "sem resposta do painel")
+    if not painel:
+        return reverter(amb, saida, original, turno, "painel falhou com a P4")
+    return encerrar(amb, saida, "p4_aprovada")
 
 
-def registrar_painel(saida: Path, ok: bool, observacao: str, relogio: str) -> dict:
-    """Confirmação do responsável pelo painel, na verificação mais recente (P4 ou
-    rollback)."""
-    nome = "rollback" if (saida / "verificacao_rollback.json").exists() else "p4"
-    caminho = saida / f"verificacao_{nome}.json"
-    v = json.loads(caminho.read_text(encoding="utf-8"))
-    v["painel"] = {"ok": ok, "observacao": observacao, "t": relogio}
-    v["veredito"] = veredito(v)
-    janela.escrever_atomico(caminho, v)
-    return v
+def registrar_painel(saida: Path, ok: bool, observacao: str, relogio: str) -> Path:
+    """Grava a resposta do responsável pelo painel para a etapa em curso (rollback, se
+    ele já começou, senão P4). O `aplicar` a lê na espera supervisionada."""
+    nome = "rollback" if (saida / "rollback_motivo.json").exists() else "p4"
+    destino = saida / f"painel_{nome}.json"
+    if destino.exists():
+        raise SystemExit(f"{destino} já existe")
+    janela.escrever_atomico(destino, {"ok": ok, "observacao": observacao, "t": relogio})
+    return destino
 
 
 def main() -> None:
@@ -575,10 +768,13 @@ def main() -> None:
         codigo = aplicar(amb, args.saida, turno)
     elif args.acao == "reverter":
         original = json.loads((args.saida / REGISTRO).read_text(encoding="utf-8"))
-        codigo = reverter(amb, args.saida, original, turno, "decisão do operador (painel)")
+        codigo = reverter(amb, args.saida, original, turno, "decisão do operador")
     else:
-        v = registrar_painel(args.saida, args.resultado == "ok", args.observacao, janela._iso(amb))
-        codigo = {"aprovado": 0, "reprovado": 1}.get(v["veredito"], 10)
+        destino = registrar_painel(
+            args.saida, args.resultado == "ok", args.observacao, janela._iso(amb)
+        )
+        print(json.dumps({"painel": str(destino)}))
+        sys.exit(0)
     print(json.dumps({"codigo": codigo}))
     sys.exit(codigo)
 

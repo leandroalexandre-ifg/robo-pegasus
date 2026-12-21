@@ -1,7 +1,7 @@
 # Procedimento operacional definitivo: manutenção da P4 (fixação da revisão do 9B)
 
 **Autoria:** Leandro Alexandre Freitas.
-**Revisão 2, 2026-12-21:** atende às condicionantes 3.1 a 3.6 da autorização da P4. A revisão 1 está no commit `92f334d`. A §3.3 do [`checkpoint_B.md`](checkpoint_B.md) fica como histórico.
+**Revisão 3, 2026-12-21:** atende aos ajustes 2.1 a 2.3 do parecer final pré-P4 (prazo global, estados finais do rollback, exclusividade em toda a supervisão). A revisão 2 (condicionantes 3.1 a 3.6) está no commit `bf8d647`; a revisão 1, no `92f334d`. A §3.3 do [`checkpoint_B.md`](checkpoint_B.md) fica como histórico.
 **Autorização:** manutenção em **23/12/2026, às 22h (horário de Brasília)**, com até **10 min** de indisponibilidade, rollback incluído. Responsável pela exclusividade da GPU (AU4): **Leandro Alexandre Freitas**. A autorização cobre só a P4: não inclui ciclos, benchmarks, E3/E4, downloads, dependências, o painel nem outras mudanças.
 
 ## 1. O que muda
@@ -18,15 +18,15 @@ O `refs/main` do cache aponta para `b7b02b9b`, e as duas configurações resolve
 
 ## 2. Executor
 
-A manutenção roda pelo `scripts/manutencao_p4.py`, testado no simulador (`testes/test_manutencao_p4.py`, 13 casos). As condicionantes ficam no código, e não só neste texto:
+A manutenção roda pelo `scripts/manutencao_p4.py`, testado no simulador (`testes/test_manutencao_p4.py`, 27 casos). As condicionantes ficam no código, e não só neste texto:
 
 | Condicionante | Como é atendida |
 | --- | --- |
 | **3.1** Sem `pegasus-ligar`/`pegasus-status`; só as unidades necessárias; busca preservada | Só o `pegasus-llm` é parado e iniciado (`systemctl --user stop/start pegasus-llm`). A `pegasus-api` e a `pegasus-busca` **não são tocadas**: a API lê o `PEGASUS_MODELO`, que não muda, e volta a ver o LLM sozinha em ~2 s. Por isso o procedimento reinicia menos do que a revisão 1, que também reiniciava a API. As verificações usam só `/health` (8101), `/v1/models`, `/status` (8100), `systemctl show` das unidades do Pegasus, o journal delas e o `nvidia-smi` da exclusividade. O critério `api_e_busca_preservadas` exige o mesmo MainPID e a mesma execução das duas |
-| **3.2** Exclusividade antes de cada subida, logo depois e durante a espera; memória livre não autoriza | Exclusividade em modo `restauracao` (na 5090, só processos das unidades da produção; memória livre nunca entra): antes de parar; antes de subir; **a cada consulta** da espera (5 s); logo depois do `/health`. CONFLITO ou INCONCLUSIVO antes de parar: a manutenção não começa e nada é tocado. Depois da parada: o `pegasus-llm` fica parado, sem nova tentativa, e o coordenador é avisado. Nada é feito sobre processos alheios |
-| **3.3** Limite antecipado, com o rollback dentro dos 10 min | Limites tirados das execuções reais desde 01/12: parada até 120 s (mediana 1 s; o máximo de 90 s é o próprio `TimeoutStopSec`); subida até o `/health` até **120 s** (41 a 70 s medidos); a API vê o LLM em até 30 s. Unidade que sai da subida ou é **reiniciada pelo systemd** (`NRestarts` > 0): falha imediata. Qualquer limite estourado ou validação reprovada **dispara o rollback na hora** (§4) |
+| **3.2** Exclusividade antes de cada subida, logo depois e durante a espera; memória livre não autoriza | Exclusividade em modo `restauracao` (na 5090, só processos das unidades da produção; memória livre nunca entra): antes de parar; antes de subir; **a cada consulta** da espera do `/health` (5 s); logo depois dele; **a cada consulta da espera da API**; **antes de cada teste funcional** e depois deles; **a cada 5 s da espera do painel** (2.3). Cada consulta vai para `exclusividade.jsonl`. CONFLITO ou INCONCLUSIVO antes de parar: a manutenção não começa e nada é tocado. Depois: **contenção** (§5), sem nova tentativa, e o coordenador é avisado. Nada é feito sobre processos alheios |
+| **3.3 e 2.1** Limite antecipado; prazo global com relógio monotônico; reserva explícita para o rollback | **Prazo global** de 600 s de indisponibilidade, medido no relógio monotônico. **Reserva do rollback** = pior caso dele, 430 s (§6). A fase da P4 tem só o restante, **170 s** desde a parada, e cada passo é limitado pelo menor entre o próprio limite e o que resta da fase: parada até 100 s (o `TimeoutStopSec` é 90 s), checkout local até 15 s, start até 15 s, `/health` até 120 s (41 a 70 s medidos), API até 30 s. Unidade que sai da subida ou é **reiniciada pelo systemd** (`NRestarts` > 0): falha imediata. Limite estourado ou validação reprovada **disparam o rollback na hora**. **Commits locais antes da interrupção:** o `fetch` das duas branches e a conferência dos dois commits (presentes no repositório, pai, branch, só o perfil; a reversão devolve exatamente o hash do perfil original) acontecem antes da parada; depois dela nada usa a rede |
 | **3.4** Rollback comparado com o registro original; desconhecido reprova | `registrar` grava o estado completo antes. Cada troca é validada por `comparar` contra ele (§5): 17 verificações de estado, 4 funcionais e o painel. Qualquer valor ausente reprova. A incerteza da revisão original vai em cada resultado |
-| **3.5** Só os commits revisados; checkout conferido | Antes de cada troca: checkout no pai esperado e limpo; `fetch` só da branch; o commit dela igual ao revisado, filho direto do pai e alterando só o perfil. Aplicação por `git merge --ff-only <hash>`. Nada da `main` além do original |
+| **3.5** Só os commits revisados; checkout conferido | Antes da parada (`preparacao.json`): checkout em `05558ce` e limpo; `fetch` só das duas branches; cada commit igual ao da branch, presente localmente, filho direto do pai e alterando só o perfil. Aplicação por `git merge --ff-only <hash>`. Nada da `main` além do original |
 | **3.6** `validar_p4 antes --sem-pedidos` com a revisão já fixada | Opção `--revisao-esperada <commit>`. A linha de base de uma janela futura exige a revisão, em vez de recusá-la (teste `test_3_6_linha_de_base_com_a_revisao_ja_fixada`) |
 
 ## 3. Aviso prévio (AU5)
@@ -47,12 +47,26 @@ Variáveis: `EXP=/data/projects/leandro/robo-pegasus-experimentos`, `M=$EXP/ensa
 | 2 | 21h50 | `curl -s 127.0.0.1:8100/status` (só `sessoes.total`) | 0 tablets; senão, esperar até 22h15 ou adiar |
 | 3 | 21h55 | `$PY -m scripts.manutencao_p4 registrar --saida $M` | código 0: registro completo, checkout em `05558ce`, exclusividade LIVRE |
 | 4 | 22h00 | `$PY -m scripts.validar_p4 antes --saida $M` | `ok: true`: linha de base funcional (3 pedidos, turno de teste) |
-| 5 | 22h02 | `$PY -m scripts.manutencao_p4 aplicar --saida $M` | código **10** (P4 no ar, aguardando o painel). **1**: rollback feito e validado. **2**: produção sem LLM (conflito ou falha); avisar o coordenador. **3**: nada foi tocado (pré-condição) |
-| 6 | logo depois | Responsável pelo painel: um pedido normal do painel; `$PY -m scripts.manutencao_p4 painel --saida $M --resultado ok\|falha` | `ok` → código 0 (aprovado). `falha` → passo 7 |
-| 7 | só se o painel falhar | `$PY -m scripts.manutencao_p4 reverter --saida $M`; depois o passo 6 de novo, sobre o rollback | rollback validado |
+| 5 | 22h02 | `$PY -m scripts.manutencao_p4 aplicar --saida $M`. O processo fica supervisionando (exclusividade a cada 5 s) até a confirmação do painel, por até 15 min | o código e `$M/estado.json` (tabela abaixo) |
+| 6 | quando o `aplicar` chegar à espera do painel | Responsável pelo painel: um pedido normal; em outro terminal, `$PY -m scripts.manutencao_p4 painel --saida $M --resultado ok\|falha` | `ok` → o `aplicar` termina com `p4_aprovada`. `falha` → o `aplicar` faz o rollback sozinho e espera de novo o painel, agora para o rollback (repetir este passo) |
+| 7 | só com `*_aguardando_painel` (sem resposta em 15 min) | Coordenador decide: `painel` não altera mais o estado; para reverter, `$PY -m scripts.manutencao_p4 reverter --saida $M` | — |
+| 7a | contenção (4 ou 5) | avisar o coordenador na hora; nada mais é tentado | — |
 | 8 | fim | `$PY -m scripts.validar_p4 depois --saida $M` (só com a P4 no ar); `$PY -m scripts.conferir_ciclo orcamento --manutencao $M/tempos_p4.txt > $M/orcamento.json` | registro da revisão carregada; orçamento recalculado com o tempo medido |
 | 9 | Mac | `git push origin <HEAD da produção>:main`: `23feeb4` se aprovada, `5b190bc` se revertida. É sempre fast-forward sobre `05558ce` | a `main` igual à produção, sem nada além dos commits revisados |
 | 10 | Mac | Evidências para `auditoria/evidencias_ensaios/P4/manutencao/`, `SHA256SUMS`, relatório final | aguardar o parecer do auditor |
+
+**Estados finais** (`estado.json`, que traz o estado, o código, os serviços lidos no fim e `coerente`, a conferência entre o estado registrado e os serviços):
+
+| Código | Estado | Serviços no fim |
+| --- | --- | --- |
+| 0 | `p4_aprovada` | as três unidades no ar, P4 carregada, painel confirmado |
+| 1 | `rollback_aprovado` | as três no ar na configuração original, validada contra o registro e confirmada no painel |
+| 2 | `rollback_reprovado` | ou o original subiu e a validação ou o painel falhou (LLM **no ar**, configuração original), ou o original não subiu (LLM **parado com confirmação**); `servicos` diz qual. Coordenador |
+| 3 | `nao_iniciada` | nada foi tocado (pré-condição, commit, rede ou exclusividade antes da parada) |
+| 4 | `contencao_por_conflito` | `pegasus-llm` e `pegasus-api` parados, com confirmação de que nenhum PID deles ficou na 5090; busca no ar. Coordenador na hora |
+| 5 | `contencao_sem_confirmacao` | a parada de contenção não se confirmou. Coordenador na hora, com urgência |
+| 10 | `p4_aguardando_painel` | P4 no ar, validada; sem resposta do painel no limite |
+| 11 | `rollback_aguardando_painel` | original no ar, validado; sem resposta do painel no limite |
 
 ## 5. Critérios de sucesso e de rollback
 
@@ -88,23 +102,34 @@ A **P4 está aprovada** quando o `manutencao_p4` dá `aprovado`, ou seja, quando
 - unidade que sai da subida ou é reiniciada pelo systemd;
 - API que não vê o LLM em 30 s;
 - qualquer item de 1 a 7 reprovado;
-- o painel falhando (pelo passo 7).
+- o painel respondendo `falha`.
 
 O rollback é a mesma troca, agora para `5b190bc`, com os mesmos limites e a mesma exclusividade. Se a falha veio antes do checkout mudar, o original é só reiniciado.
 
 **Rollback bem-sucedido:** os mesmos 8 grupos, comparados com o registro original. O esperado é o perfil com o hash original, nenhuma revisão nos argumentos e o engine igual ao original (`main`, `main`), e o painel confirmado. Assim a configuração anterior fica restaurada, inclusive a mesma incerteza sobre a revisão.
 
-**Sem restauração** (código 2: conflito, ou rollback que não sobe): o `pegasus-llm` fica parado, o coordenador é avisado, e nada mais é tentado sem nova decisão. A segurança vem antes do prazo.
+**Rollback reprovado** (código 2): se o original subiu e só a validação ou o painel falhou, ele fica no ar (é a configuração de antes da manutenção; pará-lo só aumentaria a indisponibilidade). Se o original não subiu, o `pegasus-llm` é parado com confirmação. Nos dois casos o `estado.json` registra os serviços como estão, e o coordenador decide.
 
-## 6. Orçamento de tempo (3.3)
+**Contenção** (conflito ou exclusividade inconclusiva em qualquer momento depois do começo; códigos 4 e 5): é a medida já autorizada, só sobre o Pegasus. Param o `pegasus-llm` **e a `pegasus-api`**, porque o Whisper da API também ocupa a 5090 (2,4 GB) mesmo com o LLM parado, e confirma-se que nenhum PID deles ficou na GPU. A busca não usa GPU e fica. Nada é feito sobre o SciTech Ear; o coordenador é avisado na hora. A segurança vem antes do prazo.
+
+## 6. Orçamento de tempo (3.3 e 2.1)
+
+Prazo global de indisponibilidade de **600 s**, no relógio monotônico, dividido em duas fases:
+
+| Fase | Prazo | Composição |
+| --- | --- | --- |
+| Reserva do rollback | **430 s** | parada 100 + checkout 15 + start 15 + `/health` 120 + API 30 + 2 voltas de verificação de 75 s (pior caso de uma consulta de exclusividade, com os timeouts do `systemctl` e do `nvidia-smi`) |
+| Fase da P4 | **170 s** (600 − 430) | parada, checkout, start, `/health` e API, cada um limitado pelo menor entre o próprio limite e o que resta da fase. Uma parada de 90 s deixa 80 s para a subida, e o rollback começa a tempo |
 
 | Caminho | Pior caso, sem LLM | Típico (pelas medidas) |
 | --- | --- | --- |
-| P4 aprovada | parada 120 s + checkout + subida 120 s + API 30 s ≈ **4,6 min** | ~1 min (parada ~1 s, subida ~45 s) |
-| Subida da P4 falha → rollback | 120 + 120 + (parada 120 + subida 120 + API 30) ≈ **8,5 min** | ~3 min |
-| Validação da P4 reprovada → rollback | 4,6 + 4,6 ≈ **9,2 min** (a validação roda com o LLM no ar) | ~2 min |
+| P4 aprovada | ≤ 170 s | ~50 s (parada ~1 s, subida ~45 s) |
+| P4 falha na subida → rollback | ≤ 170 + 430 = **600 s** | ~3 min |
+| P4 reprovada na validação ou no painel → rollback | ≤ 170 + 430 = **600 s** (a validação e o painel correm com o LLM no ar) | ~2 min |
 
-Os três caminhos cabem nos 10 min. O orçamento total da AU5 é recalculado com os marcos medidos (`tempos_p4.txt`: `producao_parada`, `producao_restaurada`, `rollback_parada`, `rollback_restaurada`). Indisponibilidade aberta impede o cálculo.
+**Os 10 minutos não são garantia absoluta.** O prazo é conferido antes de cada passo, e cada comando tem timeout. Mas uma consulta já em curso (até ~75 s no pior caso de exclusividade) pode passar do fim da fase. E o rollback não é abortado por prazo: restaurar a configuração original vem antes de cumprir o tempo. Qualquer excesso aparece na indisponibilidade medida.
+
+O orçamento é recalculado com os marcos medidos em `tempos_p4.txt`: `producao_parada`, `producao_restaurada`, `rollback_parada`, `rollback_restaurada`. Indisponibilidade aberta (contenção, rollback sem restauração) impede o cálculo e vai ao relatório como tal.
 
 ## 7. Viabilidade da recuperação (demonstrada sem reiniciar a produção)
 
