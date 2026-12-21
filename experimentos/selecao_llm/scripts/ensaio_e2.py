@@ -275,9 +275,14 @@ class Ensaio:
         self.conferir_propriedades(guarda, timer=True, rodando=False)
         ok = encerrar_supervisao(self.amb, guarda_servico=True, guarda=guarda, vigia=vigia)
         self.passo("r8_fluxo_principal", ok=ok, apos_s=round(time.time() - inicio, 3))
-        self.passo("estado_apos_r8", estados=self.carregadas())
+        estados = self.carregadas()
+        self.passo("estado_apos_r8", estados=estados)
         if not ok:
-            raise Interrompido("R8 (fluxo principal) não confirmou a parada")
+            # Achado 2 da 2ª execução (códigos 4/5 com unidades já descarregadas): só é
+            # aceito se a conferência independente mostra as três unidades descarregadas.
+            if not all(e.startswith("not-found/inactive") for e in estados.values()):
+                raise Interrompido(f"R8 (fluxo principal) não confirmou a parada: {estados}")
+            self.passo("r8_nao_confirmado_achado_2", estados=estados)
         while time.time() - inicio < ESPERA_CANCELADA_S:
             time.sleep(2)
         disparou = (self.saida / "marcador_guarda2.json").exists()
@@ -314,11 +319,12 @@ class Ensaio:
         )
         return removidas and not saida.strip() and codigo_p == 1
 
-    def executar(self) -> int:
+    def executar(self, so_cancelamento: bool = False) -> int:
         codigo = 0
         try:
             self.pre_verificacoes()
-            self.cenario_disparo_natural()
+            if not so_cancelamento:
+                self.cenario_disparo_natural()
             self.cenario_cancelamento()
         except Interrompido as e:
             self.passo("INTERROMPIDO", motivo=str(e))
@@ -346,11 +352,13 @@ def main() -> None:
     m.add_argument("--dormir-s", type=float, default=0)
     e = sub.add_parser("executar")
     e.add_argument("--saida", type=Path, required=True)
+    # 3ª execução: só o cenário que faltou (o disparo natural já foi verificado).
+    e.add_argument("--so-cancelamento", action="store_true")
     args = parser.parse_args()
     if args.cmd == "marcador":
         marcador(args.arquivo, args.dormir_s)
     else:
-        sys.exit(Ensaio(args.saida).executar())
+        sys.exit(Ensaio(args.saida).executar(args.so_cancelamento))
 
 
 if __name__ == "__main__":
