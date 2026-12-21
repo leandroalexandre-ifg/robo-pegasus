@@ -55,6 +55,22 @@ class Sistema:
         self.root_modelo = SNAPSHOT
         self.conflito_depois_de: str | None = None
         self.ganchos: dict[str, list] = {}
+        # P2 (parecer da E2): com `coletar`, transitórias paradas são descarregadas, como
+        # o systemd faz com --collect; `resistem` ignoram o stop; `extras` são processos
+        # fora da GPU no cgroup de uma unidade; `orfaos` sobrevivem ao stop da unidade.
+        self.coletar = False
+        self.resistem: set[str] = set()
+        self.extras: dict[int, str] = {}
+        self.orfaos: set[int] = set()
+        self.stop_codigo: dict[str, int] = {}  # unidade → código do stop, sem efeito
+
+    @staticmethod
+    def chave(unidade):
+        return unidade.removesuffix(".service")
+
+    def vivo(self, pid):
+        with self.trava:
+            return pid in self.gpu or pid in self.extras
 
     def quando(self, trecho, funcao):
         """Roda `funcao` (fora da trava do simulador) logo antes do primeiro comando
@@ -64,7 +80,8 @@ class Sistema:
     def ler(self, caminho):
         unidade = caminho.rsplit("/", 1)[-1].removesuffix(".service")
         with self.trava:
-            return {pid for pid, (_, u) in self.gpu.items() if u == unidade}
+            pids = {pid for pid, (_, u) in self.gpu.items() if u == unidade}
+            return pids | {pid for pid, u in self.extras.items() if u == unidade}
 
     def verificar(self, modo):
         """CONFLITO na restauração com processo experimental na GPU; LIVRE no resto,
@@ -113,6 +130,7 @@ class Sistema:
             nome = comando[3]
             if nome.endswith("guarda"):
                 self.unidades[f"{nome}.timer"] = "active"
+                self.unidades[nome] = "inactive"  # o serviço do timer, ainda sem rodar
             elif nome.startswith("pegasus-sup-"):
                 self.unidades[nome] = "inactive" if self.sup_inativa else "active"
             else:
@@ -128,17 +146,34 @@ class Sistema:
             ]
             return 0, "".join(f"{linha}\n" for linha in linhas)
         if comando[:3] == ["systemctl", "--user", "stop"]:
+            codigo = 0
             for alvo in comando[3:]:
                 if alvo == "pegasus-exp-*":
                     if self.exp_resiste:
                         continue
                     alvos = [u for u in self.unidades if u.startswith("pegasus-exp-")]
                 else:
-                    alvos = [alvo]
+                    u = self.chave(alvo)
+                    if alvo in self.stop_codigo:
+                        codigo = self.stop_codigo[alvo]
+                        continue
+                    if u not in self.unidades:  # systemd: unidade não carregada
+                        codigo = 5
+                        continue
+                    if u in self.resistem or (self.exp_resiste and u.startswith("pegasus-exp-")):
+                        continue
+                    alvos = [u]
                 for u in alvos:
-                    self.unidades[u] = "inactive"
+                    transitoria = u.startswith(("pegasus-exp-", "pegasus-sup-"))
+                    if self.coletar and transitoria:
+                        del self.unidades[u]
+                    else:
+                        self.unidades[u] = "inactive"
                     self.gpu = {p: v for p, v in self.gpu.items() if v[1] != u}
-            return 0, ""
+                    self.extras = {
+                        p: v for p, v in self.extras.items() if v != u or p in self.orfaos
+                    }
+            return codigo, ""
         if comando[:3] == ["systemctl", "--user", "start"]:
             u = comando[3]
             self.unidades[u] = "active"
@@ -151,11 +186,14 @@ class Sistema:
             codigo = 0 if "active" in estados else 3
             return codigo, "".join(f"{e}\n" for e in estados)
         if comando[:3] == ["systemctl", "--user", "show"]:
-            u = comando[3]
+            u = self.chave(comando[3])
+            carga = "loaded" if u in self.unidades else "not-found"
             estado = self.unidades.get(u, "inactive")
-            cgroup = f"{RAIZ}/{u}.service" if estado != "inactive" else ""
+            sem_cgroup = estado == "inactive" or u.endswith(".timer")
+            cgroup = "" if sem_cgroup else f"{RAIZ}/{u}.service"
             return 0, (
-                f"ActiveState={estado}\nSubState=running\nMainPID=1\nControlGroup={cgroup}\n"
+                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n"
+                f"ControlGroup={cgroup}\n"
             )
         if texto.startswith("readlink"):
             return 0, "/x/servidor/llm/qwen3.5-9b.env\n"
@@ -204,6 +242,7 @@ def criar(tmp_path):
             python="/x/venv/bin/python",  # absoluto (5º parecer; antes "python")
             turnos=s.turnos,
             ler_cgroup=s.ler,
+            pid_vivo=s.vivo,
         )
         return a, s
 
@@ -1033,7 +1072,12 @@ def test_r8_com_nomes_de_teste_so_para_as_unidades_de_teste(criar):
     s.unidades.update({f"{janela.GUARDA}.timer": "active", janela.VIGIA: "active"})
     assert janela.encerrar_supervisao(a, guarda=g, vigia=v)
     paradas = [c for c in s.comandos if c.startswith("systemctl --user stop")]
-    assert paradas == [f"systemctl --user stop {g}.timer {g} {v}"]
+    # P2: uma a uma, pelos nomes exatos (antes: um só stop com as três).
+    assert paradas == [
+        f"systemctl --user stop {g}.timer",
+        f"systemctl --user stop {g}.service",
+        f"systemctl --user stop {v}.service",
+    ]
     # As unidades reais de supervisão não foram tocadas.
     assert s.unidades[f"{janela.GUARDA}.timer"] == "active" and s.unidades[janela.VIGIA] == "active"
 
@@ -1043,3 +1087,123 @@ def test_r8_recusa_nomes_fora_do_prefixo_de_supervisao(criar):
     with pytest.raises(ValueError):
         janela.encerrar_supervisao(a, guarda="pegasus-llm", vigia="pegasus-sup-teste-x")
     assert not any("stop" in c for c in s.comandos)
+
+
+# --- Revisão final (parecer da E2): P1 e P2 ------------------------------------------------
+
+G, V = "pegasus-sup-teste-ab-guarda", "pegasus-sup-teste-ab-vigia"
+
+
+def _supervisao_de_teste(s, disparou=False):
+    s.coletar = True
+    s.unidades[V] = "active"
+    s.extras[300] = V  # o processo da vigia (fora da GPU)
+    if not disparou:
+        s.unidades.update({f"{G}.timer": "active", G: "inactive"})
+
+
+def test_p1_guarda_com_precisao_de_1s(criar):
+    a, s = criar()
+    assert janela.iniciar_supervisao(a, "J1", 60)[0]
+    [guarda] = [c for c in s.comandos if f"--unit {janela.GUARDA} " in c]
+    assert "--on-active=4500s --timer-property=AccuracySec=1s --" in guarda
+    assert janela.opcoes_timer(60) == ["--on-active=60s", "--timer-property=AccuracySec=1s"]
+
+
+def test_p2_r8_da_guarda_depois_do_disparo_aceita_o_codigo_5(criar):
+    # E2, 2ª execução: o timer disparado some (stop 5, is-active 4). Agora confirma.
+    a, s = criar()
+    _supervisao_de_teste(s, disparou=True)
+    assert janela.encerrar_supervisao(a, guarda_servico=False, guarda=G, vigia=V)
+    assert V not in s.unidades and not s.vivo(300)
+    assert not a.alerta.exists()
+
+
+def test_p2_r8_do_fluxo_principal_com_unidades_coletadas(criar):
+    # E2, 3ª execução: o stop do timer leva junto o serviço dele (código 5 no seguinte).
+    a, s = criar()
+    _supervisao_de_teste(s)
+    s.quando(f"stop {G}.service", lambda: s.unidades.pop(G))
+    assert janela.encerrar_supervisao(a, guarda=G, vigia=V)
+    assert not a.alerta.exists()
+
+
+@pytest.mark.parametrize(
+    ("ajuste", "motivo"),
+    [
+        (lambda s: s.stop_codigo.update({f"{V}.service": 5}), "estado ativa"),  # 5, carregada
+        (lambda s: s.stop_codigo.update({f"{V}.service": 1}), "código 1"),
+        (lambda s: s.resistem.add(V), "estado ativa"),
+        (lambda s: s.falhar.add(f"show {V}.service --property=LoadState"), "desconhecido"),
+        (lambda s: s.timeout.add(f"show {V}.service --property=LoadState"), "desconhecido"),
+        (lambda s: s.timeout.add(f"stop {V}.service"), "código -1"),
+        (lambda s: s.falhar.add(f"show {V}.service --property=ControlGroup"), "PIDs antes"),
+        (lambda s: s.orfaos.add(300), "remanescentes: [300]"),
+        (lambda s: s.falhar.add("--query-compute-apps"), "consulta da GPU"),
+    ],
+)
+def test_p2_r8_continua_bloqueando(criar, ajuste, motivo):
+    a, s = criar()
+    _supervisao_de_teste(s)
+    ajuste(s)
+    assert not janela.encerrar_supervisao(a, guarda=G, vigia=V)
+    assert "R8" in a.alerta.read_text() and motivo in a.alerta.read_text()
+
+
+def test_p2_codigo_5_com_a_unidade_parada_mas_carregada_e_inconsistente(criar):
+    a, s = criar()
+    _supervisao_de_teste(s)
+    s.unidades[V] = "inactive"
+    s.stop_codigo[f"{V}.service"] = 5
+    ok, motivo = janela.parar_transitorias(a, [f"{V}.service"])
+    assert not ok and "estado parada" in motivo
+
+
+def test_p2_em_transicao_alem_do_prazo_bloqueia(criar):
+    a, s = criar()
+    _supervisao_de_teste(s)
+    s.unidades[V] = "deactivating"
+    s.resistem.add(V)
+    ok, motivo = janela.parar_transitorias(a, [f"{V}.service"])
+    assert not ok and "em_transicao" in motivo
+
+
+def test_p2_estado_das_transitorias(criar):
+    a, s = criar()
+    s.unidades.update({"pegasus-sup-a": "active", "pegasus-sup-b": "failed"})
+    s.unidades["pegasus-sup-c"] = "activating"
+    s.unidades["pegasus-sup-d"] = "estranho"
+    assert janela.estado_transitoria(a, "pegasus-sup-a.service") == "ativa"
+    assert janela.estado_transitoria(a, "pegasus-sup-b.service") == "parada"
+    assert janela.estado_transitoria(a, "pegasus-sup-c.service") == "em_transicao"
+    assert janela.estado_transitoria(a, "pegasus-sup-d.service") == "desconhecido"
+    assert janela.estado_transitoria(a, "pegasus-sup-x.service") == "descarregada"
+
+
+def test_p2_unidades_da_producao_nunca_pela_regra_das_transitorias(criar):
+    a, s = criar()
+    with pytest.raises(ValueError):
+        janela.parar_transitorias(a, ["pegasus-llm"])
+    with pytest.raises(ValueError):
+        janela.estado_transitoria(a, "pegasus-api.service")
+    assert not any("stop" in c for c in s.comandos)
+
+
+def test_p2_r5_para_cada_unidade_experimental_pelo_nome_exato(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.coletar = True
+    ok, _ = janela.limpar_inferencia(a)
+    assert ok
+    assert "systemctl --user stop pegasus-exp-vllm.service" in s.comandos
+    assert not any(c.endswith("stop pegasus-exp-*") for c in s.comandos)
+    assert PROC_EXP[0] not in s.gpu
+
+
+def test_p2_r5_com_processo_experimental_remanescente_bloqueia(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.extras[201] = "pegasus-exp-vllm"
+    s.orfaos.add(201)
+    ok, motivo = janela.limpar_inferencia(a)
+    assert not ok and "201" in motivo
