@@ -1,0 +1,147 @@
+{
+ "t": "2026-12-21T23:42:16Z",
+ "git_head": "fc3c4bf8c29d1f597b2294e538a57739eb8c53df",
+ "git_status": "",
+ "llm_env": "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+ "sha256": {
+  "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env": "4918716b1f5a337041beea73b0be7d9983900047e65d30b311152ba9d9c7796c",
+  "/home/leandro/.config/robo-pegasus/pegasus.env": "9a5d9888afdf794dc4c82425a340983fc8fb4bf6c406a12f5ec068d7f0d1f1a5",
+  "/home/leandro/.config/systemd/user/pegasus-api.service": "a212ef5a5b05c4b33869a9776d04f0c9c939569171c0828307ade0404e6e8e24",
+  "/home/leandro/.config/systemd/user/pegasus-busca.service": "a1836dc81e30a1abea4c322ffccb82793312bb399872178c3194894be18c5d45",
+  "/home/leandro/.config/systemd/user/pegasus-llm.service": "088afd8b72e9192af11e935c5036ada3c10d9bc0a0eda30f8b8d3702d89b4887",
+  "/home/leandro/.config/systemd/user/pegasus-transparencia.service": "90b2b792267f2396c53d36137e4891ebf2a2ec6bfca6c16f9168cbd32fe51b30",
+  "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env": "c4cc12b91fc8642a5953396ce2841158913c79055ad1e82ddfe587b0a8b31007",
+  "/data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py": "c165593b2317821e3081bc8c2e96aa37b9c5d106a1d684c7cfc0965aff12d27b"
+ },
+ "unidades": {
+  "pegasus-llm": {
+   "MainPID": "3004036",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Mon 2026-12-21 23:41:25 UTC"
+  },
+  "pegasus-api": {
+   "MainPID": "2934072",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Thu 2026-12-17 23:34:52 UTC"
+  },
+  "pegasus-busca": {
+   "MainPID": "2816844",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Wed 2026-12-16 10:08:58 UTC"
+  }
+ },
+ "ativas": [
+  "pegasus-llm",
+  "pegasus-api",
+  "pegasus-busca"
+ ],
+ "api": {
+  "versao_protocolo": 1,
+  "ativacao": "palavra",
+  "no_ar_s": 346041,
+  "llm": {
+   "disponivel": true,
+   "desde_s": 0,
+   "quedas": 3
+  },
+  "sessoes": {
+   "total": 0,
+   "por_estado": {}
+  },
+  "turnos": {
+   "por_tipo": {
+    "ativacao": 5,
+    "turno": 46,
+    "despedida": 3
+   },
+   "teste": 4,
+   "fala_ate_primeiro_audio_ms": {
+    "amostras": 46,
+    "mediana": 719,
+    "p90": 796,
+    "max": 839
+   }
+  }
+ },
+ "args_vllm": "{'model_tag': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'host': '127.0.0.1', 'port': 8101, 'model': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'revision': 'b7b02b9b0e128b5961be3226ce85d71cd52a94a7', 'max_model_len': 8192, 'gpu_memory_utilization': 0.45, 'prefix_match_unit': 16, 'limit_mm_per_prompt': {'image': {'count': 4, 'width': 512, 'height': 512}, 'video': {'count': 0}}, 'mm_processor_kwargs': {'size': {'longest_edge': 262144}}, 'mm_processor_cache_gb': 1.0, 'max_num_batched_tokens': 2048, 'max_num_seqs': 8}",
+ "modelo": {
+  "id": "RedHatAI/Qwen3.5-9B-FP8-dynamic",
+  "root": "RedHatAI/Qwen3.5-9B-FP8-dynamic"
+ },
+ "refs_modelos": {
+  "models--Qwen--Qwen3-0.6B": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "models--RedHatAI--Qwen3.5-9B-FP8-dynamic": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+  "models--Systran--faster-whisper-large-v3": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+  "models--cyankiwi--Qwen3.8-27B-AWQ-INT4": "e3a700906e6a73ba4290b1873dc2ba8198527ab5",
+  "models--intfloat--multilingual-e5-small": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+  "models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+ },
+ "processos_5090": [
+  {
+   "pid": 2934072,
+   "memoria": "2402 MiB",
+   "nome": "ts/leandro/robo-pegasus/.venv/bin/python"
+  },
+  {
+   "pid": 3004486,
+   "memoria": "14718 MiB",
+   "nome": "VLLM::EngineCore"
+  }
+ ],
+ "revisao_modelo": {
+  "revisao": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+  "comprovada": true,
+  "fonte": "args_revision"
+ },
+ "engine": [
+  "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+  "b7b02b9b0e128b5961be3226ce85d71cd52a94a7"
+ ],
+ "kv_tokens": 15701,
+ "invocacao": {
+  "pegasus-llm": "110ce5b468954c3b8a06ccf9699c354f",
+  "pegasus-api": "e4e4de3d0a9b487a872448749006848d",
+  "pegasus-busca": "367cc77529d84f74a2ef50cb82d9527a"
+ },
+ "nrestarts": {
+  "pegasus-llm": "0",
+  "pegasus-api": "0",
+  "pegasus-busca": "0"
+ },
+ "erros": {
+  "pegasus-llm": 0,
+  "pegasus-api": 3
+ },
+ "memoria": {
+  "pegasus-llm": 14718,
+  "pegasus-api": 2402
+ },
+ "exclusividade": "LIVRE",
+ "cursores": {
+  "pegasus-llm": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc709c;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b635e0a4a5;t=6632d68607c4f;x=1e46f045dae224f2",
+  "pegasus-api": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc709b;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b635e07586;t=6632d68604d30;x=723c51ff19fd5ccc"
+ },
+ "linhas_novas": {
+  "pegasus-api": [
+   {
+    "t": 1797896491.798539,
+    "mensagem": "2026-12-21 23:41:31,798 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado",
+    "invocacao": "e4e4de3d0a9b487a872448749006848d",
+    "pid": "2934072",
+    "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc701e;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b6333cb861;t=6632d65bc900b;x=2d9bb9305d8acd4f"
+   },
+   {
+    "t": 1797896535.821126,
+    "mensagem": "2026-12-21 23:42:15,821 INFO pegasus.saude: LLM de volta; tablets liberados",
+    "invocacao": "e4e4de3d0a9b487a872448749006848d",
+    "pid": "2934072",
+    "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc7098;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b635dc739c;t=6632d685c4b46;x=78af0cd82a929eda"
+   }
+  ],
+  "pegasus-llm": []
+ }
+}

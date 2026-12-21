@@ -1,0 +1,7 @@
+pegasus-llm MainPID 3004036
+registro_p4 MainPID 3004036 engine ['b7b02b9b0e128b5961be3226ce85d71cd52a94a7', 'b7b02b9b0e128b5961be3226ce85d71cd52a94a7']
+revision=b7b02b9b0e128b5961be3226ce85d71cd52a94a7, tokenizer_revision=b7b02b9b0e128b5961be3226ce85d71cd52a94a7
+pedidos no vLLM entre 23:50:20 e 23:50:23 UTC:
+2026-12-21T23:50:21+00:00 numbersia python[3004036]: INFO:     127.0.0.1:37272 - "GET /v1/models HTTP/1.1" 200 OK
+2026-12-21T23:50:22+00:00 numbersia python[3004036]: INFO:     127.0.0.1:37282 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+2026-12-21T23:50:22+00:00 numbersia python[3004036]: INFO:     127.0.0.1:37286 - "POST /v1/chat/completions HTTP/1.1" 200 OK

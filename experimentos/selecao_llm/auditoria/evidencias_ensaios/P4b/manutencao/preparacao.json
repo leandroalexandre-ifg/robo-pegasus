@@ -1,0 +1,12 @@
+{
+ "commits": {
+  "original": "5b190bce3d092c01caa9b3e1c4a25cb573723bca",
+  "p4": "fc3c4bf8c29d1f597b2294e538a57739eb8c53df",
+  "reversao": "d69aa90d6a30ccde2ff9c4bc737aed081644b542"
+ },
+ "perfil_sha256": {
+  "p4": "4918716b1f5a337041beea73b0be7d9983900047e65d30b311152ba9d9c7796c",
+  "reversao": "4bfdfbea99f914e72f40ae2a39c749fd3a011039902ef506587c578d0ec5c7eb"
+ },
+ "t": "2026-12-21T23:41:24Z"
+}

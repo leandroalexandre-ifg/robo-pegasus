@@ -1,0 +1,2 @@
+2026-12-21T23:41:24Z producao_parada
+2026-12-21T23:42:16Z producao_restaurada

@@ -1,0 +1,5 @@
+url http://localhost:8000/api/demonstracao/perguntas
+status 200
+inicio_utc 2026-12-21T23:50:21+00:00 fim_utc 2026-12-21T23:50:22+00:00
+pergunta Qual campus teve o maior percentual de execução em 2025?
+resposta {"pergunta":"Qual campus teve o maior percentual de execução em 2025?","tipo":"dados","resposta":"O campus Senador Canedo teve o maior percentual de execução em 2025, com 93,8%.","origemDoTexto":"modelo","interpretacao":"Recorte consultado: IFG, exercício 2025.","aviso":"Resposta automática, gerada por um modelo de linguagem a partir dos dados publicados e conferida contra eles. A referência é o painel: confira no link.","fontes":[{"fonte":"Acompanhamento PROAD – crédito descentralizado","real":false,"exercicio":2025,"competencia":12,"publicadaEm":"2026-12-17T18:28:41.935Z"}],"recorte":{"exercicio":2025,"campus":null,"categoria":null},"consultas":[{"ferramenta":"comparar_campus","argumentos":{"exercicio":2025}}]}

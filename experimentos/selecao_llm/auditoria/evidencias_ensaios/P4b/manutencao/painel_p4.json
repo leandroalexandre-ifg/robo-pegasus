@@ -1,0 +1,5 @@
+{
+ "ok": true,
+ "observacao": "Caixa de perguntas da demonstração local do IFG em Dados – PROAD (autorizada pelo coordenador), no Mac, por túnel SSH ao vLLM da produção: \"Qual campus teve o maior percentual de execução em 2025?\" → \"O campus Senador Canedo teve o maior percentual de execução em 2025, com 93,8%.\" (origemDoTexto=modelo, HTTP 200). Pedidos POST /v1/chat/completions às 23:50:22 UTC atendidos pelo PID 3004036 (revision=tokenizer_revision=b7b02b9b…). Teste feito pelo executor a pedido do coordenador.",
+ "t": "2026-12-21T23:50:38Z"
+}

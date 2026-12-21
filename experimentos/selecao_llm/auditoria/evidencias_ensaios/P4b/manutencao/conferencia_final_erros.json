@@ -1,0 +1,77 @@
+{
+ "t": "2026-12-21T23:52:26Z",
+ "nota": "Conferência final (autorização da 2ª P4, item 5): journal desde o cursor do registro original, depois dos testes funcionais e do painel; só leitura, com as funções do executor em 95007d2.",
+ "sem_erros_novos": true,
+ "observado": {
+  "erros_execucao_atual_llm": 0,
+  "api": {
+   "tolerados": [
+    {
+     "t": 1797896491.798539,
+     "mensagem": "2026-12-21 23:41:31,798 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado",
+     "invocacao": "e4e4de3d0a9b487a872448749006848d",
+     "pid": "2934072",
+     "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc701e;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b6333cb861;t=6632d65bc900b;x=2d9bb9305d8acd4f",
+     "interrupcao": 0
+    }
+   ],
+   "nao_tolerados": []
+  },
+  "llm": {
+   "nao_bloqueantes": [],
+   "nao_tolerados": []
+  }
+ },
+ "linhas_novas_api": [
+  {
+   "t": 1797896491.798539,
+   "mensagem": "2026-12-21 23:41:31,798 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado",
+   "invocacao": "e4e4de3d0a9b487a872448749006848d",
+   "pid": "2934072",
+   "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc701e;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b6333cb861;t=6632d65bc900b;x=2d9bb9305d8acd4f"
+  },
+  {
+   "t": 1797896535.821126,
+   "mensagem": "2026-12-21 23:42:15,821 INFO pegasus.saude: LLM de volta; tablets liberados",
+   "invocacao": "e4e4de3d0a9b487a872448749006848d",
+   "pid": "2934072",
+   "cursor": "s=6b6546d87a2844a1af37bbc1659e856f;i=bc7098;b=8f6b12a25f5a433a9fa4ed345ea99302;m=2b635dc739c;t=6632d685c4b46;x=78af0cd82a929eda"
+  }
+ ],
+ "linhas_novas_llm": [],
+ "servicos": {
+  "pegasus-llm": {
+   "MainPID": "3004036",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Mon 2026-12-21 23:41:25 UTC"
+  },
+  "pegasus-api": {
+   "MainPID": "2934072",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Thu 2026-12-17 23:34:52 UTC"
+  },
+  "pegasus-busca": {
+   "MainPID": "2816844",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Wed 2026-12-16 10:08:58 UTC"
+  }
+ },
+ "git_head": "fc3c4bf8c29d1f597b2294e538a57739eb8c53df",
+ "engine": [
+  "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+  "b7b02b9b0e128b5961be3226ce85d71cd52a94a7"
+ ],
+ "memoria": {
+  "pegasus-llm": 15076,
+  "pegasus-api": 2434
+ },
+ "exclusividade": "LIVRE",
+ "nrestarts": {
+  "pegasus-llm": "0",
+  "pegasus-api": "0",
+  "pegasus-busca": "0"
+ }
+}
