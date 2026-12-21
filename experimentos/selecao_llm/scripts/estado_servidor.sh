@@ -28,6 +28,13 @@ echo "alterações (porcelain): $(git -C "$PROD" status --porcelain | wc -l)"
 echo "freeze .venv: $("$UV" pip freeze --python "$PROD/.venv" 2>/dev/null | sha256sum | cut -c1-16)"
 echo "pegasus.env (sha256): $(sha256sum ~/.config/robo-pegasus/pegasus.env | cut -c1-16)"
 echo "llm.env -> $(readlink ~/.config/robo-pegasus/llm.env)"
+echo "llm.env (sha256): $(sha256sum "$(readlink -f ~/.config/robo-pegasus/llm.env)" | cut -c1-16)"
+echo "searxng.env (sha256): $(sha256sum ~/.config/robo-pegasus/searxng.env | cut -c1-16)"
+echo "unidades do Pegasus (sha256):"
+for f in ~/.config/systemd/user/pegasus-*; do
+  echo "  $(basename "$f") $(sha256sum "$f" | cut -c1-16)"
+done
 echo "API /status: HTTP $(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:8100/status)"
 echo "## experimento"
 echo "repo: $(git -C "$EXP/repo" rev-parse --short HEAD)"
+echo "processos experimentais (ensaio_e2, pegasus-exp, pegasus-sup): $(ps -u "$(id -u)" -o args= | grep -cE '[s]cripts\.ensaio_e2|[p]egasus-(exp|sup)-')"
