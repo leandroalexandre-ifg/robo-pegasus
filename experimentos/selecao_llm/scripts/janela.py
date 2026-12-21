@@ -1052,6 +1052,34 @@ def encerrar_supervisao(
     return ok
 
 
+def caminho_da_guarda(amb: Ambiente, janela: str) -> dict:
+    """Guarda (homem morto): R5 a R7 pela recuperação automática e R8 da supervisão.
+    Checkpoint B: com o script da janela morto (`janela.lock` livre), registra também o
+    encerramento, como o `finally` dele faria; sem isso, a janela seguinte ficava
+    bloqueada por "não foi encerrada" sem caminho autorizado de saída. Com o script vivo
+    (janela além do prazo), quem encerra é ele. Terminais recusados continuam
+    bloqueando a próxima janela (`pendencia_anterior`)."""
+    final = recuperar(amb, janela, "guarda", AUTOMATICO)
+    parada = encerrar_supervisao(amb, guarda_servico=False)  # a guarda é este processo
+    try:
+        with _flock(amb, "janela.lock", bloquear=False):
+            estado = ler_estado(amb)
+            if (
+                estado is None
+                or estado.get("janela") != janela
+                or not estado.get("terminal")
+                or estado.get("encerrada")
+            ):
+                return estado or final
+            final = atualizar(
+                amb, janela, encerrada=True, supervisao_encerrada=parada, encerrada_por="guarda"
+            )
+            escrever_atomico(amb.exp / "execucoes" / janela / "relatorio_janela.json", final)
+    except JanelaOcupada:
+        pass  # o script da janela está vivo: o finally dele encerra
+    return final
+
+
 def _vigia_depois_da_restauracao(amb: Ambiente, janela: str) -> str:
     with _flock(amb, "restauracao.lock"):
         estado = ler_estado(amb)
@@ -1292,9 +1320,10 @@ def main() -> None:
         print(json.dumps({k: final.get(k) for k in ("janela", "terminal", "motivo")}))
     elif args.acao == "restaurar":
         origem = COORDENADOR if args.coordenador else AUTOMATICO
-        final = recuperar(amb, args.janela, args.motivo, origem)
         if args.automatico and args.motivo == "guarda":
-            encerrar_supervisao(amb, guarda_servico=False)  # a guarda é este processo
+            final = caminho_da_guarda(amb, args.janela)
+        else:
+            final = recuperar(amb, args.janela, args.motivo, origem)
         print(json.dumps({k: final.get(k) for k in ("janela", "terminal", "motivo")}))
     elif args.acao == "vigia":
         while passo_vigia(amb, args.janela) not in ("sem_janela",):

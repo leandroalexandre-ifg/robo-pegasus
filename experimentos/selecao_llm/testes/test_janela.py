@@ -1324,3 +1324,42 @@ def test_b_p4_revisao_comprovada_pelo_argumento_revision():
 )
 def test_b_p4_revisao_sem_prova(args):
     assert not janela.revisao_do_modelo({"modelo": None, "args_vllm": args})["comprovada"]
+
+
+# --- Checkpoint B: R8 no caminho da guarda com o script da janela morto ----------------
+
+
+def test_b_guarda_com_o_script_morto_encerra_e_libera_a_proxima_janela(criar):
+    a, s = criar()
+    _ate_experimento(a, s)  # o script "morreu" no experimento: ninguém segura janela.lock
+    final = janela.caminho_da_guarda(a, "J1")
+    assert final["terminal"] == janela.RESTAURADA and final["encerrada"]
+    assert final["encerrada_por"] == "guarda" and final["supervisao_encerrada"]
+    assert (a.exp / "execucoes" / "J1" / "relatorio_janela.json").exists()
+    assert PROC_EXP[0] not in s.gpu and s.iniciadas("pegasus-llm") == 1
+    assert janela.executar_janela(a, [], 60, TURNO, "J2")["terminal"] == janela.RESTAURADA
+
+
+def test_b_guarda_com_o_script_vivo_nao_encerra_por_ele(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    with janela._flock(a, "janela.lock"):  # o script da janela ainda está rodando
+        final = janela.caminho_da_guarda(a, "J1")
+    assert final["terminal"] == janela.RESTAURADA and not final.get("encerrada")
+
+
+def test_b_guarda_que_nao_restaura_encerra_mas_a_recusa_bloqueia(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.exp_resiste = True
+    final = janela.caminho_da_guarda(a, "J1")
+    assert final["terminal"] == janela.NAO_RESTAURADA and final["encerrada"]
+    with pytest.raises(janela.JanelaOcupada, match="nao_restaurada"):
+        janela.executar_janela(a, [], 60, TURNO, "J2")
+
+
+def test_b_guarda_atrasada_de_outra_janela_nao_encerra_nada(criar):
+    a, s = criar()
+    janela.executar_janela(a, [], 60, TURNO, "J1")
+    with pytest.raises(janela.EstadoInconsistente):
+        janela.caminho_da_guarda(a, "J0")
