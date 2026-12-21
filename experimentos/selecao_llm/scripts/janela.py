@@ -9,18 +9,35 @@ id da janela em todo registro):
     preparacao → desligando → experimento → recuperacao → terminal
 
 Terminais: `restaurada`, `nao_restaurada`, `desligada_por_conflito`,
+`desligamento_nao_confirmado` (mandou parar, mas não confirmou que parou),
 `mantida_desligada` (a produção já estava desligada no R0), e, antes de desligar a
 produção, `cancelada_antes` e `abortada_antes`. Depois de um terminal, nenhum caminho
 automático (fim da janela, `trap`, guarda, vigia) tenta de novo: só a recuperação
-**autorizada pelo coordenador** (`restaurar --coordenador`) sai de
-`nao_restaurada` ou `desligada_por_conflito`. A única transição automática a partir
-de um terminal é `restaurada → desligada_por_conflito` (a vigia viu conflito depois
-da subida).
+**autorizada pelo coordenador** (`restaurar --coordenador`) sai de `nao_restaurada`,
+`desligada_por_conflito` ou `desligamento_nao_confirmado`, e enquanto a janela estiver
+num deles nenhuma janela nova começa. A única transição automática a partir de um
+terminal é `restaurada → desligada_por_conflito | desligamento_nao_confirmado` (a vigia
+viu conflito depois da subida).
 
-Travas (flock): `janela.lock` durante toda a janela (duas janelas nunca rodam
-juntas); `estado.lock` para cada leitura-modificação-escrita do estado;
-`restauracao.lock` para R5+R6+R7 (um caminho de cada vez); `operacoes.lock` para
-iniciar inferência e cancelar (depois do cancelamento, nada experimental inicia).
+**Impedimento** (5º parecer): CONFLITO ou INCONCLUSIVO visto durante a janela (pela
+vigia, por uma verificação do R6 ou antes de iniciar a inferência) fica gravado no
+estado. Uma verificação LIVRE depois não o remove; com ele, nenhuma restauração
+automática sobe a produção e nenhuma inferência inicia. Só a recuperação do
+coordenador o remove (e isso fica no histórico).
+
+Desligamento confirmado: código de retorno do `systemctl stop`, estado de cada unidade
+(inactive ou failed) e nenhum PID que estava no cgroup delas ainda na 5090.
+
+Travas (flock), sempre nesta ordem: `janela.lock` durante toda a janela (duas janelas
+nunca rodam juntas); `restauracao.lock` para R5+R6+R7 e para a ação da vigia depois da
+restauração (um caminho de cada vez); `operacoes.lock` para o R2, iniciar inferência e
+cancelar (a recuperação espera um R2 em curso terminar, e depois do cancelamento nada
+experimental inicia); `estado.lock` para cada leitura-modificação-escrita do estado.
+
+Vigia durante a recuperação: no R5 verifica no modo `experimento`, no R6 no modo
+`restauracao`; com conflito, só grava o impedimento (quem está recuperando confere o
+impedimento e a exclusividade antes de cada subida e durante a espera, e desfaz o que
+subiu). Assim vigia, guarda e fluxo principal nunca fazem transições incompatíveis.
 
 Unidades (systemd --user, transitórias, `Restart=no`):
 - inferência: `pegasus-exp-*`; o R5 para só estas e confirma o encerramento;
@@ -34,7 +51,8 @@ código de retorno de cada uma conferido. Nada aqui age sobre o SciTech Ear.
 
 Uso (só no B, com autorização):
     python -m scripts.janela janela --roteiro modulo:funcao --duracao-min 180 \\
-        --turno-de-teste python -m scripts.cliente_ws pergunta.wav
+        [--aceitar-revisao-nao-comprovada] \\
+        --turno-de-teste /caminho/python -m scripts.cliente_ws pergunta.wav
     python -m scripts.janela restaurar --automatico --motivo guarda --janela ID
     python -m scripts.janela restaurar --coordenador --janela ID
     python -m scripts.janela vigia --janela ID
@@ -46,6 +64,7 @@ import fcntl
 import importlib
 import json
 import os
+import re
 import secrets
 import signal
 import sys
@@ -69,6 +88,9 @@ from scripts.exclusividade import (
     Estado,
     Indeterminado,
     Resultado,
+    codigo_coerente,
+    ler_cgroup,
+    pids_das_unidades,
     processos_na_5090,
     verificar_exclusividade,
 )
@@ -93,6 +115,7 @@ LIMITE_COMANDO_S = 120
 RESTAURADA = "restaurada"
 NAO_RESTAURADA = "nao_restaurada"
 DESLIGADA_POR_CONFLITO = "desligada_por_conflito"
+DESLIGAMENTO_NAO_CONFIRMADO = "desligamento_nao_confirmado"
 MANTIDA_DESLIGADA = "mantida_desligada"
 CANCELADA_ANTES = "cancelada_antes"
 ABORTADA_ANTES = "abortada_antes"
@@ -101,13 +124,16 @@ TERMINAIS = frozenset(
         RESTAURADA,
         NAO_RESTAURADA,
         DESLIGADA_POR_CONFLITO,
+        DESLIGAMENTO_NAO_CONFIRMADO,
         MANTIDA_DESLIGADA,
         CANCELADA_ANTES,
         ABORTADA_ANTES,
     }
 )
-# Só o coordenador tira a janela destes terminais.
-RECUSADOS = frozenset({NAO_RESTAURADA, DESLIGADA_POR_CONFLITO})
+# Só o coordenador tira a janela destes terminais; com um deles, nenhuma janela nova.
+RECUSADOS = frozenset({NAO_RESTAURADA, DESLIGADA_POR_CONFLITO, DESLIGAMENTO_NAO_CONFIRMADO})
+PARADAS = ("inactive", "failed")
+_SNAPSHOT = re.compile(r"/snapshots/([0-9a-f]{40})(?:/|['\"\s,}]|$)")
 AUTOMATICO = "automatico"
 COORDENADOR = "coordenador"
 
@@ -139,7 +165,10 @@ class Ambiente:
     relogio: Callable[[], float] = time.time  # datas nos registros
     exp: Path = EXP
     producao: Path = PRODUCAO
+    # Diretório de trabalho e interpretador das unidades transitórias (explícitos).
+    diretorio: Path = EXP / "repo" / "experimentos" / "selecao_llm"
     python: str = sys.executable
+    ler_cgroup: Callable[[str], set[int]] = ler_cgroup
     turnos: Path = TURNOS
     eventos: list[str] = field(default_factory=list)
     _eventos_trava: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -235,6 +264,28 @@ def _terminal(amb: Ambiente, janela: str, terminal: str, motivo: str, **extra) -
     if terminal not in TERMINAIS:
         raise ValueError(terminal)
     return atualizar(amb, janela, fase=terminal, terminal=terminal, motivo=motivo, **extra)
+
+
+def impedir(amb: Ambiente, janela: str, motivo: str) -> None:
+    """Grava o impedimento de restauração automática (se ainda não há um)."""
+    with _flock(amb, "estado.lock"):
+        estado = ler_estado(amb)
+        if estado is None or estado.get("janela") != janela:
+            raise EstadoInconsistente(f"estado não é da janela {janela}")
+        if estado.get("impedimento"):
+            return
+        estado["impedimento"] = {"t": _iso(amb), "motivo": motivo}
+        estado.setdefault("historico", []).append({"t": _iso(amb), "impedimento": motivo})
+        escrever_atomico(amb.arquivo_estado, estado)
+    avisar(amb, f"janela {janela}: restauração automática impedida: {motivo}")
+
+
+def impedimento(amb: Ambiente, janela: str) -> str | None:
+    estado = ler_estado(amb) or {}
+    if estado.get("janela") != janela:
+        return "estado de outra janela"
+    imp = estado.get("impedimento")
+    return imp["motivo"] if imp else None
 
 
 # --- R0: registro do estado anterior --------------------------------------------------
@@ -354,6 +405,25 @@ def registrar_estado(amb: Ambiente) -> dict:
     }
 
 
+def _r0_com_revisao(r0: dict) -> dict:
+    r0["revisao_modelo"] = revisao_do_modelo(r0) if "pegasus-llm" in r0["ativas"] else None
+    return r0
+
+
+def revisao_do_modelo(r0: dict) -> dict:
+    """A revisão do modelo carregado só é comprovada se o vLLM o abriu por um caminho
+    de snapshot (`.../snapshots/<sha>`), visto no `root` do /v1/models ou nos argumentos
+    do log. Carregado pelo nome do repositório, o `refs/main` pode ter mudado depois da
+    subida, e a revisão fica sem prova (5º parecer: decisão do coordenador)."""
+    for fonte, texto in (
+        ("root", (r0.get("modelo") or {}).get("root")),
+        ("args", r0.get("args_vllm")),
+    ):
+        if texto and (m := _SNAPSHOT.search(texto)):
+            return {"revisao": m.group(1), "comprovada": True, "fonte": fonte}
+    return {"revisao": None, "comprovada": False, "fonte": None}
+
+
 def r0_incompleto(r0: dict) -> list[str]:
     """Campos do R0 sem os quais a restauração não seria fiel."""
     faltam = [k for k in ("git_head", "llm_env", "unidades", "processos_5090") if r0[k] is None]
@@ -384,23 +454,50 @@ def _estados(amb: Ambiente, prefixo: str) -> dict[str, str] | None:
     return estados
 
 
+def _transitoria(amb: Ambiente, nome: str) -> list[str]:
+    """Início comum das unidades transitórias: sem reinício, diretório de trabalho e
+    variáveis explícitos (o resto do ambiente do usuário não é herdado pelo systemd)."""
+    return [
+        "systemd-run",
+        "--user",
+        "--unit",
+        nome,
+        "--collect",
+        "--property=Restart=no",
+        f"--working-directory={amb.diretorio}",
+        f"--setenv=PEGASUS_EXP={amb.exp}",
+        f"--setenv=PEGASUS_PRODUCAO={amb.producao}",
+    ]
+
+
 def iniciar_inferencia(
     amb: Ambiente, janela: str, nome: str, comando: list[str], ambiente: Path | None = None
 ) -> None:
-    """Inicia uma unidade de inferência experimental, só se a janela está na fase de
-    experimento e não foi cancelada (sob a mesma trava do cancelamento)."""
+    """Inicia uma unidade de inferência experimental, só se (sob a mesma trava do
+    cancelamento): a janela está no experimento, sem cancelamento nem impedimento; as
+    unidades da produção estão paradas; e uma verificação nova dá LIVRE."""
     if not nome.startswith(PREFIXO_INFERENCIA):
         raise ValueError(f"unidade de inferência fora do prefixo: {nome}")
+    if not comando or not os.path.isabs(comando[0]):
+        raise ValueError("o comando da inferência precisa de caminho absoluto")
     with _flock(amb, "operacoes.lock"):
         estado = ler_estado(amb)
         if (
             estado is None
             or estado.get("janela") != janela
             or estado.get("cancelada")
+            or estado.get("impedimento")
             or estado.get("fase") != "experimento"
         ):
             raise Cancelada(nome)
-        run = ["systemd-run", "--user", "--unit", nome, "--collect", "--property=Restart=no"]
+        producao = estados_individuais(amb, UNIDADES_PRODUCAO)
+        if producao is None or any(e not in PARADAS for e in producao.values()):
+            raise Cancelada(f"{nome}: produção não confirmada parada ({producao})")
+        verificacao = amb.verificar("experimento")
+        if verificacao.estado != Estado.LIVRE:
+            impedir(amb, janela, f"antes de {nome}: {verificacao.estado} {verificacao.motivos}")
+            raise Cancelada(f"{nome}: verificação {verificacao.estado}")
+        run = _transitoria(amb, nome)
         if ambiente is not None:
             run.append(f"--property=EnvironmentFile={ambiente}")
         codigo, _ = amb.rodar([*run, "--", *comando], 30)
@@ -409,11 +506,17 @@ def iniciar_inferencia(
 
 
 def cancelar(amb: Ambiente, janela: str, motivo: str) -> None:
-    """Marca a janela como cancelada; depois disso nenhuma inferência inicia."""
-    with _flock(amb, "operacoes.lock"):
+    """Grava o cancelamento já (o R2 em curso e as inicializações o veem ao terminar) e
+    depois espera a trava de operações: quando volta, nenhuma inicialização está em
+    curso e nenhuma outra começa."""
+    with _flock(amb, "estado.lock"):
         estado = ler_estado(amb)
         if estado is not None and estado.get("janela") == janela and not estado.get("cancelada"):
-            atualizar(amb, janela, cancelada=motivo)
+            estado["cancelada"] = motivo
+            estado.setdefault("historico", []).append({"t": _iso(amb), "cancelada": motivo})
+            escrever_atomico(amb.arquivo_estado, estado)
+    with _flock(amb, "operacoes.lock"):
+        pass
 
 
 def limpar_inferencia(amb: Ambiente) -> tuple[bool, str]:
@@ -446,95 +549,165 @@ def limpar_inferencia(amb: Ambiente) -> tuple[bool, str]:
 # --- R2 e R6 ----------------------------------------------------------------------------
 
 
-def _ativas(amb: Ambiente, unidades: Iterable[str]) -> bool | None:
-    """True se todas estão ativas; False se alguma não está; None se não se sabe."""
+def estados_individuais(amb: Ambiente, unidades: Iterable[str]) -> dict[str, str] | None:
+    """Estado de cada unidade pelo `is-active` (None se a saída não é confiável)."""
     unidades = list(unidades)
     codigo, saida = amb.rodar(["systemctl", "--user", "is-active", *unidades], 30)
     linhas = [linha.strip() for linha in saida.splitlines()]
-    if codigo not in (0, 3) or len(linhas) != len(unidades):
+    if codigo not in (0, 3) or len(linhas) != len(unidades) or not all(linhas):
         return None
-    return all(e == "active" for e in linhas)
+    if not codigo_coerente(codigo, linhas):
+        return None
+    return dict(zip(unidades, linhas, strict=True))
 
 
-def _aguardar_ativas(amb: Ambiente, unidades: list[str]) -> bool:
-    fim = amb.agora() + LIMITE_ATIVA_S
-    while True:
-        if _ativas(amb, unidades):
-            return True
-        if amb.agora() >= fim:
-            return False
-        amb.dormir(5)
+def _ativas(amb: Ambiente, unidades: Iterable[str]) -> bool | None:
+    """True se todas estão ativas; False se alguma não está; None se não se sabe."""
+    estados = estados_individuais(amb, unidades)
+    return None if estados is None else all(e == "active" for e in estados.values())
 
 
-def desligar_producao(amb: Ambiente, r0: dict) -> tuple[bool, str]:
-    """R2: para as unidades da produção (equivalente ao pegasus-desligar, com o código
-    conferido) e espera os processos delas saírem da 5090."""
-    codigo, _ = amb.rodar(["systemctl", "--user", "stop", *ORDEM_PARADA])
-    if codigo != 0:
-        return False, f"systemctl stop da produção saiu com o código {codigo}"
-    pids = {p["pid"] for p in r0.get("processos_5090") or []}
+def parar_confirmado(amb: Ambiente, unidades: Iterable[str]) -> tuple[bool, str]:
+    """Para unidades da produção e confirma: código 0, cada unidade inactive ou failed
+    e nenhum dos PIDs que estavam no cgroup delas ainda na 5090 (5º parecer)."""
+    unidades = [u for u in ORDEM_PARADA if u in set(unidades)]
+    if not unidades:
+        return True, "nada a parar"
+    try:
+        pids: set[int] | None = pids_das_unidades(amb.executor, unidades, amb.ler_cgroup)
+    except Indeterminado as e:
+        amb.evento(f"PIDs antes da parada: {e}")
+        pids = None
+    codigo, _ = amb.rodar(["systemctl", "--user", "stop", *unidades])
     fim = amb.agora() + LIMITE_SAIDA_S
     while True:
+        estados = estados_individuais(amb, unidades)
+        paradas = estados is not None and all(e in PARADAS for e in estados.values())
         processos = _processos(amb)
-        if processos is not None and not pids & {p["pid"] for p in processos}:
+        fora = (
+            pids is not None and processos is not None and not pids & {p["pid"] for p in processos}
+        )
+        if codigo == 0 and paradas and fora:
             return True, "ok"
-        if amb.agora() >= fim:
-            return False, "a produção não saiu da GPU"
+        if codigo != 0 or amb.agora() >= fim:
+            break
         amb.dormir(2)
+    motivos = []
+    if codigo != 0:
+        motivos.append(f"systemctl stop saiu com o código {codigo}")
+    if not paradas:
+        motivos.append(f"estados: {estados}")
+    if pids is None:
+        motivos.append("PIDs das unidades desconhecidos")
+    elif not fora:
+        motivos.append("processos ainda na 5090 ou consulta da GPU falhou")
+    return False, "; ".join(motivos)
 
 
-def restaurar(amb: Ambiente, r0: dict) -> tuple[str, str]:
-    """R6 (chamado sob a trava de restauração, depois do R5 confirmado). Devolve o
-    terminal e o motivo."""
+def desligar_producao(amb: Ambiente, r0: dict | None = None) -> tuple[bool, str]:
+    """R2: para as três unidades da produção (equivalente ao pegasus-desligar) com o
+    desligamento confirmado."""
+    return parar_confirmado(amb, UNIDADES_PRODUCAO)
+
+
+def integridade_do_r0(amb: Ambiente, r0: dict) -> list[str]:
+    """O que mudou desde o R0: destino do llm.env, hashes, checkout e refs dos modelos
+    (conferido antes da subida, não só no R7)."""
+    destino = _saida(amb, ["readlink", "-f", str(LLM_ENV)])
+    mudou = [] if destino == r0["llm_env"] else ["llm.env"]
+    agora = hashes(amb, destino)
+    mudou += sorted(
+        a for a in set(agora) | set(r0["sha256"]) if agora.get(a) != r0["sha256"].get(a)
+    )
+    if _saida(amb, ["git", "-C", str(amb.producao), "rev-parse", "HEAD"]) != r0["git_head"]:
+        mudou.append("git_head")
+    status = _saida(amb, ["git", "-C", str(amb.producao), "status", "--porcelain"])
+    if status != r0["git_status"]:
+        mudou.append("git_status")
+    if refs_dos_modelos(amb) != r0["refs_modelos"]:
+        mudou.append("refs_modelos")
+    return mudou
+
+
+def _conflito_agora(amb: Ambiente, janela: str) -> str | None:
+    """Impedimento gravado ou verificação não LIVRE (que vira impedimento)."""
+    if motivo := impedimento(amb, janela):
+        return f"impedimento: {motivo}"
     verificacao = amb.verificar("restauracao")
     if verificacao.estado != Estado.LIVRE:
-        return NAO_RESTAURADA, f"verificação {verificacao.estado}: {verificacao.motivos}"
+        motivo = f"verificação {verificacao.estado}: {verificacao.motivos}"
+        impedir(amb, janela, f"R6: {motivo}")
+        return motivo
+    return None
+
+
+def _desfazer(
+    amb: Ambiente, janela: str, iniciadas: list[str], terminal: str, motivo: str
+) -> tuple[str, str]:
+    ok, por_que = parar_confirmado(amb, iniciadas)
+    if not ok:
+        impedir(amb, janela, f"desligamento não confirmado: {por_que}")
+        return DESLIGAMENTO_NAO_CONFIRMADO, f"{motivo}; desligamento não confirmado: {por_que}"
+    return terminal, motivo
+
+
+def restaurar(amb: Ambiente, janela: str, r0: dict) -> tuple[str, str]:
+    """R6 (sob a trava de restauração, depois do R5 confirmado). Devolve o terminal e o
+    motivo. Exclusividade e impedimento conferidos antes de cada subida e durante a
+    espera; com conflito, para o que subiu, com a parada confirmada."""
+    if motivo := impedimento(amb, janela):
+        return DESLIGADA_POR_CONFLITO, f"impedimento: {motivo}"
+    verificacao = amb.verificar("restauracao")
+    if verificacao.estado != Estado.LIVRE:
+        motivo = f"verificação {verificacao.estado}: {verificacao.motivos}"
+        impedir(amb, janela, f"R6: {motivo}")
+        return NAO_RESTAURADA, motivo
     ativas = [u for u in ORDEM_SUBIDA if u in r0["ativas"]]
     if not ativas:
         return MANTIDA_DESLIGADA, "nenhuma unidade estava ativa no R0"
-    destino = _saida(amb, ["readlink", "-f", str(LLM_ENV)])
-    agora = hashes(amb, destino)
-    if destino != r0["llm_env"] or agora != r0["sha256"]:
-        mudaram = sorted(
-            a for a in set(agora) | set(r0["sha256"]) if agora.get(a) != r0["sha256"].get(a)
-        )
-        return NAO_RESTAURADA, f"arquivos diferentes do R0: {mudaram or ['llm.env']}"
-    iniciadas = []
+    if mudou := integridade_do_r0(amb, r0):
+        return NAO_RESTAURADA, f"arquivos diferentes do R0: {mudou}"
+    iniciadas: list[str] = []
     for unidade in ativas:
+        if motivo := _conflito_agora(amb, janela):
+            return _desfazer(amb, janela, iniciadas, DESLIGADA_POR_CONFLITO, motivo)
         codigo, _ = amb.rodar(["systemctl", "--user", "start", unidade], LIMITE_ATIVA_S)
-        if codigo != 0:
-            _parar(amb, iniciadas + [unidade])
-            return NAO_RESTAURADA, f"{unidade} não iniciou (código {codigo})"
         iniciadas.append(unidade)
-    ativo = _aguardar_ativas(amb, iniciadas)
-    depois = amb.verificar("restauracao")
-    if depois.estado != Estado.LIVRE:
-        _parar(amb, iniciadas)
-        return DESLIGADA_POR_CONFLITO, f"depois da subida: {depois.estado} {depois.motivos}"
-    if not ativo:
-        _parar(amb, iniciadas)
-        return NAO_RESTAURADA, "as unidades não ficaram ativas no prazo"
+        if codigo != 0:
+            return _desfazer(
+                amb, janela, iniciadas, NAO_RESTAURADA, f"{unidade} não iniciou (código {codigo})"
+            )
+    fim = amb.agora() + LIMITE_ATIVA_S
+    while True:
+        if motivo := _conflito_agora(amb, janela):
+            return _desfazer(
+                amb, janela, iniciadas, DESLIGADA_POR_CONFLITO, f"durante a subida: {motivo}"
+            )
+        if _ativas(amb, iniciadas):
+            break
+        if amb.agora() >= fim:
+            return _desfazer(
+                amb, janela, iniciadas, NAO_RESTAURADA, "as unidades não ficaram ativas no prazo"
+            )
+        amb.dormir(5)
+    if motivo := _conflito_agora(amb, janela):
+        return _desfazer(
+            amb, janela, iniciadas, DESLIGADA_POR_CONFLITO, f"depois da subida: {motivo}"
+        )
     return RESTAURADA, "ok"
-
-
-def _parar(amb: Ambiente, unidades: list[str]) -> bool:
-    if not unidades:
-        return True
-    ordem = [u for u in ORDEM_PARADA if u in unidades]
-    codigo, _ = amb.rodar(["systemctl", "--user", "stop", *ordem])
-    if codigo != 0:
-        avisar(amb, f"falha ao parar {ordem} (código {codigo})")
-    return codigo == 0
 
 
 # --- R7 --------------------------------------------------------------------------------
 
 
-def _turno_registrado(amb: Ambiente, desde: str) -> bool | None:
-    """O turno de teste do R7 aparece no turnos.jsonl, tipo "turno", com "teste": true,
-    sem falha (None se o arquivo não pôde ser lido)."""
+_SESSAO = re.compile(r"sessão ([0-9a-f]+)")
+
+
+def _turno_registrado(amb: Ambiente, sessao: str) -> bool | None:
+    """O turno do R7 está no turnos.jsonl com a sessão que o cliente abriu, "teste": true
+    e tipo "turno" (None se o arquivo não pôde ser lido)."""
     try:
-        linhas = amb.turnos.read_text(encoding="utf-8").splitlines()[-50:]
+        linhas = amb.turnos.read_text(encoding="utf-8").splitlines()[-500:]
     except OSError:
         return None
     for linha in reversed(linhas):
@@ -542,23 +715,29 @@ def _turno_registrado(amb: Ambiente, desde: str) -> bool | None:
             registro = json.loads(linha)
         except ValueError:
             continue
-        if registro.get("teste") and registro.get("t", "") >= desde:
+        if registro.get("sessao") == sessao and registro.get("teste"):
             return registro.get("tipo") == "turno"
     return False
 
 
 def verificacao_funcional(amb: Ambiente, r0: dict, turno_de_teste: list[str] | None) -> dict:
     """R7. Cada checagem é True, False ou None (não foi possível saber). O resultado é
-    "sucesso" (tudo True), "falha" (algum False) ou "inconclusivo"."""
+    "sucesso" (tudo True), "falha" (algum False) ou "inconclusivo". Só verificações do
+    próprio Pegasus (o `pegasus-status` não é usado: ele roda `ps` sobre processos de
+    outros projetos)."""
     c: dict[str, bool | None] = {}
-    status = status_da_api(amb)
-    c["llm_disponivel"] = None if status is None else bool(status.get("llm", {}).get("disponivel"))
-    args = args_do_vllm(amb)
-    c["mesmos_args"] = None if args is None else args == r0["args_vllm"]
-    modelo = modelo_carregado(amb)
-    c["mesmo_modelo"] = None if modelo is None else modelo == r0["modelo"]
-    c["mesmas_refs"] = refs_dos_modelos(amb) == r0["refs_modelos"]
-    c["mesmos_hashes"] = hashes(amb, r0["llm_env"]) == r0["sha256"]
+    c["unidades_ativas"] = _ativas(amb, [u for u in ORDEM_SUBIDA if u in r0["ativas"]])
+    status = status_da_api(amb) if "pegasus-api" in r0["ativas"] else None
+    if "pegasus-api" in r0["ativas"]:
+        c["llm_disponivel"] = (
+            None if status is None else bool(status.get("llm", {}).get("disponivel"))
+        )
+    if "pegasus-llm" in r0["ativas"]:
+        args = args_do_vllm(amb)
+        c["mesmos_args"] = None if args is None else args == r0["args_vllm"]
+        modelo = modelo_carregado(amb)
+        c["mesmo_modelo"] = None if modelo is None else modelo == r0["modelo"]
+    c["mesmo_r0"] = not integridade_do_r0(amb, r0)
     c["so_pegasus_na_gpu"] = amb.verificar("restauracao").estado == Estado.LIVRE
     processos = _processos(amb)
     if processos is None or not r0.get("processos_5090"):
@@ -567,23 +746,27 @@ def verificacao_funcional(amb: Ambiente, r0: dict, turno_de_teste: list[str] | N
         antes = sum(int(p["memoria"].split()[0]) for p in r0["processos_5090"])
         depois = sum(int(p["memoria"].split()[0]) for p in processos)
         c["memoria_ate_5pct"] = abs(depois - antes) <= 0.05 * antes
+    sessao = None
     if {"pegasus-llm", "pegasus-api"} <= set(r0["ativas"]):
-        # Turno obrigatório quando a produção estava ativa (E2, R7 d).
+        # Turno obrigatório quando a produção estava ativa (E2, R7 d), correlacionado
+        # pela sessão que o próprio cliente abriu.
         if not turno_de_teste:
             c["turno_de_teste"] = None
         else:
-            desde = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(amb.relogio()))
-            codigo, _ = amb.rodar(turno_de_teste, 180)
-            c["turno_de_teste"] = False if codigo != 0 else _turno_registrado(amb, desde)
-    codigo, _ = amb.rodar([str(BIN / "pegasus-status")], 60)
-    c["pegasus_status"] = None if codigo == -1 else codigo == 0
+            codigo, saida = amb.rodar(turno_de_teste, 180)
+            achada = _SESSAO.search(saida or "")
+            sessao = achada.group(1) if achada else None
+            if codigo != 0 or sessao is None:
+                c["turno_de_teste"] = False
+            else:
+                c["turno_de_teste"] = _turno_registrado(amb, sessao)
     if any(v is False for v in c.values()):
         resultado = "falha"
     elif any(v is None for v in c.values()):
         resultado = "inconclusivo"
     else:
         resultado = "sucesso"
-    return {"resultado": resultado, "checagens": c}
+    return {"resultado": resultado, "checagens": c, "sessao_de_teste": sessao}
 
 
 # --- recuperação (R5 + R6 + R7) --------------------------------------------------------
@@ -601,8 +784,9 @@ def recuperar(
     turno_de_teste: list[str] | None = None,
 ) -> dict:
     """Recuperação da produção por qualquer caminho. Automática: se a janela já está
-    num terminal, não faz nada (nunca tenta de novo). Do coordenador: só a partir de
-    `nao_restaurada` ou `desligada_por_conflito`."""
+    num terminal, não faz nada (nunca tenta de novo), e com impedimento não sobe a
+    produção. Do coordenador: só a partir de um terminal de `RECUSADOS`; remove o
+    impedimento (registrado no histórico)."""
     with _flock(amb, "restauracao.lock"):
         estado = ler_estado(amb)
         if estado is None or estado.get("janela") != janela:
@@ -618,19 +802,32 @@ def recuperar(
             return estado
         if estado["fase"] == "preparacao":
             return estado  # a produção não foi tocada; quem chamou trata
-        atualizar(amb, janela, fase="recuperacao", terminal=None, origem=origem, motivo=motivo)
-        cancelar(amb, janela, motivo)
+        cancelar(amb, janela, motivo)  # espera um R2 ou uma inicialização em curso
+        campos: dict = {
+            "fase": "recuperacao",
+            "etapa": "r5",
+            "terminal": None,
+            "origem": origem,
+            "motivo": motivo,
+        }
+        estado = ler_estado(amb) or estado
+        if origem == COORDENADOR and estado.get("impedimento"):
+            campos["impedimento"] = None
+            campos["impedimento_removido"] = {"por": COORDENADOR, "era": estado["impedimento"]}
+        atualizar(amb, janela, **campos)
         r0 = _r0(amb, estado)
         ok, por_que = limpar_inferencia(amb)  # R5
         if not ok:
             avisar(amb, f"R5 ({motivo}): {por_que}; produção não restaurada")
             return _terminal(amb, janela, NAO_RESTAURADA, f"R5: {por_que}", origem=origem)
-        terminal, por_que = restaurar(amb, r0)  # R6
-        if terminal != RESTAURADA and terminal != MANTIDA_DESLIGADA:
+        atualizar(amb, janela, etapa="r6")
+        terminal, por_que = restaurar(amb, janela, r0)  # R6
+        if terminal not in (RESTAURADA, MANTIDA_DESLIGADA):
             avisar(amb, f"R6 ({motivo}, {origem}): {terminal}: {por_que}")
             return _terminal(amb, janela, terminal, por_que, origem=origem)
         r7 = None
         if terminal == RESTAURADA:
+            atualizar(amb, janela, etapa="r7")
             r7 = verificacao_funcional(amb, r0, turno_de_teste or estado.get("turno_de_teste"))
             if r7["resultado"] != "sucesso":
                 avisar(amb, f"R7 ({motivo}): {r7['resultado']} {r7['checagens']}")
@@ -639,13 +836,19 @@ def recuperar(
 
 # --- supervisão --------------------------------------------------------------------------
 
+GUARDA = f"{PREFIXO_SUPERVISAO}guarda"
+VIGIA = f"{PREFIXO_SUPERVISAO}vigia"
+
 
 def iniciar_supervisao(amb: Ambiente, janela: str, duracao_min: float) -> tuple[bool, str]:
-    """Guarda (timer) e vigia, com os códigos de retorno e o estado conferidos."""
+    """Guarda (timer) e vigia, com os códigos de retorno e o estado conferidos.
+    Interpretador absoluto e diretório de trabalho explícito; sem GPU."""
+    if not os.path.isabs(amb.python):
+        raise ValueError(f"interpretador sem caminho absoluto: {amb.python}")
     script = [amb.python, "-m", "scripts.janela"]
     guarda_s = int(duracao_min * 60 + FOLGA_GUARDA_S)
     comandos = {
-        f"{PREFIXO_SUPERVISAO}guarda": [
+        GUARDA: [
             f"--on-active={guarda_s}s",
             "--",
             *script,
@@ -656,39 +859,54 @@ def iniciar_supervisao(amb: Ambiente, janela: str, duracao_min: float) -> tuple[
             "--janela",
             janela,
         ],
-        f"{PREFIXO_SUPERVISAO}vigia": ["--", *script, "vigia", "--janela", janela],
+        VIGIA: ["--", *script, "vigia", "--janela", janela],
     }
     for nome, resto in comandos.items():
         if not unidade_experimental(nome):
             raise ValueError(nome)
         codigo, _ = amb.rodar(
-            ["systemd-run", "--user", "--unit", nome, "--collect", "--property=Restart=no", *resto],
-            30,
+            [*_transitoria(amb, nome), "--setenv=CUDA_VISIBLE_DEVICES=", *resto], 30
         )
         if codigo != 0:
             return False, f"{nome} não iniciou (código {codigo})"
-    ativas = _ativas(amb, [f"{PREFIXO_SUPERVISAO}guarda.timer", f"{PREFIXO_SUPERVISAO}vigia"])
-    if not ativas:
+    if not _ativas(amb, [f"{GUARDA}.timer", VIGIA]):
         return False, "guarda ou vigia não ficaram ativas"
     return True, "ok"
 
 
-def encerrar_supervisao(amb: Ambiente) -> bool:
-    """R8: para a guarda e a vigia (a unidade da janela termina com o próprio script)."""
-    codigo, _ = amb.rodar(
-        [
-            "systemctl",
-            "--user",
-            "stop",
-            f"{PREFIXO_SUPERVISAO}guarda.timer",
-            f"{PREFIXO_SUPERVISAO}guarda",
-            f"{PREFIXO_SUPERVISAO}vigia",
-        ],
-        60,
-    )
-    if codigo != 0:
-        avisar(amb, f"R8: falha ao parar a supervisão (código {codigo})")
-    return codigo == 0
+def encerrar_supervisao(amb: Ambiente, guarda_servico: bool = True) -> bool:
+    """R8: para a guarda e a vigia e confirma que pararam (a unidade da janela termina
+    com o próprio script; a guarda, quando é ela quem chama, termina sozinha)."""
+    unidades = [f"{GUARDA}.timer", *([GUARDA] if guarda_servico else []), VIGIA]
+    codigo, _ = amb.rodar(["systemctl", "--user", "stop", *unidades], 60)
+    estados = estados_individuais(amb, unidades)
+    ok = codigo == 0 and estados is not None and all(e in PARADAS for e in estados.values())
+    if not ok:
+        avisar(amb, f"R8: supervisão não confirmada parada (código {codigo}, {estados})")
+    return ok
+
+
+def _vigia_depois_da_restauracao(amb: Ambiente, janela: str) -> str:
+    with _flock(amb, "restauracao.lock"):
+        estado = ler_estado(amb)
+        if estado is None or estado.get("janela") != janela:
+            return "sem_janela"
+        if estado.get("terminal") != RESTAURADA:
+            return "terminal"
+        verificacao = amb.verificar("restauracao")
+        if verificacao.estado == Estado.LIVRE:
+            return "livre"
+        motivo = f"vigia depois da restauração: {verificacao.estado} {verificacao.motivos}"
+        impedir(amb, janela, motivo)
+        r0 = _r0(amb, estado)
+        ok, por_que = parar_confirmado(amb, r0["ativas"])
+        if ok:
+            _terminal(amb, janela, DESLIGADA_POR_CONFLITO, motivo)
+            avisar(amb, f"{motivo}; produção desligada")
+            return "desligou_producao"
+        _terminal(amb, janela, DESLIGAMENTO_NAO_CONFIRMADO, f"{motivo}; {por_que}")
+        avisar(amb, f"{motivo}; desligamento NÃO confirmado: {por_que}")
+        return "desligamento_nao_confirmado"
 
 
 def passo_vigia(amb: Ambiente, janela: str) -> str:
@@ -697,23 +915,22 @@ def passo_vigia(amb: Ambiente, janela: str) -> str:
         return "sem_janela"
     terminal = estado.get("terminal")
     if terminal == RESTAURADA:
-        verificacao = amb.verificar("restauracao")
-        if verificacao.estado == Estado.LIVRE:
-            return "livre"
-        r0 = _r0(amb, estado)
-        _parar(amb, [u for u in ORDEM_PARADA if u in r0["ativas"]])
-        _terminal(amb, janela, DESLIGADA_POR_CONFLITO, f"vigia: {verificacao.estado}")
-        avisar(amb, f"vigia: {verificacao.estado} depois da restauração; produção desligada")
-        return "desligou_producao"
+        return _vigia_depois_da_restauracao(amb, janela)
     if terminal:
         return "terminal"  # sem nova tentativa automática
-    modo = {"experimento": "experimento", "desligando": "restauracao"}.get(estado["fase"])
+    fase = estado["fase"]
+    if fase == "recuperacao":
+        modo = "experimento" if estado.get("etapa") == "r5" else "restauracao"
+    else:
+        modo = {"experimento": "experimento", "desligando": "restauracao"}.get(fase)
     if modo is None:
         return "aguardando"
     verificacao = amb.verificar(modo)
     if verificacao.estado == Estado.LIVRE:
         return "livre"
-    avisar(amb, f"vigia: {verificacao.estado} {verificacao.motivos}; experimento cancelado")
+    impedir(amb, janela, f"vigia ({fase}): {verificacao.estado} {verificacao.motivos}")
+    if fase == "recuperacao":
+        return "impediu"  # quem está recuperando vê o impedimento e desfaz a subida
     recuperar(amb, janela, "vigia")
     return "cancelou"
 
@@ -743,18 +960,47 @@ def novo_id(amb: Ambiente) -> str:
     return time.strftime("%Y%m%d-%H%M%S", time.gmtime(amb.relogio())) + "-" + secrets.token_hex(3)
 
 
+def pendencia_anterior(amb: Ambiente) -> str | None:
+    """O que impede uma janela nova: janela anterior não encerrada, com recuperação
+    pendente (terminal recusado ou impedimento) ou com supervisão ainda ativa."""
+    try:
+        anterior = ler_estado(amb)
+    except ValueError:
+        return "estado da janela anterior ilegível"
+    if anterior is not None:
+        nome = anterior.get("janela")
+        if not anterior.get("encerrada"):
+            return f"janela {nome} não foi encerrada"
+        if anterior.get("terminal") in RECUSADOS:
+            return f"janela {nome} em {anterior['terminal']}: recuperação do coordenador pendente"
+        if anterior.get("impedimento"):
+            return f"janela {nome} com impedimento: {anterior['impedimento']}"
+    supervisao = _estados(amb, PREFIXO_SUPERVISAO)
+    if supervisao is None:
+        return "não foi possível listar as unidades de supervisão"
+    vivas = {
+        u: e
+        for u, e in supervisao.items()
+        if not u.startswith(f"{PREFIXO_SUPERVISAO}janela") and e not in PARADAS
+    }
+    if vivas:
+        return f"supervisão anterior ainda ativa: {vivas}"
+    return None
+
+
 def executar_janela(
     amb: Ambiente,
     passos: Iterable[Passo],
     duracao_min: float,
     turno_de_teste: list[str] | None = None,
     janela: str | None = None,
+    aceitar_revisao_nao_comprovada: bool = False,
 ) -> dict:
     janela = janela or novo_id(amb)
     with _flock(amb, "janela.lock", bloquear=False):
-        anterior = ler_estado(amb)
-        if anterior is not None and not anterior.get("encerrada"):
-            raise JanelaOcupada(f"janela {anterior.get('janela')} não foi encerrada")
+        if pendencia := pendencia_anterior(amb):
+            avisar(amb, f"janela {janela} não iniciada: {pendencia}")
+            raise JanelaOcupada(pendencia)
         pasta = amb.exp / "execucoes" / janela
         pasta.mkdir(parents=True, exist_ok=False)
         estado = {"janela": janela, "fase": "preparacao", "terminal": None, "historico": []}
@@ -769,26 +1015,36 @@ def executar_janela(
         inicial = amb.verificar("inicio")
         if inicial.estado != Estado.LIVRE:
             return encerrar_antes(CANCELADA_ANTES, f"{inicial.estado} {inicial.motivos}")
-        r0 = registrar_estado(amb)
+        r0 = _r0_com_revisao(registrar_estado(amb))
         escrever_atomico(pasta / "r0.json", r0)
         atualizar(amb, janela, r0=str(pasta / "r0.json"), turno_de_teste=turno_de_teste)
         if faltam := r0_incompleto(r0):
             return encerrar_antes(ABORTADA_ANTES, f"R0 incompleto: {faltam}")
         if {"pegasus-llm", "pegasus-api"} <= set(r0["ativas"]) and not turno_de_teste:
             return encerrar_antes(ABORTADA_ANTES, "turno de teste do R7 não configurado")
+        revisao = r0["revisao_modelo"]
+        if revisao is not None and not revisao["comprovada"] and not aceitar_revisao_nao_comprovada:
+            return encerrar_antes(
+                ABORTADA_ANTES,
+                "revisão do modelo carregado não comprovada (carregado pelo nome do "
+                "repositório): decisão do coordenador necessária",
+            )
         ok, por_que = iniciar_supervisao(amb, janela, duracao_min)
         if not ok:
             encerrar_supervisao(amb)
             return encerrar_antes(ABORTADA_ANTES, f"supervisão: {por_que}")
         anteriores = None
         try:
-            atualizar(amb, janela, fase="desligando")
-            ok, por_que = desligar_producao(amb, r0)  # R2
-            if not ok:
-                raise Interrompida(f"R2: {por_que}")
-            with _flock(amb, "operacoes.lock"):
-                if (ler_estado(amb) or {}).get("cancelada"):
-                    raise Interrompida("cancelada durante o R2")
+            with _flock(amb, "operacoes.lock"):  # a recuperação espera o R2 terminar
+                atualizar(amb, janela, fase="desligando")
+                ok, por_que = desligar_producao(amb, r0)  # R2
+                if not ok:
+                    raise Interrompida(f"R2: {por_que}")
+                atual = ler_estado(amb) or {}
+                if atual.get("cancelada") or atual.get("impedimento"):
+                    raise Interrompida("cancelada ou impedida durante o R2")
+                if atual.get("fase") != "desligando":
+                    raise Interrompida(f"fase {atual.get('fase')} depois do R2")
                 atualizar(amb, janela, fase="experimento")
             ctx = Contexto(amb, janela)
             for passo in passos:
@@ -803,8 +1059,14 @@ def executar_janela(
                 final = recuperar(amb, janela, "fim da janela", turno_de_teste=turno_de_teste)
             except EstadoInconsistente:
                 final = ler_estado(amb) or {}
-            encerrar_supervisao(amb)  # R8
-            final = atualizar(amb, janela, encerrada=True, eventos=list(amb.eventos))
+            supervisao_parada = encerrar_supervisao(amb)  # R8
+            final = atualizar(
+                amb,
+                janela,
+                encerrada=True,
+                supervisao_encerrada=supervisao_parada,
+                eventos=list(amb.eventos),
+            )
             escrever_atomico(pasta / "relatorio_janela.json", final)
             _restaurar_sinais(anteriores)
         return final
@@ -833,6 +1095,11 @@ def main() -> None:
     j = sub.add_parser("janela")
     j.add_argument("--roteiro", required=True, help="modulo:funcao que devolve os passos")
     j.add_argument("--duracao-min", type=float, required=True)
+    j.add_argument(
+        "--aceitar-revisao-nao-comprovada",
+        action="store_true",
+        help="decisão do coordenador: seguir sem prova da revisão do modelo carregado",
+    )
     j.add_argument("--turno-de-teste", nargs=argparse.REMAINDER, default=None)
     r = sub.add_parser("restaurar")
     quem = r.add_mutually_exclusive_group(required=True)
@@ -849,13 +1116,19 @@ def main() -> None:
         signal.signal(signal.SIGINT, _sinal)
         modulo, funcao = args.roteiro.split(":")
         passos = getattr(importlib.import_module(modulo), funcao)()
-        final = executar_janela(amb, passos, args.duracao_min, args.turno_de_teste)
+        final = executar_janela(
+            amb,
+            passos,
+            args.duracao_min,
+            args.turno_de_teste,
+            aceitar_revisao_nao_comprovada=args.aceitar_revisao_nao_comprovada,
+        )
         print(json.dumps({k: final.get(k) for k in ("janela", "terminal", "motivo")}))
     elif args.acao == "restaurar":
         origem = COORDENADOR if args.coordenador else AUTOMATICO
         final = recuperar(amb, args.janela, args.motivo, origem)
         if args.automatico and args.motivo == "guarda":
-            encerrar_supervisao(amb)
+            encerrar_supervisao(amb, guarda_servico=False)  # a guarda é este processo
         print(json.dumps({k: final.get(k) for k in ("janela", "terminal", "motivo")}))
     elif args.acao == "vigia":
         while passo_vigia(amb, args.janela) not in ("sem_janela",):

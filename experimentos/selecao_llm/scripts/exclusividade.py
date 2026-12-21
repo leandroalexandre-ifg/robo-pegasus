@@ -115,9 +115,24 @@ def estados_das_unidades(executor: Executor) -> dict[str, str]:
     if len(linhas) != len(UNIDADES_SCITECH) or not all(linhas):
         raise Indeterminado("systemctl is-active com saída incompleta")
     estados = dict(zip(UNIDADES_SCITECH, linhas, strict=True))
-    if (codigo == 0) != all(e == "active" for e in estados.values()):
+    if not codigo_coerente(codigo, list(estados.values())):
         raise Indeterminado("código do systemctl is-active incoerente com a saída")
     return estados
+
+
+# Estados que o `is-active` conta como ativos (o "reloading"/"refreshing" depende da
+# versão do systemd, então vale com qualquer dos dois códigos).
+_ATIVO = "active"
+_TALVEZ_ATIVO = frozenset({"reloading", "refreshing"})
+
+
+def codigo_coerente(codigo: int, estados: list[str]) -> bool:
+    """Com várias unidades, o `systemctl is-active` sai com 0 se **pelo menos uma**
+    está ativa, e com 3 se nenhuma está (correção do 5º parecer: a versão anterior
+    exigia todas ativas para o código 0)."""
+    if any(e in _TALVEZ_ATIVO for e in estados):
+        return codigo in (0, 3)
+    return (codigo == 0) == (_ATIVO in estados)
 
 
 def _gpu_presente(executor: Executor) -> None:
@@ -205,21 +220,42 @@ def propriedades(executor: Executor, unidade: str, *nomes: str) -> dict[str, str
     return valores
 
 
-def pids_autorizados(
-    executor: Executor, modo: str, ler: Callable[[str], set[int]] | None = None
+def cgroup_da_unidade(unidade: str, cgroup: str) -> bool:
+    """O cgroup é o da própria unidade, no gerenciador de usuário (5º parecer): nunca o
+    de outra unidade, de outro usuário ou do sistema."""
+    padrao = (
+        r"/user\.slice/user-(\d+)\.slice/user@\1\.service/(?:[\w.-]+\.slice/)*"
+        + re.escape(unidade)
+        + r"\.service"
+    )
+    return re.fullmatch(padrao, cgroup) is not None
+
+
+def pids_das_unidades(
+    executor: Executor, unidades: list[str], ler: Callable[[str], set[int]] | None = None
 ) -> set[int]:
+    """PIDs dos cgroups das unidades (inativas não têm). Qualquer dúvida levanta
+    `Indeterminado`."""
     ler = ler or ler_cgroup
     pids: set[int] = set()
-    for unidade in unidades_autorizadas(executor, modo):
+    for unidade in unidades:
         if unidade.startswith(PREFIXO_SUPERVISAO):  # nunca (defesa em profundidade)
             continue
         p = propriedades(executor, unidade, "ControlGroup", "ActiveState")
-        if p["ActiveState"] == "inactive":
+        if p["ActiveState"] == "inactive" and not p["ControlGroup"]:
             continue
         if not p["ControlGroup"]:
             raise Indeterminado(f"{unidade} {p['ActiveState']} sem cgroup")
+        if not cgroup_da_unidade(unidade, p["ControlGroup"]):
+            raise Indeterminado(f"{unidade}: cgroup que não é o dela: {p['ControlGroup']}")
         pids |= ler(p["ControlGroup"])
     return pids
+
+
+def pids_autorizados(
+    executor: Executor, modo: str, ler: Callable[[str], set[int]] | None = None
+) -> set[int]:
+    return pids_das_unidades(executor, unidades_autorizadas(executor, modo), ler)
 
 
 def verificar_exclusividade(

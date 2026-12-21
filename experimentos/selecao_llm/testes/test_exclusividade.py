@@ -11,12 +11,15 @@ from scripts.exclusividade import Estado, Indeterminado, verificar_exclusividade
 
 GPU0 = "GPU-00000000-0000-0000-0000-000000000000"
 LINHA_5090 = f"{UUID_5090}, NVIDIA GeForce RTX 5090, 17613 MiB, 32607 MiB\n"
-# PIDs por unidade (cgroup simulado).
+# PIDs por unidade (cgroup simulado). Mudança do 5º parecer: os caminhos passaram de
+# "/u/X.service" ao formato real do systemd --user, porque agora o cgroup precisa ser o
+# da própria unidade no gerenciador do usuário.
+RAIZ = "/user.slice/user-1000.slice/user@1000.service/app.slice"
 CGROUPS = {
-    "/u/pegasus-llm.service": {10},
-    "/u/pegasus-api.service": {11},
-    "/u/pegasus-exp-vllm.service": {20},
-    "/u/pegasus-sup-vigia.service": {30},
+    f"{RAIZ}/pegasus-llm.service": {10},
+    f"{RAIZ}/pegasus-api.service": {11},
+    f"{RAIZ}/pegasus-exp-vllm.service": {20},
+    f"{RAIZ}/pegasus-sup-vigia.service": {30},
 }
 UNIDADES = {
     "pegasus-llm": "active",
@@ -59,7 +62,7 @@ class Sistema:
                 return self.show
             unidade = comando[3]
             estado = self.unidades[unidade]
-            cgroup = f"/u/{unidade}.service" if estado != "inactive" else ""
+            cgroup = f"{RAIZ}/{unidade}.service" if estado != "inactive" else ""
             return 0, f"ControlGroup={cgroup}\nActiveState={estado}\n"
         raise AssertionError(f"comando inesperado: {texto}")
 
@@ -91,7 +94,10 @@ def test_livre_com_processos_da_producao_no_inicio():
     "estado", ["active", "activating", "deactivating", "reloading", "refreshing", "failed"]
 )
 def test_qualquer_estado_que_nao_seja_inactive_impede(estado):
-    r = _v(Sistema(scitech=(3, f"inactive\n{estado}\n")))  # 3: nem todas ativas
+    # Mudança do 5º parecer: com uma unidade ativa, o systemd sai com 0 ("pelo menos
+    # uma ativa"); antes o teste usava 3 para todas, seguindo a regra errada.
+    codigo = 0 if estado == "active" else 3
+    r = _v(Sistema(scitech=(codigo, f"inactive\n{estado}\n")))
     assert r.estado == Estado.CONFLITO
     assert any(estado in m for m in r.motivos)
 
@@ -107,8 +113,16 @@ def test_codigo_inesperado_do_is_active_e_inconclusivo(codigo):
 
 
 def test_codigo_incoerente_com_a_saida_e_inconclusivo():
-    # código 0 diz "todas ativas", mas a saída diz inactive: não se confia
+    # código 0 diz "pelo menos uma ativa", mas a saída diz inactive: não se confia
     assert _v(Sistema(scitech=(0, "inactive\ninactive\n"))).estado == Estado.INCONCLUSIVO
+    # código 3 diz "nenhuma ativa", mas a saída tem uma active
+    assert _v(Sistema(scitech=(3, "active\ninactive\n"))).estado == Estado.INCONCLUSIVO
+
+
+def test_uma_unidade_ativa_com_codigo_zero_e_conflito():
+    # Comportamento real do systemd com várias unidades (5º parecer).
+    r = _v(Sistema(scitech=(0, "active\ninactive\n")))
+    assert r.estado == Estado.CONFLITO
 
 
 @pytest.mark.parametrize("falha", ["is-active", "--query-gpu", "--query-compute-apps"])
@@ -215,7 +229,7 @@ def test_sem_processos_nao_consulta_os_cgroups():
 
 
 def test_conflito_prevalece_sobre_inconclusivo():
-    r = _v(Sistema(scitech=(3, "active\ninactive\n"), falha="--query-gpu"))
+    r = _v(Sistema(scitech=(0, "active\ninactive\n"), falha="--query-gpu"))  # código real
     assert r.estado == Estado.CONFLITO
 
 
@@ -239,3 +253,32 @@ def test_so_consulta_o_scitech_pelo_is_active():
     _v(sistema)
     do_scitech = [c for c in sistema.comandos if "scitechear" in c]
     assert do_scitech == ["systemctl --user is-active scitechear-api scitechear-worker"]
+
+
+# --- 5º parecer: o cgroup precisa ser o da própria unidade ------------------------------
+
+
+@pytest.mark.parametrize(
+    "cgroup",
+    [
+        f"{RAIZ}/pegasus-api.service",  # o de outra unidade do Pegasus
+        f"{RAIZ}/scitechear-api.service",  # o de uma unidade alheia
+        "/system.slice/pegasus-llm.service",  # fora do gerenciador do usuário
+        "/user.slice/user-1000.slice/user@1001.service/app.slice/pegasus-llm.service",
+        f"{RAIZ}/pegasus-llm.service/../x",
+    ],
+)
+def test_cgroup_que_nao_e_o_da_unidade_e_inconclusivo(cgroup):
+    sistema = Sistema(apps=_apps(10), show=(0, f"ControlGroup={cgroup}\nActiveState=active\n"))
+    r = _v(sistema)
+    assert r.estado == Estado.INCONCLUSIVO and any("cgroup" in m for m in r.motivos)
+
+
+def test_cgroup_da_unidade_aceita_fatias_intermediarias():
+    from scripts.exclusividade import cgroup_da_unidade
+
+    assert cgroup_da_unidade("pegasus-llm", f"{RAIZ}/pegasus-llm.service")
+    assert cgroup_da_unidade(
+        "pegasus-exp-vllm", "/user.slice/user-7.slice/user@7.service/pegasus-exp-vllm.service"
+    )
+    assert not cgroup_da_unidade("pegasus-llm", f"{RAIZ}/pegasus-llm-x.service")

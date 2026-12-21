@@ -4,11 +4,16 @@ Nenhum comando real é executado: o executor falso só registra e responde. Rees
 no 4º parecer porque a interface mudou (máquina de estados persistida, modos da
 verificação, passos com Contexto); os comportamentos da versão anterior continuam
 cobertos aqui.
+
+5º parecer: o simulador ganhou cgroups, ganchos (`quando`) para controlar a ordem das
+operações nos testes de corrida, conflito a partir de um comando (`conflito_depois_de`)
+e a sessão no turno de teste. Expectativas alteradas, cada uma justificada no teste.
 """
 
 import itertools
 import json
 import threading
+import time
 
 import pytest
 
@@ -19,6 +24,9 @@ from scripts.exclusividade import Estado, Resultado
 PROC_PRODUCAO = {"pegasus-llm": (100, 15196), "pegasus-api": (101, 2402)}
 PROC_EXP = (200, 20000)
 TURNO = ["turno-teste"]
+RAIZ = "/user.slice/user-1000.slice/user@1000.service/app.slice"
+SNAPSHOT = "/m/models--x--qwen/snapshots/" + "a" * 40
+VLLM = ["/x/venv/bin/vllm"]
 
 
 class Sistema:
@@ -42,7 +50,21 @@ class Sistema:
         self.hash_llm = "aaa"
         self.turnos = tmp_path / "turnos.jsonl"
         self.turno_registra = True
+        self.turno_sessao = "ab12"
         self.status_ok = True
+        self.root_modelo = SNAPSHOT
+        self.conflito_depois_de: str | None = None
+        self.ganchos: dict[str, list] = {}
+
+    def quando(self, trecho, funcao):
+        """Roda `funcao` (fora da trava do simulador) logo antes do primeiro comando
+        com `trecho`: controla a ordem das operações nos testes de corrida."""
+        self.ganchos.setdefault(trecho, []).append(funcao)
+
+    def ler(self, caminho):
+        unidade = caminho.rsplit("/", 1)[-1].removesuffix(".service")
+        with self.trava:
+            return {pid for pid, (_, u) in self.gpu.items() if u == unidade}
 
     def verificar(self, modo):
         """CONFLITO na restauração com processo experimental na GPU; LIVRE no resto,
@@ -50,6 +72,10 @@ class Sistema:
         with self.trava:
             if self.verificacoes:
                 estado = self.verificacoes.pop(0)
+            elif self.conflito_depois_de and any(
+                self.conflito_depois_de in c for c in self.comandos
+            ):
+                estado = Estado.CONFLITO
             elif modo == "restauracao" and any(
                 u.startswith("pegasus-exp-") for _, u in self.gpu.values()
             ):
@@ -62,6 +88,11 @@ class Sistema:
         return sum(c == f"systemctl --user start {unidade}" for c in self.comandos)
 
     def __call__(self, comando, limite):
+        texto = " ".join(comando)
+        for trecho in list(self.ganchos):
+            if trecho in texto:
+                for funcao in self.ganchos.pop(trecho):
+                    funcao()
         with self.trava:
             return self._executar(comando)
 
@@ -116,11 +147,16 @@ class Sistema:
             return 0, ""
         if comando[:3] == ["systemctl", "--user", "is-active"]:
             estados = [self.unidades.get(u, "inactive") for u in comando[3:]]
-            codigo = 0 if all(e == "active" for e in estados) else 3
+            # systemd: 0 se pelo menos uma está ativa (5º parecer; antes, "todas")
+            codigo = 0 if "active" in estados else 3
             return codigo, "".join(f"{e}\n" for e in estados)
         if comando[:3] == ["systemctl", "--user", "show"]:
             u = comando[3]
-            return 0, f"ActiveState={self.unidades[u]}\nSubState=running\nMainPID=1\n"
+            estado = self.unidades.get(u, "inactive")
+            cgroup = f"{RAIZ}/{u}.service" if estado != "inactive" else ""
+            return 0, (
+                f"ActiveState={estado}\nSubState=running\nMainPID=1\nControlGroup={cgroup}\n"
+            )
         if texto.startswith("readlink"):
             return 0, "/x/servidor/llm/qwen3.5-9b.env\n"
         if texto.startswith("sha256sum"):
@@ -135,15 +171,13 @@ class Sistema:
                 return 7, ""
             return 0, json.dumps({"llm": {"disponivel": self.unidades["pegasus-llm"] == "active"}})
         if texto.startswith("curl") and "models" in texto:
-            return 0, json.dumps({"data": [{"id": "qwen", "root": "/m/qwen"}]})
+            return 0, json.dumps({"data": [{"id": "qwen", "root": self.root_modelo}]})
         if texto == "turno-teste":
             if self.turno_registra:
-                registro = {"t": "9999-12-31T23:59:59", "tipo": "turno", "teste": True}
+                registro = {"sessao": self.turno_sessao, "tipo": "turno", "teste": True}
                 with self.turnos.open("a") as f:
                     f.write(json.dumps(registro) + "\n")
-            return 0, ""
-        if texto.endswith("pegasus-status"):
-            return 0, ""
+            return 0, f"Conectado: sessão {self.turno_sessao}, áudio de saída a 22050 Hz\n"
         raise AssertionError(f"comando inesperado: {texto}")
 
 
@@ -166,8 +200,10 @@ def criar(tmp_path):
             relogio=lambda: 1_800_000_000.0,
             exp=tmp_path / "exp",
             producao=tmp_path / "producao",
-            python="python",
+            diretorio=tmp_path / "repo" / "experimentos" / "selecao_llm",
+            python="/x/venv/bin/python",  # absoluto (5º parecer; antes "python")
             turnos=s.turnos,
+            ler_cgroup=s.ler,
         )
         return a, s
 
@@ -188,7 +224,7 @@ def _ate_experimento(a, s, janela_id="J1"):
     janela.atualizar(a, janela_id, r0=str(pasta / "r0.json"), turno_de_teste=TURNO)
     assert janela.desligar_producao(a, r0)[0]
     janela.atualizar(a, janela_id, fase="experimento")
-    janela.iniciar_inferencia(a, janela_id, "pegasus-exp-vllm", ["vllm"])
+    janela.iniciar_inferencia(a, janela_id, "pegasus-exp-vllm", VLLM)
     return r0
 
 
@@ -207,7 +243,7 @@ def test_janela_completa_na_ordem_certa(criar):
     a, s = criar()
 
     def passo(ctx):
-        ctx.iniciar("pegasus-exp-vllm", ["vllm"])
+        ctx.iniciar("pegasus-exp-vllm", VLLM)
 
     final = janela.executar_janela(a, [passo], 60, TURNO, "J1")
     assert final["terminal"] == janela.RESTAURADA and final["encerrada"]
@@ -218,6 +254,12 @@ def test_janela_completa_na_ordem_certa(criar):
     assert _i(c, "is-active pegasus-sup-guarda.timer") < _i(c, "stop pegasus-api")
     assert _i(c, "--on-active=4500s") >= 0
     assert "--property=Restart=no" in c[_i(c, "--unit pegasus-exp-vllm")]
+    for unidade in ("pegasus-exp-vllm", "pegasus-sup-guarda", "pegasus-sup-vigia"):
+        comando = c[_i(c, f"--unit {unidade}")]
+        assert "--working-directory=" in comando and "--setenv=PEGASUS_EXP=" in comando
+    assert "/x/venv/bin/python -m scripts.janela vigia" in c[_i(c, "--unit pegasus-sup-vigia")]
+    assert "--setenv=CUDA_VISIBLE_DEVICES=" in c[_i(c, "--unit pegasus-sup-vigia")]
+    assert not any("pegasus-status" in x for x in c)  # R7 sem o pegasus-status
     # R5 antes do R6; subida na ordem; supervisão parada só depois do R7
     assert _i(c, "stop pegasus-exp-*") < _i(c, "start pegasus-busca")
     assert _i(c, "start pegasus-busca") < _i(c, "start pegasus-llm") < _i(c, "start pegasus-api")
@@ -298,7 +340,7 @@ def test_interrupcao_no_meio_recupera(criar):
     a, s = criar()
 
     def passo(ctx):
-        ctx.iniciar("pegasus-exp-vllm", ["vllm"])
+        ctx.iniciar("pegasus-exp-vllm", VLLM)
         raise janela.Interrompida("sinal")
 
     final = janela.executar_janela(a, [passo, _nunca], 60, TURNO, "J1")
@@ -333,7 +375,7 @@ def test_nada_inicia_depois_do_cancelamento(criar):
     def passo(ctx):
         janela.cancelar(a, ctx.janela, "vigia")  # a vigia cancelou durante a inicialização
         with pytest.raises(janela.Cancelada):
-            ctx.iniciar("pegasus-exp-vllm", ["vllm"])
+            ctx.iniciar("pegasus-exp-vllm", VLLM)
 
     final = janela.executar_janela(a, [passo, _nunca], 60, TURNO, "J1")
     assert not any("--unit pegasus-exp-vllm" in c for c in s.comandos)
@@ -349,7 +391,7 @@ def test_cancelamento_concorrente_com_a_inicializacao(criar):
     def iniciar(i):
         barreira.wait()
         try:
-            janela.iniciar_inferencia(a, "J1", f"pegasus-exp-api{i}", ["api"])
+            janela.iniciar_inferencia(a, "J1", f"pegasus-exp-api{i}", ["/x/api"])
         except janela.Cancelada:
             erros.append(i)
 
@@ -368,7 +410,7 @@ def test_cancelamento_concorrente_com_a_inicializacao(criar):
     assert cancelamento >= 0
     # depois do cancelamento, nenhuma inicialização passa
     with pytest.raises(janela.Cancelada):
-        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api2", ["api"])
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api2", ["/x/api"])
     assert not any("--unit pegasus-exp-api2" in c for c in s.comandos)
 
 
@@ -376,9 +418,9 @@ def test_inferencia_so_inicia_na_fase_de_experimento(criar):
     a, s = criar()
     janela.escrever_atomico(a.arquivo_estado, {"janela": "J1", "fase": "desligando"})
     with pytest.raises(janela.Cancelada):
-        janela.iniciar_inferencia(a, "J1", "pegasus-exp-vllm", ["vllm"])
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-vllm", VLLM)
     with pytest.raises(janela.Cancelada):
-        janela.iniciar_inferencia(a, "OUTRA", "pegasus-exp-vllm", ["vllm"])
+        janela.iniciar_inferencia(a, "OUTRA", "pegasus-exp-vllm", VLLM)
 
 
 def test_inicio_da_inferencia_com_codigo_de_erro_levanta(criar):
@@ -386,14 +428,14 @@ def test_inicio_da_inferencia_com_codigo_de_erro_levanta(criar):
     _ate_experimento(a, s)
     s.falhar.add("--unit pegasus-exp-api")
     with pytest.raises(RuntimeError):
-        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api", ["api"])
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api", ["/x/api"])
 
 
 def test_unidade_fora_do_prefixo_e_recusada(criar):
     a, _ = criar()
     for nome in ("pegasus-llm", "scitechear-api", "pegasus-sup-x"):
         with pytest.raises(ValueError):
-            janela.iniciar_inferencia(a, "J1", nome, ["x"])
+            janela.iniciar_inferencia(a, "J1", nome, ["/x"])
 
 
 # --- R5, R6 e estados terminais -----------------------------------------------------------
@@ -443,12 +485,16 @@ def test_coordenador_nao_reexecuta_uma_restauracao_concluida(criar):
 
 
 def test_conflito_logo_depois_da_subida_desliga(criar):
+    # Mudança do 5º parecer: a exclusividade agora é verificada antes de cada subida e
+    # durante a espera, então o conflito é provocado pelo comando (depois de subir a
+    # API), e não pela posição na lista de verificações.
     a, s = criar()
     _ate_experimento(a, s)
-    s.verificacoes = [Estado.LIVRE, Estado.CONFLITO]
+    s.conflito_depois_de = "start pegasus-api"
     final = janela.recuperar(a, "J1", "teste")
     assert final["terminal"] == janela.DESLIGADA_POR_CONFLITO
-    assert s.comandos[-1] == "systemctl --user stop pegasus-api pegasus-llm pegasus-busca"
+    assert "systemctl --user stop pegasus-api pegasus-llm pegasus-busca" in s.comandos
+    assert all(e == "inactive" for u, e in s.unidades.items() if u in janela.ORDEM_SUBIDA)
 
 
 def test_falha_ao_subir_uma_unidade_para_as_iniciadas(criar):
@@ -457,7 +503,8 @@ def test_falha_ao_subir_uma_unidade_para_as_iniciadas(criar):
     s.falhar.add("start pegasus-api")
     final = janela.recuperar(a, "J1", "teste")
     assert final["terminal"] == janela.NAO_RESTAURADA and "pegasus-api" in final["motivo"]
-    assert s.comandos[-1] == "systemctl --user stop pegasus-api pegasus-llm pegasus-busca"
+    assert "systemctl --user stop pegasus-api pegasus-llm pegasus-busca" in s.comandos
+    assert s.unidades["pegasus-llm"] == "inactive"
 
 
 def test_arquivo_diferente_do_r0_impede_a_subida(criar):
@@ -553,22 +600,43 @@ def test_concorrentes_nao_revertem_a_recusa(criar):
     assert s.iniciadas("pegasus-llm") == 0
 
 
-def test_vigia_concorrente_com_o_fim_da_janela(criar):
+def test_vigia_primeiro_depois_o_fim_da_janela(criar):
+    # Mudança do 5º parecer: a versão anterior rodava as duas threads sem ordem e
+    # aceitava RESTAURADA depois de um conflito. Agora a ordem é controlada e um
+    # conflito visto pela vigia nunca termina em produção restaurada.
     a, s = criar()
     _ate_experimento(a, s)
-    s.verificacoes = [Estado.CONFLITO]  # quem verificar primeiro vê conflito
-    threads = [
-        threading.Thread(target=janela.passo_vigia, args=(a, "J1")),
-        threading.Thread(target=janela.recuperar, args=(a, "J1", "fim")),
-    ]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    s.verificacoes = [Estado.CONFLITO]
+    assert janela.passo_vigia(a, "J1") == "cancelou"
+    janela.recuperar(a, "J1", "fim")
     estado = janela.ler_estado(a)
-    assert estado["terminal"] in (janela.RESTAURADA, janela.NAO_RESTAURADA)
+    assert estado["terminal"] == janela.DESLIGADA_POR_CONFLITO
     assert sum(h.get("fase") == "recuperacao" for h in estado["historico"]) == 1
-    assert s.iniciadas("pegasus-llm") <= 1
+    assert s.iniciadas("pegasus-llm") == 0
+
+
+def test_fim_da_janela_primeiro_e_vigia_durante_a_subida(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    vigia = {}
+
+    def vigia_em_outra_thread():
+        def rodar():
+            with s.trava:
+                s.verificacoes = [Estado.CONFLITO]
+            vigia["resultado"] = janela.passo_vigia(a, "J1")
+
+        t = threading.Thread(target=rodar)
+        t.start()
+        t.join()
+
+    s.quando("start pegasus-llm", vigia_em_outra_thread)
+    final = janela.recuperar(a, "J1", "fim")
+    assert vigia["resultado"] == "impediu"
+    assert final["terminal"] == janela.DESLIGADA_POR_CONFLITO
+    assert s.iniciadas("pegasus-api") == 0  # parou de subir
+    assert s.unidades["pegasus-llm"] == "inactive" and s.unidades["pegasus-busca"] == "inactive"
+    assert janela.ler_estado(a)["impedimento"]
 
 
 # --- vigia ---------------------------------------------------------------------------------
@@ -580,7 +648,10 @@ def test_vigia_no_experimento_cancela_e_nao_insiste(criar):
     s.verificacoes = [Estado.CONFLITO, Estado.CONFLITO]  # vigia e R6
     assert janela.passo_vigia(a, "J1") == "cancelou"
     estado = janela.ler_estado(a)
-    assert estado["cancelada"] == "vigia" and estado["terminal"] == janela.NAO_RESTAURADA
+    # Mudança do 5º parecer: o impedimento gravado pela vigia prevalece no R6, então o
+    # terminal é desligada_por_conflito (antes, nao_restaurada pela 2ª verificação).
+    assert estado["cancelada"] == "vigia"
+    assert estado["terminal"] == janela.DESLIGADA_POR_CONFLITO
     assert janela.passo_vigia(a, "J1") == "terminal"
     assert s.iniciadas("pegasus-llm") == 0
 
@@ -606,7 +677,7 @@ def test_r0_registra_cada_unidade_e_so_hashes(criar):
     assert r0["unidades"]["pegasus-busca"]["ActiveState"] == "inactive"
     assert r0["ativas"] == ["pegasus-llm", "pegasus-api"]
     assert r0["modelo"] == {"id": "qwen", "root": "/m/qwen"}
-    assert r0["api"] == {"llm": {"disponivel": True}}
+    assert r0["/x/api"] == {"llm": {"disponivel": True}}
     assert "aaa" in r0["sha256"].values()
     assert janela.r0_incompleto(r0) == []
     assert not any(c.startswith(("cat ", "head ")) for c in s.comandos)
@@ -627,8 +698,10 @@ def test_r7_turno_sem_registro_de_teste_e_falha(criar):
     a, s = criar()
     _ate_experimento(a, s)
     s.turno_registra = False
-    antigo = {"t": "2020-01-01T00:00:00", "tipo": "turno", "teste": True}
-    s.turnos.write_text(json.dumps(antigo) + "\n")
+    # Mudança do 5º parecer: o turno é correlacionado pela sessão, não pelo horário; um
+    # registro de teste de outra sessão não conta.
+    outra = {"sessao": "ffff", "tipo": "turno", "teste": True}
+    s.turnos.write_text(json.dumps(outra) + "\n")
     final = janela.recuperar(a, "J1", "fim")
     assert final["r7"]["checagens"]["turno_de_teste"] is False
 
@@ -648,3 +721,303 @@ def test_escrita_atomica_nao_deixa_temporarios(tmp_path):
     janela.escrever_atomico(destino, {"janela": "J1", "fase": "experimento"})
     assert json.loads(destino.read_text())["fase"] == "experimento"
     assert [p.name for p in tmp_path.iterdir()] == ["x.json"]
+
+
+# --- 5º parecer: regressões dos quatro cenários do auditor ----------------------------------
+
+
+def test_cenario_1_conflito_da_vigia_no_experimento_nunca_termina_restaurado(criar):
+    """1.1: vigia vê CONFLITO no experimento; a verificação seguinte daria LIVRE."""
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.verificacoes = [Estado.CONFLITO]
+    assert janela.passo_vigia(a, "J1") == "cancelou"
+    estado = janela.ler_estado(a)
+    assert estado["terminal"] == janela.DESLIGADA_POR_CONFLITO
+    assert "vigia" in estado["impedimento"]["motivo"]
+    assert s.iniciadas("pegasus-llm") == 0
+    # nenhum caminho automático remove o impedimento, mesmo com LIVRE agora
+    for motivo in ("guarda", "fim da janela", "trap"):
+        assert janela.recuperar(a, "J1", motivo)["terminal"] == janela.DESLIGADA_POR_CONFLITO
+    assert janela.passo_vigia(a, "J1") == "terminal"
+    assert s.iniciadas("pegasus-llm") == 0
+    # só o coordenador, e fica no histórico
+    final = janela.recuperar(a, "J1", "autorizada", janela.COORDENADOR, TURNO)
+    assert final["terminal"] == janela.RESTAURADA and final["impedimento"] is None
+    assert final["impedimento_removido"]["por"] == janela.COORDENADOR
+    assert s.iniciadas("pegasus-llm") == 1
+
+
+def test_impedimento_sem_terminal_tambem_bloqueia_a_recuperacao_automatica(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    janela.impedir(a, "J1", "teste")
+    final = janela.recuperar(a, "J1", "guarda")
+    assert final["terminal"] == janela.DESLIGADA_POR_CONFLITO
+    assert s.iniciadas("pegasus-llm") == 0
+    assert not any(u.startswith("pegasus-exp-") for _, u in s.gpu.values())  # R5 rodou
+
+
+def test_cenario_2_literal_desligada_por_conflito_so_com_unidades_paradas(criar):
+    """1.2, como o auditor reproduziu: [LIVRE, CONFLITO] e falha no stop da produção."""
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.verificacoes = [Estado.LIVRE, Estado.CONFLITO]
+    s.falhar.add("stop pegasus-api pegasus-llm pegasus-busca")
+    final = janela.recuperar(a, "J1", "teste")
+    # o conflito agora é visto antes da primeira subida: nada subiu, nada a parar
+    assert final["terminal"] == janela.DESLIGADA_POR_CONFLITO
+    assert all(s.unidades[u] == "inactive" for u in janela.ORDEM_SUBIDA)
+
+
+def test_cenario_2_conflito_depois_da_subida_com_stop_falhando(criar):
+    a, s = criar()
+    s.conflito_depois_de = "start pegasus-api"
+    s.quando("start pegasus-api", lambda: s.falhar.add("stop pegasus-api"))
+    final = janela.executar_janela(a, [], 60, TURNO, "J1")
+    assert final["terminal"] == janela.DESLIGAMENTO_NAO_CONFIRMADO
+    assert final["impedimento"] and "não confirmado" in final["motivo"]
+    assert all(s.unidades[u] == "active" for u in janela.ORDEM_SUBIDA)  # continuam no ar
+    assert "desligamento não confirmado" in a.alerta.read_text()
+    starts = sum(s.iniciadas(u) for u in janela.ORDEM_SUBIDA)
+    assert janela.recuperar(a, "J1", "guarda")["terminal"] == janela.DESLIGAMENTO_NAO_CONFIRMADO
+    assert janela.passo_vigia(a, "J1") == "terminal"
+    assert sum(s.iniciadas(u) for u in janela.ORDEM_SUBIDA) == starts
+    with pytest.raises(janela.JanelaOcupada, match="recuperação do coordenador pendente"):
+        janela.executar_janela(a, [], 60, TURNO, "J2")
+
+
+def test_r2_nao_confirmado_nao_inicia_experimento(criar):
+    a, s = criar()
+    s.falhar.add("stop pegasus-api pegasus-llm pegasus-busca")
+    final = janela.executar_janela(a, [_nunca], 60, TURNO, "J1")
+    assert not any(h.get("fase") == "experimento" for h in final["historico"])
+    assert not any("--unit pegasus-exp-" in c for c in s.comandos)
+
+
+def test_vigia_depois_da_restauracao_com_stop_falhando_nao_confirma(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    janela.recuperar(a, "J1", "fim")
+    s.verificacoes = [Estado.CONFLITO]
+    s.falhar.add("stop pegasus-api")
+    assert janela.passo_vigia(a, "J1") == "desligamento_nao_confirmado"
+    estado = janela.ler_estado(a)
+    assert estado["terminal"] == janela.DESLIGAMENTO_NAO_CONFIRMADO and estado["impedimento"]
+
+
+def test_pids_desconhecidos_nao_confirmam_o_desligamento(criar):
+    a, s = criar()
+
+    def quebrado(caminho):
+        raise janela.Indeterminado("sem permissão")
+
+    a.ler_cgroup = quebrado
+    ok, motivo = janela.parar_confirmado(a, ["pegasus-llm"])
+    assert not ok and "PIDs" in motivo
+
+
+def test_cenario_3_vigia_na_recuperacao_verifica_no_modo_da_etapa(criar):
+    """1.3: na recuperação a vigia não fica só aguardando."""
+    a, s = criar()
+    _ate_experimento(a, s)
+    resultados = []
+
+    def vigia():  # no R5 o processo experimental ainda está na GPU: modo experimento
+        resultados.append((janela.ler_estado(a)["etapa"], janela.passo_vigia(a, "J1")))
+
+    s.quando("stop pegasus-exp-*", vigia)
+    s.quando("start pegasus-busca", vigia)
+    final = janela.recuperar(a, "J1", "fim")
+    assert resultados == [("r5", "livre"), ("r6", "livre")]
+    assert final["terminal"] == janela.RESTAURADA
+
+
+def test_cenario_3_conflito_durante_a_espera_da_subida(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.quando(
+        "is-active pegasus-busca pegasus-llm pegasus-api", lambda: janela.impedir(a, "J1", "vigia")
+    )
+    final = janela.recuperar(a, "J1", "fim")
+    assert final["terminal"] == janela.DESLIGADA_POR_CONFLITO
+    assert all(s.unidades[u] == "inactive" for u in janela.ORDEM_SUBIDA)
+
+
+def test_cenario_3_guarda_durante_o_r2_espera_e_o_experimento_nao_comeca(criar):
+    """A guarda dispara no meio do R2: o cancelamento é gravado na hora, a recuperação
+    espera o R2 terminar e a janela nunca passa ao experimento."""
+    a, s = criar()
+    erros = []
+
+    def guarda():
+        try:
+            janela.recuperar(a, "J1", "guarda")
+        except Exception as e:  # noqa: BLE001
+            erros.append(e)
+
+    t = threading.Thread(target=guarda)
+
+    def disparar_guarda():
+        t.start()
+        while not (janela.ler_estado(a) or {}).get("cancelada"):  # condição, não tempo
+            time.sleep(0.001)
+
+    s.quando("stop pegasus-api pegasus-llm pegasus-busca", disparar_guarda)
+    final = janela.executar_janela(a, [_nunca], 60, TURNO, "J1")
+    t.join()
+    assert erros == []
+    assert final["terminal"] == janela.RESTAURADA
+    assert not any(h.get("fase") == "experimento" for h in final["historico"])
+    c = s.comandos
+    assert _i(c, "stop pegasus-api pegasus-llm pegasus-busca") < _i(c, "start pegasus-busca")
+    assert s.iniciadas("pegasus-llm") == 1
+
+
+def test_cenario_4_nova_janela_nao_apaga_recuperacao_pendente(criar):
+    """1.4: janela encerrada em nao_restaurada bloqueia a próxima e o R0 fica."""
+    a, s = criar()
+
+    def muda_arquivo(ctx):
+        s.hash_llm = "mudou"
+
+    final = janela.executar_janela(a, [muda_arquivo], 60, TURNO, "J1")
+    assert final["terminal"] == janela.NAO_RESTAURADA and final["encerrada"]
+    with pytest.raises(janela.JanelaOcupada, match="J1"):
+        janela.executar_janela(a, [], 60, TURNO, "J2")
+    estado = janela.ler_estado(a)
+    assert estado["janela"] == "J1" and (a.exp / "execucoes" / "J1" / "r0.json").exists()
+    assert not (a.exp / "execucoes" / "J2").exists()
+    s.hash_llm = "aaa"
+    assert janela.recuperar(a, "J1", "ok", janela.COORDENADOR, TURNO)["terminal"] == (
+        janela.RESTAURADA
+    )
+    assert janela.executar_janela(a, [], 60, TURNO, "J2")["terminal"] == janela.RESTAURADA
+
+
+def test_guarda_atrasada_de_janela_anterior_nao_age(criar):
+    a, s = criar()
+    janela.executar_janela(a, [], 60, TURNO, "J1")
+    assert janela.recuperar(a, "J1", "guarda")["terminal"] == janela.RESTAURADA  # nada faz
+
+    def passo(ctx):
+        antes = list(s.comandos)
+        for origem in (janela.AUTOMATICO, janela.COORDENADOR):
+            with pytest.raises(janela.EstadoInconsistente):
+                janela.recuperar(a, "J1", "guarda atrasada", origem)
+        assert s.comandos == antes
+
+    final = janela.executar_janela(a, [passo], 60, TURNO, "J2")
+    assert final["janela"] == "J2" and final["terminal"] == janela.RESTAURADA
+    assert s.iniciadas("pegasus-llm") == 2  # uma por janela
+
+
+def test_falha_ao_encerrar_a_supervisao_bloqueia_a_proxima_janela(criar):
+    a, s = criar()
+    s.falhar.add("stop pegasus-sup-guarda.timer")
+    final = janela.executar_janela(a, [], 60, TURNO, "J1")
+    assert final["terminal"] == janela.RESTAURADA and final["supervisao_encerrada"] is False
+    assert "R8" in a.alerta.read_text()
+    with pytest.raises(janela.JanelaOcupada, match="supervisão"):
+        janela.executar_janela(a, [], 60, TURNO, "J2")
+
+
+def test_estado_ilegivel_bloqueia_a_janela(criar):
+    a, s = criar()
+    a.exp.mkdir(parents=True)
+    a.arquivo_estado.write_text("{quebrado")
+    with pytest.raises(janela.JanelaOcupada, match="ilegível"):
+        janela.executar_janela(a, [], 60, TURNO, "J1")
+
+
+# --- 5º parecer: ajustes operacionais ---------------------------------------------------------
+
+
+def test_integridade_do_checkout_conferida_antes_da_subida(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    (a.producao / "modelos" / "hub" / "models--x--qwen" / "refs").mkdir(parents=True)
+    (a.producao / "modelos" / "hub" / "models--x--qwen" / "refs" / "main").write_text("b" * 40)
+    final = janela.recuperar(a, "J1", "fim")
+    assert final["terminal"] == janela.NAO_RESTAURADA and "refs_modelos" in final["motivo"]
+    assert s.iniciadas("pegasus-busca") == 0
+
+
+def test_inferencia_nao_inicia_com_a_producao_ativa(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.unidades["pegasus-busca"] = "active"
+    with pytest.raises(janela.Cancelada, match="produção"):
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api", ["/x/api"])
+
+
+def test_verificacao_antes_de_cada_inferencia(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.verificacoes = [Estado.INCONCLUSIVO]
+    with pytest.raises(janela.Cancelada):
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api", ["/x/api"])
+    assert janela.ler_estado(a)["impedimento"]
+    assert not any("--unit pegasus-exp-api" in c for c in s.comandos)
+    with pytest.raises(janela.Cancelada):  # o impedimento vale para as próximas
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api", ["/x/api"])
+
+
+def test_comando_e_interpretador_precisam_de_caminho_absoluto(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    with pytest.raises(ValueError):
+        janela.iniciar_inferencia(a, "J1", "pegasus-exp-api", ["vllm"])
+    a.python = "python"
+    with pytest.raises(ValueError):
+        janela.iniciar_supervisao(a, "J1", 60)
+
+
+def test_revisao_nao_comprovada_pede_decisao_antes_de_desligar(criar):
+    a, s = criar()
+    s.root_modelo = "RedHatAI/Qwen3.5-9B-FP8-dynamic"  # carregado pelo nome
+    final = janela.executar_janela(a, [], 60, TURNO, "J1")
+    assert final["terminal"] == janela.ABORTADA_ANTES and "revisão" in final["motivo"]
+    assert not any("stop pegasus-api" in c for c in s.comandos)
+    a2, s2 = criar()
+    s2.root_modelo = "RedHatAI/Qwen3.5-9B-FP8-dynamic"
+    final = janela.executar_janela(a2, [], 60, TURNO, "J2", aceitar_revisao_nao_comprovada=True)
+    assert final["terminal"] == janela.RESTAURADA
+
+
+def test_revisao_comprovada_pelo_snapshot():
+    r0 = {"modelo": {"root": SNAPSHOT}, "args_vllm": None}
+    assert janela.revisao_do_modelo(r0) == {
+        "revisao": "a" * 40,
+        "comprovada": True,
+        "fonte": "root",
+    }
+    r0 = {"modelo": {"root": "x"}, "args_vllm": f"{{'model': '{SNAPSHOT}'}}"}
+    assert janela.revisao_do_modelo(r0)["fonte"] == "args"
+    assert not janela.revisao_do_modelo({"modelo": {"root": "x"}, "args_vllm": ""})["comprovada"]
+
+
+def test_r7_turno_sem_sessao_identificada_e_falha(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.turno_sessao = ""  # o cliente não mostrou a sessão
+    final = janela.recuperar(a, "J1", "fim")
+    assert final["r7"]["checagens"]["turno_de_teste"] is False
+
+
+def test_r7_correlaciona_pela_sessao_do_cliente(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    final = janela.recuperar(a, "J1", "fim")
+    assert final["r7"]["sessao_de_teste"] == "ab12"
+    assert final["r7"]["resultado"] == "sucesso"
+    assert "pegasus_status" not in final["r7"]["checagens"]
+
+
+def test_r7_com_unidade_que_nao_ficou_ativa_e_falha(criar):
+    a, s = criar()
+    r0 = _ate_experimento(a, s)
+    janela.recuperar(a, "J1", "fim")
+    s.unidades["pegasus-busca"] = "failed"
+    r7 = janela.verificacao_funcional(a, r0, TURNO)
+    assert r7["checagens"]["unidades_ativas"] is False and r7["resultado"] == "falha"
