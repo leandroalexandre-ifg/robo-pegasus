@@ -1,0 +1,96 @@
+{
+ "id": "4316af",
+ "passos": [
+  {
+   "t": 1797863947.0065677,
+   "passo": "exclusividade",
+   "estado": "LIVRE",
+   "motivos": [],
+   "unidades": {
+    "scitechear-api": "inactive",
+    "scitechear-worker": "inactive"
+   }
+  },
+  {
+   "t": 1797863947.024593,
+   "passo": "criada",
+   "unidade": "pegasus-sup-teste-4316af-vigia1",
+   "codigo": 0,
+   "s": 0.018
+  },
+  {
+   "t": 1797863947.0302243,
+   "passo": "criada",
+   "unidade": "pegasus-sup-teste-4316af-guarda1",
+   "codigo": 0,
+   "s": 0.005
+  },
+  {
+   "t": 1797863950.0355823,
+   "passo": "propriedades",
+   "unidade": "pegasus-sup-teste-4316af-vigia1.service",
+   "Restart": "no",
+   "MainPID": "2989800",
+   "ExecStart": "{ path=/data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python ; argv[]=/data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.ensaio_e2 marcador --arquivo /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/marcador_vigia1.json --dormir-s 600 ; ignore_errors=no ; start_time=[Mon 2026-12-21 14:39:07 UTC] ; stop_time=[n/a] ; pid=2989800 ; code=(null) ; status=0/0 }",
+   "ControlGroup": "/user.slice/user-1003.slice/user@1003.service/app.slice/pegasus-sup-teste-4316af-vigia1.service",
+   "Environment": "PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/exp PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus CUDA_VISIBLE_DEVICES=",
+   "WorkingDirectory": "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm",
+   "Id": "pegasus-sup-teste-4316af-vigia1.service",
+   "LoadState": "loaded",
+   "ActiveState": "active",
+   "SubState": "running",
+   "CollectMode": "inactive-or-failed"
+  },
+  {
+   "t": 1797863950.0356712,
+   "passo": "cgroup",
+   "unidade": "pegasus-sup-teste-4316af-vigia1",
+   "pids": []
+  },
+  {
+   "t": 1797863950.0356915,
+   "passo": "INTERROMPIDO",
+   "motivo": "pegasus-sup-teste-4316af-vigia1: propriedades inesperadas: ['MainPID 2989800 fora do cgroup set()']"
+  },
+  {
+   "t": 1797863950.0526555,
+   "passo": "limpeza_stop",
+   "unidades": [
+    "pegasus-sup-teste-4316af-vigia1.service",
+    "pegasus-sup-teste-4316af-guarda1.timer"
+   ],
+   "codigo": 0
+  },
+  {
+   "t": 1797863952.109432,
+   "passo": "limpeza_final",
+   "estados": {
+    "pegasus-sup-teste-4316af-vigia1.service": "not-found/inactive/dead",
+    "pegasus-sup-teste-4316af-guarda1.timer": "not-found/inactive/dead",
+    "pegasus-sup-teste-4316af-guarda1.service": "not-found/inactive/dead"
+   },
+   "list_units": "",
+   "processos": "",
+   "removidas": true
+  }
+ ],
+ "codigo": 1,
+ "comandos": [
+  "systemctl --user list-units --all --plain --no-legend pegasus-sup-* pegasus-exp-*",
+  "systemd-run --user --unit pegasus-sup-teste-4316af-vigia1 --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/exp --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.ensaio_e2 marcador --arquivo /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/marcador_vigia1.json --dormir-s 600",
+  "systemd-run --user --unit pegasus-sup-teste-4316af-guarda1 --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/exp --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= --on-active=60s -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.ensaio_e2 marcador --arquivo /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/marcador_guarda1.json --dormir-s 0",
+  "systemctl --user show pegasus-sup-teste-4316af-vigia1.service --property=Id --property=LoadState --property=ActiveState --property=SubState --property=Restart --property=CollectMode --property=WorkingDirectory --property=Environment --property=ExecStart --property=ControlGroup --property=MainPID",
+  "systemctl --user show pegasus-sup-teste-4316af-vigia1.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-guarda1.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-guarda1.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user stop pegasus-sup-teste-4316af-vigia1.service pegasus-sup-teste-4316af-guarda1.timer",
+  "systemctl --user show pegasus-sup-teste-4316af-vigia1.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-guarda1.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-guarda1.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-vigia1.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-guarda1.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-4316af-guarda1.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user list-units --all --plain --no-legend pegasus-sup-teste-4316af-*",
+  "pgrep -af /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao/marcador_"
+ ]
+}
