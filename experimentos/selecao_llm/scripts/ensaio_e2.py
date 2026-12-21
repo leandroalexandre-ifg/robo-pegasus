@@ -44,7 +44,17 @@ PROPRIEDADES = (
     "ControlGroup",
     "MainPID",
 )
-PROPRIEDADES_TIMER = ("Id", "LoadState", "ActiveState", "SubState", "TimersMonotonic", "Unit")
+PROPRIEDADES_TIMER = (
+    "Id",
+    "LoadState",
+    "ActiveState",
+    "SubState",
+    "TimersMonotonic",
+    "AccuracyUSec",
+    "Unit",
+)
+# Revisão final (P1): tolerância experimental do disparo, não garantia de tempo real.
+TOLERANCIA_DISPARO_S = 2.0
 
 
 class Interrompido(Exception):
@@ -138,14 +148,14 @@ class Ensaio:
     # --- criação ---
 
     def criar(self, papel: str, timer_s: int | None, dormir_s: float) -> str:
-        from scripts.janela import _transitoria
+        from scripts.janela import _transitoria, opcoes_timer
 
         nome = self.nome(papel)
         marcador_arq = self.saida / f"marcador_{papel}.json"
         comando = [
             *_transitoria(self.amb, nome),
             "--setenv=CUDA_VISIBLE_DEVICES=",
-            *([f"--on-active={timer_s}s"] if timer_s else []),
+            *(opcoes_timer(timer_s) if timer_s else []),  # as mesmas opções da guarda
             "--",
             self.amb.python,
             "-m",
@@ -206,6 +216,8 @@ class Ensaio:
                 problemas.append(f"timer: {t}")
             if "OnActiveUSec=1min " not in t.get("TimersMonotonic", ""):  # 60 s
                 problemas.append(f"TimersMonotonic={t.get('TimersMonotonic')}")
+            if t.get("AccuracyUSec") != "1s":  # P1
+                problemas.append(f"AccuracyUSec={t.get('AccuracyUSec')}")
         if problemas:
             raise Interrompido(f"{nome}: propriedades inesperadas: {problemas}")
 
@@ -258,7 +270,16 @@ class Ensaio:
             time.sleep(1)
         time.sleep(2)
         m = self.conferir_marcador("guarda1")
-        self.passo("disparo_natural", apos_s=round(m["t"] - inicio, 3))
+        apos = m["t"] - inicio
+        atraso = apos - GUARDA_S
+        self.passo(
+            "disparo_natural",
+            apos_s=round(apos, 3),
+            atraso_s=round(atraso, 3),
+            tolerancia_s=TOLERANCIA_DISPARO_S,
+        )
+        if not 0 <= atraso <= TOLERANCIA_DISPARO_S:
+            raise Interrompido(f"disparo fora da tolerância: {atraso:.3f} s de atraso")
         self.passo("estado_apos_disparo", estados=self.carregadas())
         ok = encerrar_supervisao(self.amb, guarda_servico=False, guarda=guarda, vigia=vigia)
         self.passo("r8_como_guarda", ok=ok, estados=self.carregadas())
@@ -275,14 +296,9 @@ class Ensaio:
         self.conferir_propriedades(guarda, timer=True, rodando=False)
         ok = encerrar_supervisao(self.amb, guarda_servico=True, guarda=guarda, vigia=vigia)
         self.passo("r8_fluxo_principal", ok=ok, apos_s=round(time.time() - inicio, 3))
-        estados = self.carregadas()
-        self.passo("estado_apos_r8", estados=estados)
-        if not ok:
-            # Achado 2 da 2ª execução (códigos 4/5 com unidades já descarregadas): só é
-            # aceito se a conferência independente mostra as três unidades descarregadas.
-            if not all(e.startswith("not-found/inactive") for e in estados.values()):
-                raise Interrompido(f"R8 (fluxo principal) não confirmou a parada: {estados}")
-            self.passo("r8_nao_confirmado_achado_2", estados=estados)
+        self.passo("estado_apos_r8", estados=self.carregadas())
+        if not ok:  # revisão final (P2): o R8 tem de confirmar nos dois caminhos
+            raise Interrompido("R8 (fluxo principal) não confirmou a parada")
         while time.time() - inicio < ESPERA_CANCELADA_S:
             time.sleep(2)
         disparou = (self.saida / "marcador_guarda2.json").exists()
