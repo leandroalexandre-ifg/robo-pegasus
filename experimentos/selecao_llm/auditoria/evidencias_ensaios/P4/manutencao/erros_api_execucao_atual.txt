@@ -1,0 +1,2 @@
+2026-12-21T23:09:59+00:00 numbersia python[2934072]: 2026-12-21 23:09:59,083 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado
+2026-12-21T23:11:19+00:00 numbersia python[2934072]: 2026-12-21 23:11:19,121 ERROR pegasus.saude: LLM fora do ar; tablets em desconectado

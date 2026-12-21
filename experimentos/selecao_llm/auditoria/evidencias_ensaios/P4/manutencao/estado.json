@@ -1,0 +1,32 @@
+{
+ "estado": "rollback_reprovado",
+ "codigo": 2,
+ "detalhe": "validação do rollback reprovada",
+ "servicos": {
+  "estados": {
+   "pegasus-llm": "active",
+   "pegasus-api": "active",
+   "pegasus-busca": "active"
+  },
+  "mainpid": {
+   "pegasus-llm": "3001724",
+   "pegasus-api": "2934072",
+   "pegasus-busca": "2816844"
+  },
+  "processos_5090": [
+   {
+    "pid": 2934072,
+    "memoria": "2402 MiB",
+    "nome": "ts/leandro/robo-pegasus/.venv/bin/python"
+   },
+   {
+    "pid": 3002170,
+    "memoria": "14830 MiB",
+    "nome": "VLLM::EngineCore"
+   }
+  ]
+ },
+ "coerente": true,
+ "indisponibilidade_min": 2.13,
+ "t": "2026-12-21T23:12:04Z"
+}

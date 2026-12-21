@@ -1,0 +1,156 @@
+{
+ "nome": "p4",
+ "troca": {
+  "parada_s": 0.9,
+  "subida_s": 75.9,
+  "prazo_da_fase_s": 170,
+  "folga_s": 93.1,
+  "pronto": {
+   "mainpid": "3000051",
+   "nrestarts": "0"
+  }
+ },
+ "comparacao": {
+  "checkout": {
+   "ok": true,
+   "observado": [
+    "23feeb43c8682b140b7c74b3203ec0f05eba0021",
+    ""
+   ]
+  },
+  "llm_env": {
+   "ok": true,
+   "observado": "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env"
+  },
+  "hashes_fora_do_perfil": {
+   "ok": true,
+   "observado": []
+  },
+  "hash_do_perfil": {
+   "ok": true,
+   "observado": "4918716b1f5a337041beea73b0be7d9983900047e65d30b311152ba9d9c7796c"
+  },
+  "refs_dos_modelos": {
+   "ok": true,
+   "observado": {
+    "models--Qwen--Qwen3-0.6B": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "models--RedHatAI--Qwen3.5-9B-FP8-dynamic": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+    "models--Systran--faster-whisper-large-v3": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+    "models--cyankiwi--Qwen3.8-27B-AWQ-INT4": "e3a700906e6a73ba4290b1873dc2ba8198527ab5",
+    "models--intfloat--multilingual-e5-small": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+    "models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+   }
+  },
+  "modelo_servido": {
+   "ok": true,
+   "observado": "RedHatAI/Qwen3.5-9B-FP8-dynamic"
+  },
+  "argumentos_do_vllm": {
+   "ok": true,
+   "observado": {
+    "revision": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+    "diferencas": []
+   }
+  },
+  "revisao_no_engine": {
+   "ok": true,
+   "observado": [
+    "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+    "b7b02b9b0e128b5961be3226ce85d71cd52a94a7"
+   ]
+  },
+  "revisao_comprovada": {
+   "ok": true,
+   "observado": {
+    "revisao": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+    "comprovada": true,
+    "fonte": "args_revision"
+   }
+  },
+  "kv_cache": {
+   "ok": true,
+   "observado": 16042
+  },
+  "unidades_ativas": {
+   "ok": true,
+   "observado": {
+    "pegasus-llm": "active",
+    "pegasus-api": "active",
+    "pegasus-busca": "active"
+   }
+  },
+  "api_e_busca_preservadas": {
+   "ok": true,
+   "observado": {
+    "pegasus-api": "2934072",
+    "pegasus-busca": "2816844"
+   }
+  },
+  "llm_estavel": {
+   "ok": true,
+   "observado": {
+    "mainpid": "3000051",
+    "nrestarts": "0"
+   }
+  },
+  "processos_na_5090": {
+   "ok": true,
+   "observado": 2
+  },
+  "vram_por_unidade": {
+   "ok": true,
+   "observado": {
+    "antes": {
+     "pegasus-llm": 15196,
+     "pegasus-api": 2402
+    },
+    "depois": {
+     "pegasus-llm": 14736,
+     "pegasus-api": 2402
+    }
+   }
+  },
+  "api": {
+   "ok": true,
+   "observado": {
+    "disponivel": true
+   }
+  },
+  "sem_erros_novos": {
+   "ok": false,
+   "observado": {
+    "pegasus-llm": 0,
+    "pegasus-api": 1
+   }
+  }
+ },
+ "funcionais": {
+  "texto": {
+   "ok": true,
+   "observado": "azul"
+  },
+  "ferramenta": {
+   "ok": true,
+   "observado": ""
+  },
+  "visao": {
+   "ok": true,
+   "observado": "Vermelho"
+  },
+  "turno_api": {
+   "ok": true,
+   "observado": true
+  }
+ },
+ "painel": null,
+ "revisao_original": {
+  "prova": {
+   "revisao": null,
+   "comprovada": false,
+   "fonte": null
+  },
+  "nota": "Revisão originalmente carregada não comprovada: o vLLM subiu em 16/12 pelo nome do repositório (revision=main). O refs/main aponta para b7b02b9b desde 07/12, o que indica, sem provar, que o snapshot carregado era esse."
+ },
+ "veredito": "reprovado"
+}
