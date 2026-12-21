@@ -159,7 +159,23 @@ def ciclo_a() -> list[Passo]:
     return [subir("B1"), aguardar_saude("B1"), aguardar_interrupcao("ciclo_a", ESPERA_SINAL_A_S)]
 
 
-def ciclo_b() -> list[Passo]:
+class CicloNaoLiberado(RuntimeError):
+    """O roteiro se recusa antes do R0: nada é tocado na produção."""
+
+
+def exigir_aprovados(exp: Path, *ciclos: str) -> None:
+    from scripts.conferir_ciclo import veredito_aprovado
+
+    faltam = [c for c in ciclos if veredito_aprovado(exp, c) is None]
+    if faltam:
+        raise CicloNaoLiberado(
+            f"sem veredito com aprovação integral do(s) ciclo(s) {', '.join(faltam).upper()}"
+        )
+
+
+def ciclo_b(exp: Path | None = None) -> list[Passo]:
+    """Condição 6 do coordenador: só com o ciclo A aprovado em todos os critérios."""
+    exigir_aprovados(exp or EXP, "a")
     return [subir("B1"), aguardar_saude("B1"), aguardar_interrupcao("ciclo_b", ESPERA_SINAL_B_S)]
 
 
@@ -322,7 +338,10 @@ def em_sequencia(*partes: Callable[[Contexto, float], None]) -> Callable[[Contex
     return executar
 
 
-def principal() -> list[Passo]:
+def principal(exp: Path | None = None) -> list[Passo]:
+    """AU11: só com os ciclos A e B aprovados integralmente (e a nova autorização
+    expressa do coordenador, que é do operador conferir)."""
+    exigir_aprovados(exp or EXP, "a", "b")
     return [
         subir("B1"),
         aguardar_saude("B1"),

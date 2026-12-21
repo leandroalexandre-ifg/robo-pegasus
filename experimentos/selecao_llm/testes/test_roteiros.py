@@ -1,9 +1,23 @@
 """Roteiros da 1ª janela sobre o simulador do systemd (test_janela.Sistema)."""
 
+import json
+
 import pytest
 
 from scripts import janela, roteiros
 from testes.test_janela import PROC_EXP, TURNO, criar  # noqa: F401 (fixture)
+
+
+def _aprovados(a, *ciclos):
+    """Vereditos gravados com aprovação integral (o que o conferir_ciclo grava)."""
+    from scripts import conferir_ciclo as cc
+
+    for ciclo in ciclos:
+        destino = cc.arquivo_veredito(a.exp, f"C{ciclo.upper()}", ciclo)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        criterios = {k: {"ok": True, "observado": None} for k in cc.CRITERIOS[ciclo]}
+        destino.write_text(json.dumps({"ciclo": ciclo, "aprovado": True, "criterios": criterios}))
+    return a.exp
 
 
 class SinalDoOperador:
@@ -51,7 +65,7 @@ def test_r3_vllm_que_nao_fica_saudavel_vai_ao_r5_e_r6(criar):  # noqa: F811
         s.gpu.pop(PROC_EXP[0])
 
     s.quando("8111/health", morre)
-    final = janela.executar_janela(a, roteiros.ciclo_b(), 5, TURNO, "CB")
+    final = janela.executar_janela(a, roteiros.ciclo_b(_aprovados(a, "a")), 5, TURNO, "CB")
     assert final["terminal"] == janela.RESTAURADA
     assert any("R3: pegasus-exp-vllm descarregada" in e for e in final["eventos"])
 
@@ -65,7 +79,7 @@ def test_os_comandos_b0_e_b1_so_diferem_na_fracao():
 
 def test_principal_com_tempo_roda_todos_os_blocos_e_troca_para_a_b0(criar):  # noqa: F811
     a, s = criar()
-    final = janela.executar_janela(a, roteiros.principal(), 170, TURNO, "JP")
+    final = janela.executar_janela(a, roteiros.principal(_aprovados(a, "a", "b")), 170, TURNO, "JP")
     assert final["terminal"] == janela.RESTAURADA and not final.get("cortes")
     medicoes = [c for c in s.comandos if " -m scripts." in c and not c.startswith("systemd-run")]
     assert [m.split(" -m ")[1].split()[0] for m in medicoes] == [
@@ -89,7 +103,56 @@ def test_principal_sem_tempo_corta_o_bloco_e_os_seguintes(criar, duracao, cortad
     a.relogio = lambda: 1_800_000_000.0 + passado[0]
     # cada medição gasta o tempo previsto do bloco
     s.quando("scripts.validar_instrumentacao", lambda: passado.__setitem__(0, passado[0] + 3600))
-    final = janela.executar_janela(a, roteiros.principal(), duracao, TURNO, "JP")
+    final = janela.executar_janela(
+        a, roteiros.principal(_aprovados(a, "a", "b")), duracao, TURNO, "JP"
+    )
     assert final["terminal"] == janela.RESTAURADA
     assert final["cortes"][0]["bloco"] == cortado
     assert not any("scripts.bateria_isolada" in c for c in s.comandos)
+
+
+def test_ciclo_b_recusa_antes_do_r0_sem_o_ciclo_a_integralmente_aprovado(criar):  # noqa: F811
+    """Condição 6: o roteiro do ciclo B nem é montado sem o veredito aprovado do A."""
+    from scripts import conferir_ciclo as cc
+
+    a, s = criar()
+    with pytest.raises(roteiros.CicloNaoLiberado):
+        roteiros.ciclo_b(a.exp)
+    _aprovados(a, "a")
+    destino = cc.arquivo_veredito(a.exp, "CA", "a")
+    v = json.loads(destino.read_text())
+    v["criterios"]["sem_alerta_novo"]["ok"] = False  # 11 de 12 não basta
+    destino.write_text(json.dumps(v))
+    with pytest.raises(roteiros.CicloNaoLiberado):
+        roteiros.ciclo_b(a.exp)
+    del v["criterios"]["sem_alerta_novo"]  # critério faltando também não
+    v["criterios"] = {k: {"ok": True} for k in v["criterios"]}
+    destino.write_text(json.dumps(v))
+    with pytest.raises(roteiros.CicloNaoLiberado):
+        roteiros.ciclo_b(a.exp)
+    _aprovados(a, "a")
+    assert len(roteiros.ciclo_b(a.exp)) == 3
+    assert s.comandos == []  # nada foi executado
+    with pytest.raises(roteiros.CicloNaoLiberado):
+        roteiros.principal(a.exp)  # falta o B
+
+
+def test_args_do_vllm_experimental_iguais_aos_da_producao_versionada():
+    """O PEGASUS_LLM_ARGS e os argumentos fixos da unidade não passam pelo
+    experimento.env: o roteiro os repete, e este teste os prende ao que a produção usa
+    (unidade e perfil do repositório), fora a porta, a fração e a revisão."""
+    import shlex
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[3] / "servidor"
+    unidade = (raiz / "systemd" / "pegasus-llm.service").read_text()
+    exec_start = next(lin for lin in unidade.splitlines() if lin.startswith("ExecStart="))
+    fixos = shlex.split(exec_start)
+    fixos = fixos[fixos.index("--max-model-len") : fixos.index("$PEGASUS_LLM_ARGS")]
+    perfil = (raiz / "llm" / "qwen3.5-9b.env").read_text()
+    linha = next(lin for lin in perfil.splitlines() if lin.startswith("PEGASUS_LLM_ARGS="))
+    do_perfil = shlex.split(linha.partition("=")[2])[0].split()
+    if "--revision" in do_perfil:  # depois da P4
+        i = do_perfil.index("--revision")
+        del do_perfil[i : i + 2]
+    assert roteiros.ARGS_PRODUCAO == fixos + do_perfil

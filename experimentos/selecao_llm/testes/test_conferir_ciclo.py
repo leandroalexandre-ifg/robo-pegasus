@@ -107,3 +107,26 @@ def test_orcamento_propoe_a_duracao_da_principal():
     assert not cc.orcamento([{"historico": []}])["ok"]
     com_p4 = cc.orcamento([estado(15), estado(27)], adicional_min=6)
     assert com_p4["usado_min"] == 48 and com_p4["duracao_min_principal"] == 145
+
+
+def test_criterios_numerados_12_no_a_e_13_no_b():
+    assert len(cc.CRITERIOS["a"]) == 12 and len(cc.CRITERIOS["b"]) == 13
+    assert len(set(cc.CRITERIOS["a"])) == 12
+
+
+def test_veredito_tem_exatamente_os_criterios_da_lista(criar):  # noqa: F811
+    a, s = criar()
+    estado = _ciclo_b_pela_guarda(a, s, 0.4)
+    r = cc.veredito("b", estado, cc.consultar(a, estado))
+    assert tuple(r["criterios"]) == cc.CRITERIOS["b"] and r["numero_de_criterios"] == 13
+
+
+def test_indisponibilidade_da_manutencao_pelos_marcos_registrados():
+    texto = (
+        "2026-12-22T22:00:00Z inicio\n"
+        "2026-12-22T22:03:10Z producao_parada\n"
+        "2026-12-22T22:08:40Z producao_restaurada\n"
+    )
+    assert cc.indisponibilidade_manutencao(texto) == 5.5
+    with pytest.raises(ValueError):
+        cc.indisponibilidade_manutencao("2026-12-22T22:03:10Z producao_parada\n")
