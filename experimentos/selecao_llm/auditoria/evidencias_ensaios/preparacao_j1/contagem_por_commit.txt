@@ -1,0 +1,5 @@
+9416599: 292 passed in 11.49s
+2360511: 293 passed in 11.51s
+ experimentos/selecao_llm/testes/test_medicoes_janela.py |  6 ++++++
+ 2 files changed, 22 insertions(+)
++def test_b_args_do_vllm_vem_da_execucao_atual_e_nao_das_ultimas_linhas(criar):

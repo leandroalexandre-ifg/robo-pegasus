@@ -1,0 +1,9 @@
+W1221 21:29:45.596000 2997819 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1221 21:29:45.597000 2997819 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1221 21:29:45.597000 2997819 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+main -> b7b02b9b0e128b5961be3226ce85d71cd52a94a7
+revisao fixa -> b7b02b9b0e128b5961be3226ce85d71cd52a94a7
+mesmo snapshot hoje: True
+atual {'model': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'revision': None, 'tokenizer_revision': None, 'served_model_name': None, 'gpu': 0.45}
+P4 {'model': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'revision': 'b7b02b9b0e128b5961be3226ce85d71cd52a94a7', 'tokenizer_revision': None, 'served_model_name': None, 'gpu': 0.45}
+arquivos alterados no cache da produção: 0
