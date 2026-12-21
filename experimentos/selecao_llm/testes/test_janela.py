@@ -1021,3 +1021,25 @@ def test_r7_com_unidade_que_nao_ficou_ativa_e_falha(criar):
     s.unidades["pegasus-busca"] = "failed"
     r7 = janela.verificacao_funcional(a, r0, TURNO)
     assert r7["checagens"]["unidades_ativas"] is False and r7["resultado"] == "falha"
+
+
+# --- E2: R8 sobre unidades de teste ------------------------------------------------------
+
+
+def test_r8_com_nomes_de_teste_so_para_as_unidades_de_teste(criar):
+    a, s = criar()
+    g, v = "pegasus-sup-teste-ab-guarda2", "pegasus-sup-teste-ab-vigia2"
+    s.unidades.update({f"{g}.timer": "active", g: "inactive", v: "active"})
+    s.unidades.update({f"{janela.GUARDA}.timer": "active", janela.VIGIA: "active"})
+    assert janela.encerrar_supervisao(a, guarda=g, vigia=v)
+    paradas = [c for c in s.comandos if c.startswith("systemctl --user stop")]
+    assert paradas == [f"systemctl --user stop {g}.timer {g} {v}"]
+    # As unidades reais de supervisão não foram tocadas.
+    assert s.unidades[f"{janela.GUARDA}.timer"] == "active" and s.unidades[janela.VIGIA] == "active"
+
+
+def test_r8_recusa_nomes_fora_do_prefixo_de_supervisao(criar):
+    a, s = criar()
+    with pytest.raises(ValueError):
+        janela.encerrar_supervisao(a, guarda="pegasus-llm", vigia="pegasus-sup-teste-x")
+    assert not any("stop" in c for c in s.comandos)

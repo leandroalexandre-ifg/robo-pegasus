@@ -874,10 +874,15 @@ def iniciar_supervisao(amb: Ambiente, janela: str, duracao_min: float) -> tuple[
     return True, "ok"
 
 
-def encerrar_supervisao(amb: Ambiente, guarda_servico: bool = True) -> bool:
+def encerrar_supervisao(
+    amb: Ambiente, guarda_servico: bool = True, guarda: str = GUARDA, vigia: str = VIGIA
+) -> bool:
     """R8: para a guarda e a vigia e confirma que pararam (a unidade da janela termina
-    com o próprio script; a guarda, quando é ela quem chama, termina sozinha)."""
-    unidades = [f"{GUARDA}.timer", *([GUARDA] if guarda_servico else []), VIGIA]
+    com o próprio script; a guarda, quando é ela quem chama, termina sozinha). Os nomes
+    só mudam na E2, que roda o R8 sobre unidades de teste."""
+    if not (guarda.startswith(PREFIXO_SUPERVISAO) and vigia.startswith(PREFIXO_SUPERVISAO)):
+        raise ValueError(f"unidades fora do prefixo de supervisão: {guarda}, {vigia}")
+    unidades = [f"{guarda}.timer", *([guarda] if guarda_servico else []), vigia]
     codigo, _ = amb.rodar(["systemctl", "--user", "stop", *unidades], 60)
     estados = estados_individuais(amb, unidades)
     ok = codigo == 0 and estados is not None and all(e in PARADAS for e in estados.values())
