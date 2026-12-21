@@ -59,7 +59,11 @@ def carregar_condicoes(arquivo: Path = PASTA / "configuracoes" / "condicoes.toml
 
 
 def carregar_casos(arquivo: Path) -> list[dict]:
-    return tomllib.loads(arquivo.read_text(encoding="utf-8"))["casos"]
+    """TOML dos datasets ou JSON derivado (o subconjunto da F1 sem visão, roteiros.py)."""
+    texto = arquivo.read_text(encoding="utf-8")
+    if arquivo.suffix == ".json":
+        return json.loads(texto)["casos"]
+    return tomllib.loads(texto)["casos"]
 
 
 def _fala_atual(texto: str, config: Config, quando: str) -> str:

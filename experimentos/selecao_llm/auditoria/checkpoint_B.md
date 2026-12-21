@@ -179,7 +179,8 @@ O comentário do perfil ainda diz "revisão 790f057" e fica desatualizado até a
    - confirmar 0 tablets no `/status`;
    - `sha256sum -c` da tabela da §3.2 sobre `snapshots/b7b02b9b…`;
    - retrato (`estado_servidor.sh`);
-   - guardar o `non-default args` atual.
+   - guardar o `non-default args` atual;
+   - `python -m scripts.validar_p4 antes --saida $EXP/ensaios/P4/manutencao` (integridade pelo manifesto versionado, perfil, linha do engine, `/v1/models`, `/status`, memória, pedidos de texto, ferramenta e imagem sintética a temperatura 0, e turno de teste pelo `turno_r7.sh`).
 2. **Mudança no repositório,** num branch curto a partir da `main` (só o perfil `servidor/llm/qwen3.5-9b.env`):
    - acrescentar `--revision b7b02b9b0e128b5961be3226ce85d71cd52a94a7` ao `PEGASUS_LLM_ARGS`;
    - corrigir o comentário da revisão;
@@ -190,7 +191,7 @@ O comentário do perfil ainda diz "revisão 790f057" e fica desatualizado até a
    - `systemctl --user stop pegasus-api pegasus-llm`;
    - `nvidia-smi`, para confirmar que os processos saíram e que há memória para a mesma fração de 0,45;
    - `pegasus-ligar`. É a mesma sequência do `pegasus-modelo`.
-4. **Verificação:**
+4. **Verificação** (automatizada por `python -m scripts.validar_p4 depois --saida $EXP/ensaios/P4/manutencao`, que compara com a linha de base `validar_p4 antes` tirada no passo 1, ainda com a produção no ar; critérios em `testes/test_medicoes_janela.py`; os itens a seguir são os que ele confere, mais o pedido do painel, feito pelo responsável dele):
    - a linha `non-default args` com `'revision': 'b7b02b9b…'`, e a linha do engine com `revision=` e `tokenizer_revision=` iguais ao commit;
    - `/v1/models` com o id `RedHatAI/Qwen3.5-9B-FP8-dynamic`;
    - `/status` com `llm.disponivel`;

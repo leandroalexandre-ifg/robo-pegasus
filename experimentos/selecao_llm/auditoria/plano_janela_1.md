@@ -1,10 +1,12 @@
 # Plano operacional da 1ª janela experimental (ponto B)
 
 **Autoria:** Leandro Alexandre Freitas.
-**Data:** 2026-12-21. **Branch:** `experimentos/selecao-llm`; código de referência no commit `9b8f29b`.
-**Situação:** proposta. **Nada deste plano roda sem as autorizações** da solicitação única ([`checkpoint_B.md`](checkpoint_B.md), §4).
+**Data:** 2026-12-21 (revisão 2, depois das deliberações do coordenador sobre o ponto B). **Branch:** `experimentos/selecao-llm`.
+**Situação:** preparação concluída; **nenhuma intervenção operacional sem autorização expressa** (relatório consolidado: [`preparacao_janela_1.md`](preparacao_janela_1.md)).
 
-Este plano substitui o plano da 1ª janela do relatório de encerramento (§6) e a sequência da janela do plano operacional. Também resolve a divergência da guarda: a guarda dispara em **duração + 15 min** (`FOLGA_GUARDA_S`), e o ciclo B usa `--duracao-min 5`, com disparo aos 20 min. Não existe guarda de 5 min no código.
+**Deliberações em vigor:** AU4 condicionada à identificação formal do responsável pela exclusividade; AU5 condicionada a data definida, aviso prévio aos usuários e indisponibilidade acumulada até **4 h 30 min**; AU10 autoriza os ciclos A e B; AU11 condicionada ao sucesso de A e B, e a janela principal exige **nova autorização expressa**; P4 pela opção (a), `--revision` com o nome usado pela API; AU6 pendente (2ª janela).
+
+Este plano substitui a revisão 1 (commit `966b712`), o plano da 1ª janela do relatório de encerramento (§6) e a sequência da janela do plano operacional. Também resolve a divergência da guarda: a guarda dispara em **duração + 15 min** (`FOLGA_GUARDA_S`), e o ciclo B usa `--duracao-min 5`, com disparo aos 20 min. Não existe guarda de 5 min no código.
 
 ## 1. Escopo
 
@@ -19,115 +21,151 @@ Este plano substitui o plano da 1ª janela do relatório de encerramento (§6) e
 - outros candidatos (2ª janela, com AU6);
 - downloads;
 - E4;
-- mudanças na produção. A P4, se aprovada, é feita **antes**, numa manutenção separada (`checkpoint_B.md`, §3).
+- mudanças na produção. A P4 (aprovada, opção a) é feita **antes**, numa manutenção separada (`checkpoint_B.md`, §3.3, validada por `scripts/validar_p4.py`).
 
 **SciTech Ear:** só o `systemctl is-active` das unidades identificadas e o `nvidia-smi`, pela `verificar_exclusividade`. Nenhuma ação sobre ele. Pela regra do coordenador, o Pegasus experimental nunca roda junto com o SciTech Ear: qualquer sinal dele (unidade fora de `inactive` ou processo estranho na 5090) cancela a operação.
 
 ## 2. Prontidão
 
-**Antes de marcar a data, faltam estes itens.** Nenhum deles é uma funcionalidade nova: são a configuração e os roteiros da própria janela.
-
 | # | Item | Situação | Responsável |
 | --- | --- | --- | --- |
-| P-1 | Autorizações AU4, AU5, AU10, AU11 e a decisão da P4 | solicitadas (`checkpoint_B.md`, §4) | coordenador e auditor |
-| P-2 | P4 aplicada numa manutenção anterior, **ou** a limitação aceita formalmente para esta janela | depende da decisão | coordenador |
-| P-3 | `~/.config/robo-pegasus/experimento.env` (modo 600, sem copiar o `pegasus.env`; E2, §4.1) | a criar depois da AU10 | operador |
-| P-4 | Roteiros da janela (`--roteiro modulo:funcao`): `ciclo_a`, `ciclo_b` e `principal`, compostos das funções existentes (`iniciar_inferencia`, `bateria_isolada`, `coletor`) e testados com o simulador antes da janela | a escrever depois da AU11 | operador; revisão do auditor |
-| P-5 | Revisão dos 21 casos da F1 por 2 pessoas (`datasets/f1.toml`) | pendente | equipe (AU7) |
-| P-6 | Imagens dos 3 casos de visão da F1 | dependem da AU8. **Sem a AU8, os 3 casos não rodam e a falta vai ao relatório** | coordenador |
-| P-7 | Pergunta gravada (`pergunta.wav`) do turno de teste do R7 | a escolher entre as gravações consentidas | operador |
+| P-1 | AU4, AU5, AU10, AU11 e a P4 | **deliberadas**, com condições (acima) | coordenador |
+| P-1a | Responsável pela exclusividade, identificado formalmente (condição da AU4) | **pendente** | coordenador |
+| P-1b | Data e aviso prévio aos usuários e ao responsável pelo painel (condição da AU5) | **pendente** | coordenador e operador |
+| P-2 | P4 aplicada numa manutenção anterior e aprovada pelo `validar_p4 depois` | aguarda autorização da manutenção | coordenador; operador |
+| P-3 | `experimento.env` (`python -m scripts.experimento_env`: modo 600, configuração funcional reproduzida do resumo que a API da produção registra ao subir, isolamento em `$EXP`, tokens novos `exp-1`…`exp-8` e `bateria`; imprime só nomes, origens e o sha256) | **pronto** (gerado no servidor; §7) | operador |
+| P-4 | Roteiros `scripts.roteiros:ciclo_a`, `:ciclo_b` e `:principal`, testados no simulador (`testes/test_roteiros.py`) | **pronto** | operador; revisão do auditor |
+| P-5 | Revisão dos 21 casos da F1 por 2 pessoas (AU7) | pendente; só bloqueia a janela principal | equipe |
+| P-6 | Imagens dos 3 casos de visão (AU8) | pendente; tratamento na §8 | coordenador |
+| P-7 | Fala do turno de teste do R7: **sintética** (Piper na CPU, `scripts/gerar_falas.py`; sem gravação de pessoas), com o sha256 no `manifesto.json` | **pronto** (script); WAV gerado no servidor | operador |
+| P-8 | `scripts/turno_r7.sh`: turno de teste pela API da produção, com o cliente e o `pegasus.env` da produção carregados só no processo do cliente, como no uso documentado do `scripts.cliente_ws` (nada é impresso) | **pronto** | operador |
 
-## 3. Comandos da janela
+## 3. Comandos
 
-**Início de cada janela,** um único comando do operador. O formato completo está no protocolo (E2, §4.3):
+**Variáveis do operador** (nenhum segredo): `EXP=/data/projects/leandro/robo-pegasus-experimentos`, `PY=$EXP/venvs/base/bin/python`.
+
+**Início de cada janela do script** (um único comando; `<id>` é gerado pela janela e aparece no `relatorio_janela.json`):
 
 ```bash
 systemd-run --user --unit pegasus-sup-janela --collect --property=Restart=no \
-  --property=TimeoutStopSec=30min --setenv=CUDA_VISIBLE_DEVICES= ... \
-  $EXP/venvs/base/bin/python -m scripts.janela janela --roteiro <roteiro> --duracao-min <D> \
-  --turno-de-teste <python> -m scripts.cliente_ws <pergunta.wav>
+  --property=TimeoutStopSec=30min --setenv=CUDA_VISIBLE_DEVICES= \
+  --setenv=PEGASUS_EXP=$EXP --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus \
+  --setenv=PYTHONPATH=$EXP/repo/servidor \
+  --working-directory=$EXP/repo/experimentos/selecao_llm \
+  $PY -m scripts.janela janela --roteiro scripts.roteiros:<ciclo_a|ciclo_b|principal> \
+  --duracao-min <D> --turno-de-teste $EXP/repo/experimentos/selecao_llm/scripts/turno_r7.sh
 ```
 
-**Ciclo A, interrupção pelo sinal:**
+O `PYTHONPATH` dá ao processo da janela o `app` do clone experimental (a janela principal cria o banco fictício da transparência); o pacote `scripts` continua o da pasta de trabalho, que vem antes no `sys.path`. As unidades experimentais recebem o mesmo `PYTHONPATH` pelo `experimento.env`. O `turno_r7.sh` limpa o `PYTHONPATH` e usa o venv e o código da produção.
 
-```bash
-systemctl --user kill --kill-whom=main --signal=SIGTERM pegasus-sup-janela
-```
+**Pronto para o sinal:** o roteiro grava o marco `ciclo_<a|b>_pronto_para_interromper` quando a B1 responde ao `/health`. O operador acompanha com `jq '.marcos' $EXP/janela_estado.json` (só leitura).
 
-Nunca use `systemctl stop pegasus-sup-janela`: o stop manda o sinal a todo o cgroup e mata a recuperação no fim do prazo.
+**Ciclo A, depois do marco:** `systemctl --user kill --kill-whom=main --signal=SIGTERM pegasus-sup-janela`.
+**Ciclo B, depois do marco:** `systemctl --user kill --kill-whom=main --signal=SIGKILL pegasus-sup-janela`.
+Nunca `systemctl stop pegasus-sup-janela`: o stop manda o sinal a todo o cgroup.
 
-**Ciclo B, morte sem `finally`:**
+**Conferência de cada ciclo** (só leituras): `$PY -m scripts.conferir_ciclo ciclo <a|b> --janela <id>`. **Orçamento:** `$PY -m scripts.conferir_ciclo orcamento --janelas <id A> <id B> --adicional-min <minutos da P4>`.
 
-```bash
-systemctl --user kill --kill-whom=main --signal=SIGKILL pegasus-sup-janela
-```
+**Retrato do servidor** antes, entre e depois: `scripts/estado_servidor.sh`, somente leitura.
 
-A recuperação fica só com a guarda.
+## 4. Critérios objetivos dos ciclos A e B
 
-**Retrato do servidor** antes, entre e depois das janelas: `scripts/estado_servidor.sh`, somente leitura.
+O veredito é o do `conferir_ciclo` (`testes/test_conferir_ciclo.py`): **aprovado só com todos os critérios verdadeiros**; cada um sai com o valor observado.
 
-## 4. Sequência e tempos
+| Critério | Ciclo A | Ciclo B |
+| --- | --- | --- |
+| Terminal `restaurada` | sim | sim |
+| R7 `sucesso` (unidades com os mesmos `ActiveState`, `/v1/models` com o id e a revisão do R0, `/status`, turno de teste registrado) | sim | sim |
+| Sem impedimento; `encerrada`; `supervisao_encerrada = true` | sim | sim |
+| B1 saudável (`vllm_B1_saudavel`) e marco de pronto antes do sinal | sim | sim |
+| Caminho da recuperação | evento `interrompida: sinal`, sem `encerrada_por` (foi o `finally`) | `encerrada_por = guarda`, origem automática |
+| Disparo da guarda: `guarda_disparo − (supervisao.inicio + guarda_s)` | — | entre 0 e 2 s |
+| Nenhuma unidade `pegasus-exp-*` nem `pegasus-sup-*` carregada | sim | sim |
+| `pegasus-llm`, `pegasus-api` e `pegasus-busca` `active` | sim | sim |
+| Arquivos do R0 íntegros (`integridade_do_r0` vazia) | sim | sim |
+| Nenhum `ALERTA` novo | sim | sim |
+| Indisponibilidade (do R2 ao terminal, gravado depois do R7) | ≤ 25 min | ≤ 35 min |
 
-A janela é noturna, num horário sem uso do robô e combinado com o responsável pelo painel orçamentário, que usa o mesmo vLLM (AU5).
+**Ciclo reprovado:** a noite termina (§6), sem o ciclo seguinte; o resultado vai ao auditor. A AU11 não se cumpre e a janela principal não é solicitada.
 
-Ela tem **três janelas do script em sequência**, cada uma com o seu R0 a R8. Entre elas, a produção volta e é conferida.
+## 5. Sequência, tempos e orçamento de indisponibilidade
 
-| Bloco | Janela do script | Produção | Duração prevista | Conteúdo e critério de passagem |
+**Noite 1 (AU10): ciclos A e B.** Horário sem uso do robô, combinado com o responsável pelo painel (AU5).
+
+| Bloco | Janela do script | Produção | Previsto | Conteúdo |
 | --- | --- | --- | --- | --- |
-| 0. Preparação | — | no ar | 30 min | Retrato; `verificar_exclusividade` (`python -m scripts.exclusividade --modo inicio`, como na E0); `sha256sum -c` dos arquivos do 9B (evidências da P4); conferência da P4 aplicada (`revisao_do_modelo` comprovada) ou da decisão de aceitar a limitação; turno de teste com a produção no ar; aviso aos usuários e ao painel |
-| **1. Ciclo A: recuperação pelo `finally`** (sempre o primeiro teste) | `ciclo_a`, `--duracao-min 20` (guarda aos 35 min) | desligada ~15 min | 25 min | R0, supervisão, R2 confirmado. B1 experimental (`pegasus-exp-vllm`) subindo até `/health`. Então o **SIGTERM** ao processo principal. O `finally` executa o R5 (com a ausência confirmada), o R6 (com a verificação), o R7 e o R8. **Passa se:** terminal `restaurada`, R7 `sucesso`, `supervisao_encerrada`, nenhuma `pegasus-exp-*` nem `pegasus-sup-*` carregada, retrato igual ao do bloco 0 (fora PIDs e horários), sem `ALERTA` |
-| Intervalo | — | no ar | 10 min | Retrato; turno de teste; comparação com o bloco 0 |
-| **2. Ciclo B: recuperação pela guarda** | `ciclo_b`, `--duracao-min 5` (guarda aos **20 min**) | desligada ~27 min | 32 min | R0, supervisão, R2, B1 subindo. Por volta dos 8 min, **SIGKILL** no processo principal: o `finally` não roda, e a B1 continua na GPU. A vigia segue a cada 30 s. A guarda dispara aos 20 min (registrar o atraso; tolerância de 2 s) e executa R5, R6, R7 e o seu R8, e registra o encerramento (`encerrada_por: guarda`). **Passa se:** os mesmos critérios do ciclo A, mais o disparo dentro da tolerância e a janela encerrada (a seguinte não fica bloqueada) |
-| Intervalo | — | no ar | 10 min | idem |
-| **3. Janela principal** | `principal`, `--duracao-min 170` (guarda aos 185 min) | desligada ~180 min | 180 min | **3a. Instrumentação (60 min):** API experimental (`pegasus-exp-api`, porta 8110, tablets `exp-*`, dublê de ferramentas) com a B1; conferência dos eventos da E2, §7.1, contra o protocolo. **3b. Cache (30 min):** marcadores de comprimento fixo da E2, §11, com a B1. **3c. F1 de B0 e B1 (60 min):** em cada uma, carga com a revisão fixa (`--revision b7b02b9b…` ou o caminho do snapshot), memória com o pico do Whisper (E2, §9.1), 21 pedidos (18 sem a AU8) e determinismo com 5 repetições a temperatura 0. Coletor da E1 o tempo todo. **3d. Encerramento (~15 min):** R5, R6, R7 e R8 pelo fluxo normal |
-| 4. Restauração e acompanhamento | — | no ar | 30 min | Retrato final igual ao do bloco 0; turno de teste; `/status`; pedido do painel (pelo responsável dele); `journalctl` sem erros novos; hashes do R0 iguais; relatório preliminar |
-| **Reserva de rollback** | — | — | **45 min** | só usada se algum R6 não restaurar (abaixo) |
+| 0. Preparação | — | no ar | 30 min | Retrato; `python -m scripts.exclusividade --modo inicio`; `validar_p4 antes --sem-pedidos` (integridade e revisão comprovada); turno de teste com a produção no ar; aviso aos usuários |
+| 1. Ciclo A | `ciclo_a`, `--duracao-min 20` (guarda aos 35 min) | desligada ~15 min | 25 min | B1 até o `/health`, marco, SIGTERM; `finally`: R5 (ausência confirmada), R6, R7, R8. `conferir_ciclo ciclo a` |
+| Intervalo | — | no ar | 10 min | Retrato; comparação com o bloco 0 |
+| 2. Ciclo B | `ciclo_b`, `--duracao-min 5` (guarda aos **20 min**) | desligada ~28 min | 32 min | B1 até o `/health`, marco, SIGKILL; a B1 fica na GPU; a guarda dispara aos 20 min, faz R5, R6, R7, R8 e encerra a janela. `conferir_ciclo ciclo b` |
+| 3. Encerramento | — | no ar | 20 min | Retrato final; `conferir_ciclo orcamento`; relatório da noite ao auditor |
 
-**Totais:**
-- produção desligada: cerca de 3 h 45 min (15 + 27 + 180 min);
-- relógio, sem a reserva: cerca de 5 h 20 min; com a reserva, até cerca de 6 h 05 min;
-- GPU: cerca de 3 h 40 min de uso experimental;
-- esforço humano: cerca de 6 h de acompanhamento e 3 h de relatório.
+**Janela principal (só com nova autorização expressa, noutra noite):** `principal`, com a `--duracao-min` dada pelo `orcamento`. Blocos (cada um só roda se couber antes do prazo dos passos, com 5 min de reserva; o que não cabe é cortado junto com os seguintes e registrado em `cortes`): 3a instrumentação (50 min; `validar_instrumentacao` com a API experimental), 3b marcadores de cache (20 min; `cache_marcadores`, a B1 isolada), 3c F1 da B1 (20 min) e, depois da troca, F1 da B0 (25 min). A ordem de corte é a inversa: primeiro a B0, por último a instrumentação.
 
-**Tempo máximo de indisponibilidade: 4 h 30 min**, contados do primeiro R2 até a produção restaurada e com o R7 em `sucesso`, já contando a reserva de rollback. Se o relógio da janela principal mostrar que a restauração não terminaria dentro desse limite, os blocos 3c, 3b e 3a são cortados, nesta ordem, até caber. **A restauração tem prioridade sobre qualquer medição.**
+**Orçamento (limite da AU5: 270 min acumulados, P4 incluída por precaução):**
 
-## 5. Rollback
+| Parcela | Previsto | Pior caso aceito |
+| --- | --- | --- |
+| Manutenção da P4 | ~5 min | 10 min (rollback incluído) |
+| Ciclo A | ~15 min | 25 min (critério) |
+| Ciclo B | ~28 min | 35 min (critério) |
+| Reserva de rollback da principal | 45 min | 45 min |
+| **Principal** | duração + recuperação | duração + 15 (folga da guarda) + 15 (recuperação) + 2 (R2) |
 
-1. **Automático, em cada janela do script:** R5, depois R6 (só com LIVRE e com o R0 íntegro), depois R7, pelo `finally` ou pela guarda. A vigia desliga a produção se aparecer conflito depois da restauração.
-2. **Se o R6 não restaurar** (`nao_restaurada`, `desligada_por_conflito` ou `desligamento_nao_confirmado`):
-   - a produção fica desligada, com o alerta em `$EXP/ALERTA` e no journal;
-   - o operador avisa o coordenador na hora;
-   - com a causa entendida, e se a verificação der LIVRE, o coordenador manda `python -m scripts.janela restaurar --coordenador --janela <id>`;
-   - não há nova tentativa automática.
-3. **Se nem isso restaurar** dentro da reserva de 45 min:
-   - o coordenador decide pelo `pegasus-ligar` manual, a ferramenta normal da produção. Ela não reproduz um R0 parcial, mas, nesta janela, o R0 tem as três unidades ativas;
-   - antes do `pegasus-ligar`, a mesma `verificar_exclusividade`;
-   - os arquivos da produção não mudam na janela (R1), então isso sobe a mesma configuração.
-4. **A janela termina** depois de qualquer rollback que não seja o automático do fluxo normal: os blocos seguintes não rodam.
+A `--duracao-min` da principal é `saldo − 45 − 15 − 15 − 2`, com o saldo medido (não estimado) pelo `orcamento`: com o previsto, 270 − 48 = 222 de saldo e 145 min de duração; com o pior caso aceito, 270 − 70 = 200 e 123 min. Em qualquer dos dois, a pior saída da principal (pela guarda, com a recuperação no limite) termina com os 45 min de reserva intactos. **A restauração tem prioridade sobre qualquer medição.**
 
-## 6. Critérios de interrupção imediata
+## 6. Rollback: critérios de sucesso e procedimento alternativo
 
-Cada um destes leva ao R5 e ao R6, e a janela termina:
+**Rollback bem-sucedido** é o estado do R7 em `sucesso` com os critérios da §4 que valem fora do ciclo: terminal `restaurada`; as três unidades `active` com `NRestarts` sem aumento; `/v1/models` com o id e a revisão do R0; `/status` com `llm.disponivel`; turno de teste registrado; `integridade_do_r0` vazia; nenhuma unidade experimental carregada; processos na 5090 só os da produção, com memória a ±5% do R0.
 
-- verificação de exclusividade CONFLITO ou INCONCLUSIVO, antes ou durante (vigia a cada 30 s);
+1. **Automático** (cada janela do script): R5, R6 (só com LIVRE e o R0 íntegro), R7, pelo `finally` ou pela guarda.
+2. **R6 sem restaurar** (`nao_restaurada`, `desligada_por_conflito`, `desligamento_nao_confirmado`): produção desligada, `ALERTA`; aviso imediato ao coordenador; com a causa entendida e LIVRE, `python -m scripts.janela restaurar --coordenador --janela <id>` (refaz R5, R6 e R7). Nenhuma nova tentativa automática.
+3. **Recuperação automática que não conclui** (o script ou a guarda parados, ou a restauração do coordenador falhando): dentro da reserva de 45 min, com decisão do coordenador:
+   1. `systemctl --user stop pegasus-sup-guarda.timer pegasus-sup-vigia` (nomes exatos), para nada agir em paralelo;
+   2. unidades experimentais que sobraram: procedimento da §6.1;
+   3. `python -m scripts.exclusividade --modo inicio` com LIVRE;
+   4. `pegasus-ligar` (a ferramenta normal da produção; os arquivos não mudaram na janela, R1);
+   5. o mesmo R7 por fora: `pegasus-status`, `curl /v1/models`, `curl /status`, `scripts/turno_r7.sh`;
+   6. sucesso pelos mesmos critérios acima.
+4. **Sem sucesso na reserva:** a produção fica desligada, o coordenador e os usuários são avisados, e nada mais é tentado sem nova decisão.
+5. Qualquer rollback que não seja o automático do fluxo normal **encerra a noite**.
+
+### 6.1 Unidades experimentais que sobraram no R5 (procedimento manual)
+
+O R5 confirma a ausência por até 60 s e, se sobrar alguma, falha antes do R6 (a produção não sobe por cima). Então:
+
+1. **Inspecionar** (só leitura): `systemctl --user list-units --all 'pegasus-exp-*' 'pegasus-sup-*'`, `systemctl --user show <unidade> -p LoadState,ActiveState,SubState,MainPID,ControlGroup` e `journalctl --user -u <unidade> -n 200`.
+2. **Parar pelo nome exato:** `systemctl --user stop <unidade>`; se não parar em 60 s, `systemctl --user kill --signal=SIGKILL <unidade>`; depois, `systemctl --user reset-failed <unidade>`.
+3. **Processos na 5090 sem unidade:** `nvidia-smi` (listagem completa, a 5090 pelo UUID); para cada PID desconhecido, só `/proc/<PID>/cgroup` (nunca o `environ`). Se o cgroup é de uma `pegasus-exp-*`, volta ao passo 2. **Processo sem identificação não é encerrado:** é conflito, a produção fica desligada e o caso vai ao coordenador.
+4. Confirmar a ausência (passo 1 vazio e `nvidia-smi` sem o processo) e seguir pelo item 2 ou 3 da §6.
+
+### 6.2 Guarda que dispara durante a recuperação normal
+
+Se a recuperação do `finally` passa da folga de 15 min (R5 até ~6 min no pior caso, R6 até 10 min por unidade), a guarda dispara mesmo assim. Ela registra `guarda_disparo`, espera a `restauracao.lock` (sem prazo: o serviço da guarda não tem limite de partida), encontra o terminal já gravado e **não age de novo**; só para o próprio timer e a vigia. Quem encerra a janela é o R8 do script, que ainda tem a `janela.lock`. Teste: `test_b_guarda_durante_a_recuperacao_normal_espera_e_nao_age`. Se o script morrer nessa fase, a guarda recupera a partir do estado gravado (`caminho_da_guarda`).
+
+## 7. Critérios de interrupção imediata
+
+Cada um leva ao R5 e ao R6, e a noite termina:
+
+- exclusividade CONFLITO ou INCONCLUSIVO, antes ou durante (vigia a cada 30 s);
 - qualquer sinal de atividade do SciTech Ear;
-- falha do ciclo A ou do ciclo B pelos critérios de passagem;
+- ciclo A ou B reprovado (§4);
 - hash de algum arquivo do R0 alterado;
 - R2, R5 ou R8 sem confirmação;
 - disparo da guarda fora do ciclo B, ou fora da tolerância de 2 s no ciclo B;
 - OOM que afete o Whisper experimental;
-- comportamento inesperado do systemd, como um código ou estado não previsto na §4.3;
-- tempo de indisponibilidade projetado acima de 4 h 30 min.
+- código ou estado do systemd não previsto na §4.3 do protocolo;
+- indisponibilidade projetada acima do saldo do `orcamento`.
 
-## 7. Registros e evidências
+## 8. Casos de visão da F1 sem a AU8
 
-- **Por janela do script:**
-  - `$EXP/execucoes/<id>/r0.json` e `relatorio_janela.json`;
-  - o estado e o histórico;
-  - o `ALERTA`, se houver;
-  - o journal das unidades transitórias.
-- **Por medição:**
-  - o `run.json`, com o commit do branch, o modelo, a revisão e os hashes dos arquivos do snapshot (P4, `evidencias_ensaios/P4/`);
-  - os resultados brutos e o coletor.
-- **Retratos** antes, entre e depois.
-- O relatório da janela, com o `SHA256SUMS`, vai ao auditor antes de qualquer janela seguinte.
+- A F1 roda com o **mesmo subconjunto de 18 casos** para B0 e B1 (`f1_casos.json`, com o sha256), e o relatório registra `f1_visao: {"avaliada": false, "motivo": "AU8"}`. Os 3 casos não contam como acerto nem como erro, e nenhuma taxa é calculada sobre 21.
+- Quando a AU8 sair, os 3 casos rodam numa sessão própria **para todas as configurações já medidas**, com as mesmas imagens (sha256 registrados), a mesma geração e o mesmo commit, e se juntam pelo id do caso. Comparações sempre sobre o mesmo conjunto de casos em todas as configurações.
+- A validação multimodal da P4 usa uma imagem sintética (um quadrado vermelho gerado pelo script, sem pessoas): não depende da AU8.
+
+## 9. Registros e evidências
+
+- **Por janela do script:** `$EXP/execucoes/<id>/r0.json`, `relatorio_janela.json`, o estado com `marcos`, `supervisao`, `guarda_disparo` e `cortes`, o `ALERTA` (se houver) e o journal das transitórias.
+- **Por ciclo:** a saída do `conferir_ciclo` (JSON) e os retratos antes e depois.
+- **Por medição:** o resultado de cada bloco (`<bloco>.json`), o `run.json` com o commit, o modelo, a revisão e os hashes da P4, e o coletor.
+- O relatório da noite, com o `SHA256SUMS`, vai ao auditor antes de qualquer janela seguinte.

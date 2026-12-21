@@ -69,6 +69,8 @@ class Sistema:
         self.com_collect: set[str] = set()
         self.sem_cgroup: set[str] = set()
         self.sem_campo_cgroup: set[str] = set()
+        # Roteiros (preparação dos ciclos): /health do vLLM experimental e medições.
+        self.saude_ok = True
 
     @staticmethod
     def chave(unidade):
@@ -136,6 +138,8 @@ class Sistema:
             nome = comando[3]
             if "--collect" in comando:
                 self.com_collect.add(nome)
+                if nome.endswith("guarda"):
+                    self.com_collect.add(f"{nome}.timer")
             if nome.endswith("guarda"):
                 self.unidades[f"{nome}.timer"] = "active"
                 self.unidades[nome] = "inactive"  # o serviço do timer, ainda sem rodar
@@ -203,6 +207,10 @@ class Sistema:
             return 0, (
                 f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n" + campo
             )
+        if texto.startswith("curl") and "/health" in texto:
+            return (0 if self.saude_ok else 7), ""
+        if " -m scripts." in texto:  # medição de um bloco da janela principal
+            return 0, "{}"
         if texto.startswith("readlink"):
             return 0, "/x/servidor/llm/qwen3.5-9b.env\n"
         if texto.startswith("sha256sum"):
@@ -1363,3 +1371,37 @@ def test_b_guarda_atrasada_de_outra_janela_nao_encerra_nada(criar):
     janela.executar_janela(a, [], 60, TURNO, "J1")
     with pytest.raises(janela.EstadoInconsistente):
         janela.caminho_da_guarda(a, "J0")
+
+
+# --- Preparação dos ciclos: guarda durante uma recuperação normal que passou da folga ----
+
+
+def test_b_guarda_durante_a_recuperacao_normal_espera_e_nao_age(criar):
+    """A recuperação do fim da janela passou dos 15 min de folga e a guarda disparou no
+    meio do R6: ela espera a trava de restauração, vê o terminal e não sobe nada de novo;
+    o R8 das duas pontas confirma a supervisão parada; quem encerra é o script."""
+    a, s = criar()
+    resultado = {}
+
+    def guarda():
+        resultado["guarda"] = janela.caminho_da_guarda(a, "J1")
+
+    fio = threading.Thread(target=guarda)
+    s.quando("start pegasus-llm", fio.start)  # a guarda dispara durante o R6
+    final = janela.executar_janela(a, [], 60, TURNO, "J1")
+    fio.join(timeout=10)
+    assert not fio.is_alive()
+    assert final["terminal"] == janela.RESTAURADA and final["encerrada"]
+    assert final["supervisao_encerrada"] and "encerrada_por" not in final
+    assert s.iniciadas("pegasus-llm") == 1 and s.iniciadas("pegasus-api") == 1
+    estado = janela.ler_estado(a)
+    assert estado["guarda_disparo"] and estado["terminal"] == janela.RESTAURADA
+    assert resultado["guarda"]["terminal"] == janela.RESTAURADA
+    assert not any(u.startswith("pegasus-sup-") and e == "active" for u, e in s.unidades.items())
+    assert not a.alerta.exists()
+
+
+def test_b_supervisao_registra_o_instante_previsto_da_guarda(criar):
+    a, s = criar()
+    final = janela.executar_janela(a, [], 5, TURNO, "J1")
+    assert final["supervisao"] == {"inicio": 1_800_000_000.0, "guarda_s": 5 * 60 + 15 * 60}

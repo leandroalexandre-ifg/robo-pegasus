@@ -1059,6 +1059,8 @@ def caminho_da_guarda(amb: Ambiente, janela: str) -> dict:
     bloqueada por "não foi encerrada" sem caminho autorizado de saída. Com o script vivo
     (janela além do prazo), quem encerra é ele. Terminais recusados continuam
     bloqueando a próxima janela (`pendencia_anterior`)."""
+    disparo = amb.relogio()
+    atualizar(amb, janela, guarda_disparo=disparo)  # outra janela: EstadoInconsistente
     final = recuperar(amb, janela, "guarda", AUTOMATICO)
     parada = encerrar_supervisao(amb, guarda_servico=False)  # a guarda é este processo
     try:
@@ -1223,10 +1225,20 @@ def executar_janela(
                 "revisão do modelo carregado não comprovada (carregado pelo nome do "
                 "repositório): decisão do coordenador necessária",
             )
+        inicio_supervisao = amb.relogio()
         ok, por_que = iniciar_supervisao(amb, janela, duracao_min)
         if not ok:
             encerrar_supervisao(amb)
             return encerrar_antes(ABORTADA_ANTES, f"supervisão: {por_que}")
+        # Para a conferência objetiva do ciclo B (atraso do disparo da guarda).
+        atualizar(
+            amb,
+            janela,
+            supervisao={
+                "inicio": inicio_supervisao,
+                "guarda_s": int(duracao_min * 60 + FOLGA_GUARDA_S),
+            },
+        )
         anteriores = None
         try:
             with _flock(amb, "operacoes.lock"):  # a recuperação espera o R2 terminar
