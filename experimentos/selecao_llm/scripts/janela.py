@@ -361,9 +361,27 @@ def estado_das_unidades(amb: Ambiente) -> dict[str, dict] | None:
     return unidades
 
 
+_INVOCACAO = re.compile(r"[0-9a-f]{32}")
+
+
+def log_da_execucao(amb: Ambiente, unidade: str, padrao: str) -> str | None:
+    """As linhas do log da execução **atual** da unidade (InvocationID) que casam com o
+    padrão. Um número fixo de linhas não serve: o aquecimento do cache escreve no log a
+    cada 60 s, e a linha da subida fica centenas de milhares de linhas para trás
+    (achado da preparação da 1ª janela, 2026-12-21)."""
+    invocacao = (
+        _saida(amb, ["systemctl", "--user", "show", unidade, "--property=InvocationID", "--value"])
+        or ""
+    ).strip()
+    if not _INVOCACAO.fullmatch(invocacao):
+        return None
+    comando = ["journalctl", "--user", "-u", unidade, f"_SYSTEMD_INVOCATION_ID={invocacao}"]
+    return _saida(amb, [*comando, "-o", "cat", "-g", padrao], 60)
+
+
 def args_do_vllm(amb: Ambiente) -> str | None:
-    """A linha "non-default args" mais recente do log do pegasus-llm."""
-    saida = _saida(amb, ["journalctl", "--user", "-u", "pegasus-llm", "-o", "cat", "-n", "2000"])
+    """A linha "non-default args" da execução atual do pegasus-llm."""
+    saida = log_da_execucao(amb, "pegasus-llm", "non-default args")
     if not saida:
         return None
     linhas = [linha for linha in saida.splitlines() if "non-default args" in linha]

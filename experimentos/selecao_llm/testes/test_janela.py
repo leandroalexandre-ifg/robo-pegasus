@@ -197,6 +197,9 @@ class Sistema:
             # systemd: 0 se pelo menos uma está ativa (5º parecer; antes, "todas")
             codigo = 0 if "active" in estados else 3
             return codigo, "".join(f"{e}\n" for e in estados)
+        if comando[:3] == ["systemctl", "--user", "show"] and "--property=InvocationID" in comando:
+            ativa = self.unidades.get(self.chave(comando[3])) == "active"
+            return 0, ("0123456789abcdef0123456789abcdef\n" if ativa else "\n")
         if comando[:3] == ["systemctl", "--user", "show"]:
             u = self.chave(comando[3])
             carga = "loaded" if u in self.unidades else "not-found"
@@ -217,6 +220,8 @@ class Sistema:
             caminho = comando[1]
             return 0, f"{self.hash_llm if caminho.endswith('9b.env') else 'bbb'}  {caminho}\n"
         if texto.startswith("journalctl"):
+            if "_SYSTEMD_INVOCATION_ID=0123456789abcdef0123456789abcdef" not in comando:
+                return 1, ""  # sem a execução atual, nada (journalctl -g sem linhas: 1)
             return 0, "INFO non-default args: {'model': 'x'}\n"
         if texto.startswith("git"):
             return 0, "05558ce\n"
@@ -1405,3 +1410,14 @@ def test_b_supervisao_registra_o_instante_previsto_da_guarda(criar):
     a, s = criar()
     final = janela.executar_janela(a, [], 5, TURNO, "J1")
     assert final["supervisao"] == {"inicio": 1_800_000_000.0, "guarda_s": 5 * 60 + 15 * 60}
+
+
+def test_b_args_do_vllm_vem_da_execucao_atual_e_nao_das_ultimas_linhas(criar):
+    """Achado da preparação: com o aquecimento a cada 60 s, a linha da subida fica
+    centenas de milhares de linhas para trás; o R0 lê pelo InvocationID, com -g."""
+    a, s = criar()
+    assert janela.args_do_vllm(a) == "{'model': 'x'}"
+    [consulta] = [c for c in s.comandos if c.startswith("journalctl")]
+    assert "_SYSTEMD_INVOCATION_ID=" in consulta and " -g " in consulta and " -n " not in consulta
+    s.unidades["pegasus-llm"] = "inactive"  # sem execução atual: sem args (o R0 acusa a falta)
+    assert janela.args_do_vllm(a) is None

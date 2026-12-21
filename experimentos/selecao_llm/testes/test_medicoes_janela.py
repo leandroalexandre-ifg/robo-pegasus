@@ -32,6 +32,12 @@ def test_integridade_acusa_divergente_ausente_e_extra(tmp_path):
     assert not r["ok"]
     assert set(r["divergentes"]) == {"b", "c"} and r["divergentes"]["c"] is None
     assert r["extras"] == ["intruso"]
+    (tmp_path / ".gitattributes").write_text("*.safetensors filter=lfs")
+    r = p4.integridade({"a": p4.sha256(tmp_path / "a"), "b": p4.sha256(tmp_path / "b")}, tmp_path)
+    assert r["extras"] == ["intruso"] and set(r["ocultos"]) == {".gitattributes"}
+    (tmp_path / "intruso").unlink()
+    r = p4.integridade({"a": p4.sha256(tmp_path / "a"), "b": p4.sha256(tmp_path / "b")}, tmp_path)
+    assert r["ok"] and len(r["ocultos"][".gitattributes"]) == 64
 
 
 PERFIL_ANTES = f'PEGASUS_MODELO="{MODELO_9B}"\nPEGASUS_LLM_ARGS="--max-model-len 8192"\n'

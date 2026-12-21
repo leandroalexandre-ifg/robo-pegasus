@@ -91,6 +91,12 @@ def sha256(caminho: Path) -> str:
     return h.hexdigest()
 
 
+# Fora do manifesto sha256 (o glob que o gerou não pegava arquivos ocultos), conferido
+# pelo blob em conferencia_blobs.txt e não lido pelo vLLM nem pelo transformers: o
+# sha256 vai ao resultado, sem reprovar.
+OCULTOS_CONHECIDOS = (".gitattributes",)
+
+
 def integridade(hashes: dict[str, str], pasta: Path = SNAPSHOT, calcular=sha256) -> dict:
     divergentes = {}
     for nome, esperado in hashes.items():
@@ -98,10 +104,12 @@ def integridade(hashes: dict[str, str], pasta: Path = SNAPSHOT, calcular=sha256)
         obtido = calcular(caminho) if caminho.exists() else None
         if obtido != esperado:
             divergentes[nome] = obtido
-    extras = (
-        sorted(p.name for p in pasta.iterdir() if p.name not in hashes) if pasta.exists() else []
-    )
-    return {"ok": not divergentes and not extras, "divergentes": divergentes, "extras": extras}
+    presentes = sorted(p.name for p in pasta.iterdir()) if pasta.exists() else []
+    fora = [n for n in presentes if n not in hashes]
+    conhecidos = {n: calcular(pasta / n) for n in fora if n in OCULTOS_CONHECIDOS}
+    extras = [n for n in fora if n not in OCULTOS_CONHECIDOS]
+    ok = not divergentes and not extras and bool(presentes)
+    return {"ok": ok, "divergentes": divergentes, "extras": extras, "ocultos": conhecidos}
 
 
 def ler_perfil(texto: str) -> dict[str, str]:
@@ -248,7 +256,7 @@ def _executar(comando: list[str], limite: float = 60) -> tuple[int, str]:
 
 def coletar(fase: str, com_pedidos: bool, anterior: dict | None) -> dict:
     amb = janela.Ambiente()
-    _, log = _executar(["journalctl", "--user", "-u", "pegasus-llm", "-o", "cat", "-n", "3000"])
+    log = janela.log_da_execucao(amb, "pegasus-llm", "Initializing a V1 LLM engine") or ""
     destino = janela._saida(amb, ["readlink", "-f", str(janela.LLM_ENV)])
     modelos = janela.modelo_carregado(amb)
     r: dict = {

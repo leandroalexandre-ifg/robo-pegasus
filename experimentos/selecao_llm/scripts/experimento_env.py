@@ -2,7 +2,7 @@
 
 **Sem ler o `pegasus.env`.** Os valores funcionais da API vêm do resumo de configuração
 que a API da produção grava no log ao subir (`app.config.resumo_publico`, linha
-"configuração: {...}" do `journalctl --user -u pegasus-api`), que é a fonte autorizada
+"configuração: {...}" da execução atual da `pegasus-api` no journal), que é a fonte autorizada
 para conferir a configuração em uso. O resto é o padrão do código ou o isolamento do
 experimento (portas 8110/8111, estado, caches e temporários em `$EXP`, tablets
 `exp-1…exp-8` e `bateria` com tokens novos, instrumentação ligada).
@@ -25,7 +25,6 @@ import json
 import os
 import re
 import secrets
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -179,13 +178,12 @@ def main() -> None:
     if args.log:
         texto_log = args.log.read_text(encoding="utf-8")
     else:
-        texto_log = subprocess.run(
-            ["journalctl", "--user", "-u", "pegasus-api", "-o", "cat", "--since", "-30d"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=True,
-        ).stdout
+        from scripts import janela
+
+        # A configuração da execução atual da API (InvocationID), não a de uma subida antiga.
+        texto_log = janela.log_da_execucao(janela.Ambiente(), "pegasus-api", "configuração: ")
+        if not texto_log:
+            raise SystemExit("sem a linha de configuração da execução atual da pegasus-api")
     texto, origens = conteudo(resumo_do_log(texto_log))
     sha = gravar(args.saida, texto, args.substituir)
     json.dump(
