@@ -1,0 +1,6 @@
+{"c": "c820ccd8cd83", "t": 1797846159.3590848, "m": 2931234.481346613, "fonte": "gpu", "evento": "inicio"}
+{"c": "c820ccd8cd83", "t": 1797846159.35956, "m": 2931234.481821665, "fonte": "processos", "evento": "inicio", "hz": 5.0}
+{"c": "c820ccd8cd83", "t": 1797846159.3600242, "m": 2931234.48228589, "fonte": "metrics", "evento": "inicio"}
+{"c": "c820ccd8cd83", "t": 1797846279.424555, "m": 2931354.546816874, "fonte": "processos", "evento": "fim"}
+{"c": "c820ccd8cd83", "t": 1797846279.4285963, "m": 2931354.550857936, "fonte": "gpu", "evento": "fim"}
+{"c": "c820ccd8cd83", "t": 1797846279.5244596, "m": 2931354.646721457, "fonte": "metrics", "evento": "fim"}

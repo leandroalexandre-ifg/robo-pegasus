@@ -1,0 +1,3 @@
+Unable to determine the device handle for GPU0: 0000:21:00.0: Unknown Error
+GPU-6ce94312-98a9-6091-6f22-a379d666ab14, 2828858, 15196 MiB, VLLM::EngineCore
+GPU-6ce94312-98a9-6091-6f22-a379d666ab14, 2934072, 2402 MiB, /data/projects/leandro/robo-pegasus/.venv/bin/python
