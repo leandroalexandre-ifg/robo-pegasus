@@ -2,7 +2,7 @@
 
 Avaliação experimental dos modelos de linguagem candidatos para o robô, com pontos de controle e auditoria externa.
 
-**Estado: preparação da 1ª janela aprovada pelo coordenador com condições (2026-12-21). Verificações antes da P4 feitas ([`auditoria/verificacoes_pre_P4.md`](auditoria/verificacoes_pre_P4.md)); procedimento definitivo em [`auditoria/procedimento_P4.md`](auditoria/procedimento_P4.md); mudança e reversão nos branches `manutencao/p4-revisao-9b` e `manutencao/p4-reversao`. Falta: responsável pela exclusividade (AU4), data e aviso (AU5) e autorização expressa da manutenção. Ciclo A só depois da P4 aprovada e com autorização; ciclo B só com o A aprovado nos 12 critérios; janela principal, E3 e E4 com nova autorização.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
+**Estado: manutenção da P4 autorizada para 23/12/2026, às 22h (AU4: Leandro Alexandre Freitas; AU5 com até 10 min, rollback incluído). Condicionantes 3.1–3.6 atendidas ([`auditoria/condicionantes_P4.md`](auditoria/condicionantes_P4.md)); executor `scripts/manutencao_p4.py`; procedimento revisão 2 ([`auditoria/procedimento_P4.md`](auditoria/procedimento_P4.md)). A autorização cobre só a P4; ciclos A/B, benchmarks, E3 e E4 dependem de novo parecer.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
 
 | Entregável | Arquivo |
 | --- | --- |
