@@ -677,7 +677,7 @@ def test_r0_registra_cada_unidade_e_so_hashes(criar):
     assert r0["unidades"]["pegasus-busca"]["ActiveState"] == "inactive"
     assert r0["ativas"] == ["pegasus-llm", "pegasus-api"]
     assert r0["modelo"] == {"id": "qwen", "root": SNAPSHOT}  # simulador com snapshot (5º)
-    assert r0["/x/api"] == {"llm": {"disponivel": True}}
+    assert r0["api"] == {"llm": {"disponivel": True}}
     assert "aaa" in r0["sha256"].values()
     assert janela.r0_incompleto(r0) == []
     assert not any(c.startswith(("cat ", "head ")) for c in s.comandos)
