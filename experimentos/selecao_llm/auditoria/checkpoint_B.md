@@ -172,6 +172,8 @@ O comentário do perfil ainda diz "revisão 790f057" e fica desatualizado até a
 
 ### 3.3 Procedimento, para executar só com a autorização expressa do coordenador
 
+> **Substituído** como procedimento a executar por [`procedimento_P4.md`](procedimento_P4.md) (2026-12-21). Esta seção fica como histórico.
+
 É uma mudança na produção: numa **manutenção separada**, pelo menos um dia antes da 1ª janela. Assim, qualquer efeito aparece no uso normal, sem se misturar aos ensaios. Indisponibilidade prevista: cerca de 5 min.
 
 1. **Antes:**

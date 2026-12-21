@@ -130,3 +130,20 @@ def test_indisponibilidade_da_manutencao_pelos_marcos_registrados():
     assert cc.indisponibilidade_manutencao(texto) == 5.5
     with pytest.raises(ValueError):
         cc.indisponibilidade_manutencao("2026-12-22T22:03:10Z producao_parada\n")
+
+
+def test_orcamento_so_libera_a_proxima_intervencao_com_os_45_min_de_reserva():
+    def estado(minutos):
+        return {
+            "historico": [
+                {"t": "2027-01-15T01:00:00Z", "fase": "desligando"},
+                {"t": f"2027-01-15T0{1 + minutos // 60}:{minutos % 60:02d}:00Z", "terminal": "r"},
+            ]
+        }
+
+    r = cc.orcamento([], adicional_min=6)
+    assert r["cabe_com_reserva"] == {"ciclo_a": True, "ciclo_b": True}
+    r = cc.orcamento([estado(150)], adicional_min=45)  # 195 usados, saldo 75
+    assert r["cabe_com_reserva"] == {"ciclo_a": True, "ciclo_b": False}
+    r = cc.orcamento([estado(170)], adicional_min=45)  # saldo 55
+    assert r["cabe_com_reserva"] == {"ciclo_a": False, "ciclo_b": False}

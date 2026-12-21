@@ -72,25 +72,38 @@ Nunca `systemctl stop pegasus-sup-janela`: o stop manda o sinal a todo o cgroup.
 
 O veredito é o do `conferir_ciclo` (`testes/test_conferir_ciclo.py`): **aprovado só com todos os critérios verdadeiros**; cada um sai com o valor observado.
 
-| Critério | Ciclo A | Ciclo B |
-| --- | --- | --- |
-| Terminal `restaurada` | sim | sim |
-| R7 `sucesso` (unidades com os mesmos `ActiveState`, `/v1/models` com o id e a revisão do R0, `/status`, turno de teste registrado) | sim | sim |
-| Sem impedimento; `encerrada`; `supervisao_encerrada = true` | sim | sim |
-| B1 saudável (`vllm_B1_saudavel`) e marco de pronto antes do sinal | sim | sim |
-| Caminho da recuperação | evento `interrompida: sinal`, sem `encerrada_por` (foi o `finally`) | `encerrada_por = guarda`, origem automática |
-| Disparo da guarda: `guarda_disparo − (supervisao.inicio + guarda_s)` | — | entre 0 e 2 s |
-| Nenhuma unidade `pegasus-exp-*` nem `pegasus-sup-*` carregada | sim | sim |
-| `pegasus-llm`, `pegasus-api` e `pegasus-busca` `active` | sim | sim |
-| Arquivos do R0 íntegros (`integridade_do_r0` vazia) | sim | sim |
-| Nenhum `ALERTA` novo | sim | sim |
-| Indisponibilidade (do R2 ao terminal, gravado depois do R7) | ≤ 25 min | ≤ 35 min |
+Os critérios são conferidos **um a um**: 12 no ciclo A e 13 no B. A revisão anterior desta tabela tinha 11 linhas porque uma delas agrupava C3, C4 e C5. Nenhuma condição foi retirada ou acrescentada, apenas separada. A lista do código (`conferir_ciclo.CRITERIOS`) é conferida a cada veredito e por teste.
 
-**Ciclo reprovado:** a noite termina (§6), sem o ciclo seguinte; o resultado vai ao auditor. A AU11 não se cumpre e a janela principal não é solicitada.
+| # | Critério (chave no veredito) | Ciclo A | Ciclo B |
+| --- | --- | --- | --- |
+| C1 | `terminal_restaurada` | sim | sim |
+| C2 | `r7_sucesso`: unidades com os mesmos `ActiveState`, `/v1/models` com o id e a revisão do R0, `/status`, turno de teste registrado | sim | sim |
+| C3 | `sem_impedimento` | sim | sim |
+| C4 | `encerrada` | sim | sim |
+| C5 | `supervisao_encerrada = true` | sim | sim |
+| C6 | `b1_saudavel_antes_da_interrupcao`: `vllm_B1_saudavel` e o marco de pronto | sim | sim |
+| C7a | `caminho_do_sinal`: evento `interrompida: sinal`, sem `encerrada_por` (foi o `finally`) | sim | — |
+| C7b | `caminho_da_guarda`: `encerrada_por = guarda`, origem automática | — | sim |
+| C8b | `disparo_na_tolerancia`: `guarda_disparo − (supervisao.inicio + guarda_s)` entre 0 e 2 s | — | sim |
+| C9 | `sem_transitorias_carregadas`: nenhuma `pegasus-exp-*` nem `pegasus-sup-*` | sim | sim |
+| C10 | `producao_ativa`: `pegasus-llm`, `pegasus-api` e `pegasus-busca` `active` | sim | sim |
+| C11 | `r0_integro`: `integridade_do_r0` vazia | sim | sim |
+| C12 | `sem_alerta_novo` | sim | sim |
+| C13 | `indisponibilidade_no_limite`: do R2 ao terminal (gravado depois do R7) | ≤ 25 min | ≤ 35 min |
+
+O veredito é gravado em `$EXP/execucoes/<id>/veredito_ciclo_<a|b>.json`.
+
+**Encadeamento imposto pelo código (condições 5 e 6 e AU11):**
+- `scripts.roteiros:ciclo_b` só monta os passos se o veredito mais recente do ciclo A tem **todos** os 12 critérios presentes e verdadeiros;
+- `principal` exige o mesmo para A e B;
+- a recusa (`CicloNaoLiberado`) acontece antes do R0, sem tocar na produção (`test_ciclo_b_recusa_antes_do_r0_sem_o_ciclo_a_integralmente_aprovado`);
+- as autorizações expressas (do ciclo A, depois da P4 aprovada, e da principal) continuam com o coordenador: o código só impede o que elas não podem dispensar.
+
+**Ciclo reprovado** (qualquer critério falso): a noite termina (§6), sem o ciclo seguinte; o resultado vai ao auditor. A AU11 não se cumpre e a janela principal não é solicitada.
 
 ## 5. Sequência, tempos e orçamento de indisponibilidade
 
-**Noite 1 (AU10): ciclos A e B.** Horário sem uso do robô, combinado com o responsável pelo painel (AU5).
+**Noite 1 (AU10): ciclos A e B,** só depois da P4 aprovada formalmente e com a autorização expressa do ciclo A (condição 5). O ciclo B, na mesma noite, só se o veredito do A tiver os 12 critérios aprovados e o orçamento recalculado comportar o B com a reserva; senão, fica para outra noite. Horário sem uso do robô, combinado com o responsável pelo painel (AU5).
 
 | Bloco | Janela do script | Produção | Previsto | Conteúdo |
 | --- | --- | --- | --- | --- |
@@ -102,17 +115,25 @@ O veredito é o do `conferir_ciclo` (`testes/test_conferir_ciclo.py`): **aprovad
 
 **Janela principal (só com nova autorização expressa, noutra noite):** `principal`, com a `--duracao-min` dada pelo `orcamento`. Blocos (cada um só roda se couber antes do prazo dos passos, com 5 min de reserva; o que não cabe é cortado junto com os seguintes e registrado em `cortes`): 3a instrumentação (50 min; `validar_instrumentacao` com a API experimental), 3b marcadores de cache (20 min; `cache_marcadores`, a B1 isolada), 3c F1 da B1 (20 min) e, depois da troca, F1 da B0 (25 min). A ordem de corte é a inversa: primeiro a B0, por último a instrumentação.
 
-**Orçamento (limite da AU5: 270 min acumulados, P4 incluída por precaução):**
+**Orçamento (limite da AU5: 270 min acumulados; a P4 entra por precaução).** É **recalculado depois de cada intervenção** com os tempos registrados (condição 7):
+
+| Depois de | Comando | Fonte da medida |
+| --- | --- | --- |
+| P4 | `conferir_ciclo orcamento --manutencao $EXP/ensaios/P4/manutencao/tempos_p4.txt` | marcos `producao_parada` → `producao_restaurada` (e o rollback, se houver) |
+| Ciclo A | o mesmo, com `--janelas <id A>` | do R2 ao terminal no histórico da janela |
+| Ciclo B | o mesmo, com `--janelas <id A> <id B>` | idem |
+
+A saída traz o usado, o saldo, a `--duracao-min` da principal e `cabe_com_reserva`. **Uma intervenção só começa se o seu pior caso aceito couber no saldo sem tocar nos 45 min de reserva** (ciclo A: 25 min; ciclo B: 35 min). A estimativa nunca substitui a medida: sem os marcos, o comando falha.
 
 | Parcela | Previsto | Pior caso aceito |
 | --- | --- | --- |
-| Manutenção da P4 | ~5 min | 10 min (rollback incluído) |
-| Ciclo A | ~15 min | 25 min (critério) |
-| Ciclo B | ~28 min | 35 min (critério) |
-| Reserva de rollback da principal | 45 min | 45 min |
+| Manutenção da P4 | ~3 a 5 min (subidas medidas: §6 do `procedimento_P4.md`) | 10 min (rollback incluído) |
+| Ciclo A | ~15 min | 25 min (C13) |
+| Ciclo B | ~28 min | 35 min (C13) |
+| Reserva mínima | 45 min | 45 min |
 | **Principal** | duração + recuperação | duração + 15 (folga da guarda) + 15 (recuperação) + 2 (R2) |
 
-A `--duracao-min` da principal é `saldo − 45 − 15 − 15 − 2`, com o saldo medido (não estimado) pelo `orcamento`: com o previsto, 270 − 48 = 222 de saldo e 145 min de duração; com o pior caso aceito, 270 − 70 = 200 e 123 min. Em qualquer dos dois, a pior saída da principal (pela guarda, com a recuperação no limite) termina com os 45 min de reserva intactos. **A restauração tem prioridade sobre qualquer medição.**
+A `--duracao-min` da principal é `saldo − 45 − 15 − 15 − 2`, sempre com o saldo medido. Com o previsto: 270 − 48 = 222 de saldo e 145 min de duração. Com o pior caso aceito: 270 − 70 = 200 de saldo e 123 min. Nos dois casos, a pior saída da principal termina com os 45 min de reserva intactos. **A restauração tem prioridade sobre qualquer medição.**
 
 ## 6. Rollback: critérios de sucesso e procedimento alternativo
 

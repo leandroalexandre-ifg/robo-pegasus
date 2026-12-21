@@ -188,6 +188,12 @@ def orcamento(
         + janela.FOLGA_GUARDA_S / 60
         + RECUPERACAO_MAX_MIN
         + R2_MIN,
+        # Condição 7: a próxima intervenção só cabe se, no seu pior caso aceito, ainda
+        # sobram os 45 min de reserva.
+        "cabe_com_reserva": {
+            "ciclo_a": saldo - RESERVA_ROLLBACK_MIN >= MAX_POR_CICLO_MIN["a"],
+            "ciclo_b": saldo - RESERVA_ROLLBACK_MIN >= MAX_POR_CICLO_MIN["b"],
+        },
     }
 
 
