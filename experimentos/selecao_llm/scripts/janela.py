@@ -139,6 +139,9 @@ EM_TRANSICAO = ("activating", "deactivating", "reloading", "refreshing")
 # disparou aos 87,5 s. Com 1 s, a tolerância experimental é de 2 s (não é tempo real).
 PRECISAO_TIMER = "--timer-property=AccuracySec=1s"
 _SNAPSHOT = re.compile(r"/snapshots/([0-9a-f]{40})(?:/|['\"\s,}]|$)")
+# P4 (checkpoint B): `--revision <commit>` aparece nos argumentos como 'revision': '<sha>'.
+_REVISAO = re.compile(r"['\"]revision['\"]\s*:\s*['\"]([0-9a-f]{40})['\"]")
+_REVISAO_TOKENIZER = re.compile(r"['\"]tokenizer_revision['\"]\s*:\s*['\"]([^'\"]*)['\"]")
 AUTOMATICO = "automatico"
 COORDENADOR = "coordenador"
 
@@ -429,14 +432,23 @@ def _r0_com_revisao(r0: dict) -> dict:
 def revisao_do_modelo(r0: dict) -> dict:
     """A revisão do modelo carregado só é comprovada se o vLLM o abriu por um caminho
     de snapshot (`.../snapshots/<sha>`), visto no `root` do /v1/models ou nos argumentos
-    do log. Carregado pelo nome do repositório, o `refs/main` pode ter mudado depois da
-    subida, e a revisão fica sem prova (5º parecer: decisão do coordenador)."""
+    do log, ou com `--revision` igual a um commit de 40 dígitos (P4). Carregado pelo
+    nome do repositório, o `refs/main` pode ter mudado depois da subida, e a revisão
+    fica sem prova (5º parecer: decisão do coordenador)."""
     for fonte, texto in (
         ("root", (r0.get("modelo") or {}).get("root")),
         ("args", r0.get("args_vllm")),
     ):
         if texto and (m := _SNAPSHOT.search(texto)):
             return {"revisao": m.group(1), "comprovada": True, "fonte": fonte}
+    # P4: o vLLM aberto pelo nome do repositório com `--revision <commit de 40 dígitos>`
+    # carrega pesos, configuração e tokenizer desse snapshot (o tokenizer segue a revisão
+    # do modelo, salvo um `--tokenizer-revision` diferente, que deixa sem prova).
+    args = r0.get("args_vllm") or ""
+    if m := _REVISAO.search(args):
+        t = _REVISAO_TOKENIZER.search(args)
+        if t is None or t.group(1) == m.group(1):
+            return {"revisao": m.group(1), "comprovada": True, "fonte": "args_revision"}
     return {"revisao": None, "comprovada": False, "fonte": None}
 
 
@@ -536,8 +548,9 @@ def cancelar(amb: Ambiente, janela: str, motivo: str) -> None:
 
 
 def limpar_inferencia(amb: Ambiente) -> tuple[bool, str]:
-    """R5: para as unidades de inferência e confirma o encerramento (nenhuma unidade
-    `pegasus-exp-*` fora de inactive/failed e nenhum PID delas na 5090)."""
+    """R5: para as unidades de inferência uma a uma e confirma o encerramento (cada uma
+    parada ou descarregada, nenhum PID delas vivo nem na 5090) e, no fim, a ausência de
+    unidades `pegasus-exp-*` carregadas."""
     with _flock(amb, "operacoes.lock"):
         antes = _estados(amb, PREFIXO_INFERENCIA)
         if antes is None:
@@ -547,7 +560,28 @@ def limpar_inferencia(amb: Ambiente) -> tuple[bool, str]:
                 return False, "consulta da GPU falhou"
             return True, "ok"
         # P2: uma a uma, pelo nome exato (antes: `stop pegasus-exp-*` e só a listagem).
-        return parar_transitorias(amb, sorted(antes))
+        ok, por_que = parar_transitorias(amb, sorted(antes))
+        if not ok:
+            return False, por_que
+        return ausencia_confirmada(amb, PREFIXO_INFERENCIA)
+
+
+def ausencia_confirmada(
+    amb: Ambiente, prefixo: str, limite_s: float = LIMITE_SAIDA_S
+) -> tuple[bool, str]:
+    """Fim do R5 (checkpoint B): nenhuma unidade com o prefixo continua carregada. As
+    transitórias têm `--collect` e somem depois do stop; uma que continue listada (mesmo
+    parada) além do prazo, ou a listagem que falha, bloqueia o R6."""
+    fim = amb.agora() + limite_s
+    while True:
+        restantes = _estados(amb, prefixo)
+        if restantes == {}:
+            return True, "ok"
+        if amb.agora() >= fim:
+            if restantes is None:
+                return False, "não foi possível listar as unidades experimentais depois do R5"
+            return False, f"unidades experimentais ainda carregadas: {restantes}"
+        amb.dormir(1)
 
 
 # --- R2 e R6 ----------------------------------------------------------------------------
@@ -594,18 +628,36 @@ def estado_transitoria(amb: Ambiente, unidade: str) -> str:
 
 def _pids_transitoria(amb: Ambiente, unidade: str) -> set[int]:
     """PIDs do cgroup de uma unidade transitória (timers não têm). Consulta com erro,
-    cgroup que não é o da unidade ou ilegível levantam Indeterminado."""
+    saída sem o campo ControlGroup, cgroup que não é o da unidade ou ilegível levantam
+    Indeterminado. ControlGroup vazio só vale com a unidade descarregada ou parada
+    (checkpoint B): vazio numa unidade ativa, em transição ou num estado desconhecido
+    também levanta Indeterminado, como em `pids_das_unidades`."""
     if unidade.endswith(".timer"):
         return set()
     codigo, saida = amb.rodar(
-        ["systemctl", "--user", "show", unidade, "--property=ControlGroup"], 30
+        [
+            "systemctl",
+            "--user",
+            "show",
+            unidade,
+            "--property=ControlGroup",
+            "--property=LoadState",
+            "--property=ActiveState",
+        ],
+        30,
     )
     if codigo != 0:
         raise Indeterminado(f"{unidade}: systemctl show saiu com o código {codigo}")
     p = dict(linha.split("=", 1) for linha in saida.splitlines() if "=" in linha)
-    cgroup = p.get("ControlGroup", "")
+    if "ControlGroup" not in p:
+        raise Indeterminado(f"{unidade}: saída do systemctl show sem ControlGroup")
+    cgroup = p["ControlGroup"]
     if not cgroup:
-        return set()
+        carga, ativo = p.get("LoadState"), p.get("ActiveState")
+        descarregada = carga == "not-found" and ativo == "inactive"
+        if descarregada or (carga == "loaded" and ativo in PARADAS):
+            return set()
+        raise Indeterminado(f"{unidade}: sem cgroup com LoadState={carga} ActiveState={ativo}")
     if not cgroup_da_unidade(unidade.removesuffix(".service"), cgroup):
         raise Indeterminado(f"{unidade}: cgroup que não é o dela: {cgroup}")
     return amb.ler_cgroup(cgroup)

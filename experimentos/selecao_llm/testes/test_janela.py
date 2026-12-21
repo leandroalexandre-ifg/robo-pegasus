@@ -63,6 +63,12 @@ class Sistema:
         self.extras: dict[int, str] = {}
         self.orfaos: set[int] = set()
         self.stop_codigo: dict[str, int] = {}  # unidade → código do stop, sem efeito
+        # Checkpoint B: as criadas com `systemd-run --collect` são descarregadas depois do
+        # stop (como no systemd); `sem_cgroup` responde ControlGroup vazio e
+        # `sem_campo_cgroup` omite o campo, qualquer que seja o estado.
+        self.com_collect: set[str] = set()
+        self.sem_cgroup: set[str] = set()
+        self.sem_campo_cgroup: set[str] = set()
 
     @staticmethod
     def chave(unidade):
@@ -128,6 +134,8 @@ class Sistema:
             )
         if comando[:3] == ["systemd-run", "--user", "--unit"]:
             nome = comando[3]
+            if "--collect" in comando:
+                self.com_collect.add(nome)
             if nome.endswith("guarda"):
                 self.unidades[f"{nome}.timer"] = "active"
                 self.unidades[nome] = "inactive"  # o serviço do timer, ainda sem rodar
@@ -165,7 +173,7 @@ class Sistema:
                     alvos = [u]
                 for u in alvos:
                     transitoria = u.startswith(("pegasus-exp-", "pegasus-sup-"))
-                    if self.coletar and transitoria:
+                    if transitoria and (self.coletar or u in self.com_collect):
                         del self.unidades[u]
                     else:
                         self.unidades[u] = "inactive"
@@ -189,11 +197,11 @@ class Sistema:
             u = self.chave(comando[3])
             carga = "loaded" if u in self.unidades else "not-found"
             estado = self.unidades.get(u, "inactive")
-            sem_cgroup = estado == "inactive" or u.endswith(".timer")
+            sem_cgroup = estado == "inactive" or u.endswith(".timer") or u in self.sem_cgroup
             cgroup = "" if sem_cgroup else f"{RAIZ}/{u}.service"
+            campo = "" if u in self.sem_campo_cgroup else f"ControlGroup={cgroup}\n"
             return 0, (
-                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n"
-                f"ControlGroup={cgroup}\n"
+                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n" + campo
             )
         if texto.startswith("readlink"):
             return 0, "/x/servidor/llm/qwen3.5-9b.env\n"
@@ -1209,3 +1217,110 @@ def test_p2_r5_com_processo_experimental_remanescente_bloqueia(criar):
     s.orfaos.add(201)
     ok, motivo = janela.limpar_inferencia(a)
     assert not ok and "201" in motivo
+
+
+# --- Checkpoint B: ControlGroup ausente ou vazio e ausência ao fim do R5 ---------------
+
+
+@pytest.mark.parametrize(
+    ("ajuste", "motivo"),
+    [
+        # ControlGroup vazio com a unidade ativa: os PIDs não se sabem (antes: conjunto vazio)
+        (lambda s: s.sem_cgroup.add("pegasus-exp-vllm"), "ActiveState=active"),
+        (lambda s: s.sem_campo_cgroup.add("pegasus-exp-vllm"), "sem ControlGroup"),
+    ],
+)
+def test_b_cgroup_vazio_ou_ausente_com_a_unidade_ativa_bloqueia_o_r5(criar, ajuste, motivo):
+    a, s = criar()
+    _ate_experimento(a, s)
+    ajuste(s)
+    ok, por_que = janela.limpar_inferencia(a)
+    assert not ok and "PIDs antes da parada" in por_que and motivo in por_que
+    assert not any("stop pegasus-exp-vllm" in c for c in s.comandos)  # nada é parado às cegas
+    final = janela.recuperar(a, "J1", "teste")
+    assert final["terminal"] == janela.NAO_RESTAURADA and final["motivo"].startswith("R5")
+    assert s.iniciadas("pegasus-llm") == 0
+
+
+@pytest.mark.parametrize("estado", ["activating", "deactivating", "estranho"])
+def test_b_cgroup_vazio_em_transicao_ou_desconhecido_bloqueia(criar, estado):
+    a, s = criar()
+    s.unidades["pegasus-sup-x"] = estado
+    s.sem_cgroup.add("pegasus-sup-x")
+    ok, por_que = janela.parar_transitorias(a, ["pegasus-sup-x.service"])
+    assert not ok and f"ActiveState={estado}" in por_que
+
+
+@pytest.mark.parametrize("estado", ["inactive", "failed"])
+def test_b_cgroup_vazio_com_a_unidade_parada_ou_descarregada_vale(criar, estado):
+    a, s = criar()
+    s.coletar = True
+    s.unidades["pegasus-sup-x"] = estado
+    s.sem_cgroup.add("pegasus-sup-x")
+    assert janela.parar_transitorias(a, ["pegasus-sup-x.service", "pegasus-sup-y.service"])[0]
+
+
+def test_b_cgroup_ausente_numa_unidade_parada_tambem_bloqueia(criar):
+    a, s = criar()
+    s.unidades["pegasus-sup-x"] = "inactive"
+    s.sem_campo_cgroup.add("pegasus-sup-x")
+    ok, por_que = janela.parar_transitorias(a, ["pegasus-sup-x.service"])
+    assert not ok and "sem ControlGroup" in por_que
+
+
+def test_b_r5_confirma_a_ausencia_das_unidades_experimentais(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    assert janela.limpar_inferencia(a) == (True, "ok")
+    parada = _i(s.comandos, "stop pegasus-exp-vllm.service")
+    listagens = [
+        i for i, c in enumerate(s.comandos) if "list-units pegasus-exp-*" in c and i > parada
+    ]
+    assert listagens and not any(u.startswith("pegasus-exp-") for u in s.unidades)
+
+
+def test_b_r5_com_unidade_ainda_carregada_bloqueia_o_r6(criar):
+    # Uma unidade sem --collect fica listada (parada) depois do stop: não é ausência.
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.com_collect.discard("pegasus-exp-vllm")
+    final = janela.recuperar(a, "J1", "teste")
+    assert final["terminal"] == janela.NAO_RESTAURADA
+    assert "ainda carregadas" in final["motivo"] and s.iniciadas("pegasus-llm") == 0
+
+
+def test_b_r5_com_a_listagem_final_falhando_bloqueia_o_r6(criar):
+    a, s = criar()
+    _ate_experimento(a, s)
+    s.quando("stop pegasus-exp-vllm.service", lambda: s.falhar.add("list-units pegasus-exp-"))
+    ok, por_que = janela.limpar_inferencia(a)
+    assert not ok and "depois do R5" in por_que
+
+
+def test_b_p4_revisao_comprovada_pelo_argumento_revision():
+    sha = "b" * 40
+    base = "{'model': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', "
+    r0 = {
+        "modelo": {"root": "RedHatAI/Qwen3.5-9B-FP8-dynamic"},
+        "args_vllm": base + f"'revision': '{sha}'}}",
+    }
+    assert janela.revisao_do_modelo(r0) == {
+        "revisao": sha,
+        "comprovada": True,
+        "fonte": "args_revision",
+    }
+    mesma = base + f"'revision': '{sha}', 'tokenizer_revision': '{sha}'}}"
+    assert janela.revisao_do_modelo({"modelo": None, "args_vllm": mesma})["comprovada"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "{'model': 'x', 'revision': 'main'}",  # nome de ramo: pode ter mudado
+        "{'model': 'x', 'revision': 'b7b02b9'}",  # commit abreviado
+        "{'model': 'x', 'revision': '%s', 'tokenizer_revision': 'main'}" % ("b" * 40),
+        "{'model': 'x', 'code_revision': '%s'}" % ("b" * 40),
+    ],
+)
+def test_b_p4_revisao_sem_prova(args):
+    assert not janela.revisao_do_modelo({"modelo": None, "args_vllm": args})["comprovada"]
