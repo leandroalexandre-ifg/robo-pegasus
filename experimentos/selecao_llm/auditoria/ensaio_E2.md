@@ -1,4 +1,8 @@
-# Ensaio E2: systemd-run com unidades de teste (interrompido)
+# Ensaio E2: systemd-run com unidades de teste
+
+Autoria: Leandro Alexandre Freitas.
+
+**Situação final (3ª execução, 2026-12-21):** todos os itens das condicionantes foram verificados, inclusive o cancelamento antecipado. Ficam dois achados do systemd, sem correção, para o parecer. Consolidação em [`ensaios_E0_E2_consolidado.md`](ensaios_E0_E2_consolidado.md).
 
 Data: 2026-12-21, servidor do NumbERS. Autorização do coordenador e do auditor, com condicionantes. Os commits do ensaio são:
 
@@ -12,8 +16,8 @@ Evidências em [`evidencias_ensaios/E2/`](evidencias_ensaios/E2/), com os hashes
 
 ## Resultado
 
-- **Interrompido** pela condicionante 4: comportamento inesperado do systemd. Os dois achados afetam a guarda e o R8 reais (abaixo).
-- O cenário de cancelamento antecipado **não foi executado**.
+- **2ª execução interrompida** pela condicionante 4: comportamento inesperado do systemd. Os dois achados afetam a guarda e o R8 reais (abaixo).
+- O cenário de cancelamento antecipado não foi executado na 2ª execução; foi verificado na 3ª (abaixo).
 - A produção não mudou.
 - Todas as unidades de teste foram removidas pelos nomes exatos.
 - Nenhuma ação no SciTech Ear além das verificações passivas já autorizadas: `is-active` das duas unidades, que deu `inactive`, e `nvidia-smi`.
@@ -31,13 +35,22 @@ Evidências em [`evidencias_ensaios/E2/`](evidencias_ensaios/E2/), com os hashes
 | Timer de 60 s | `OnActiveUSec=1min`, mas **disparou aos 87,5 s** (achado 1) |
 | Disparo natural | o serviço da guarda de teste rodou e gravou o marcador |
 | R8 depois do disparo (`guarda_servico=False`) | **não confirmou**: `stop` com código 5 e `is-active` com código 4 (achado 2). A vigia parou mesmo assim. |
-| Cancelamento antecipado | não executado (interrompido antes) |
+| Cancelamento antecipado | **verificado na 3ª execução**: guarda de 60 s cancelada aos 10 s pelo R8 do fluxo principal; nenhum disparo em 80 s; as 3 unidades descarregadas. O R8 também recebeu o código 5 e não confirmou (achado 2, agora nos dois caminhos) |
 | Limpeza | as 3 unidades `not-found`; `list-units pegasus-sup-teste-<id>-*` vazio; nenhum processo de marcador |
 
 ## Execuções
 
 1. **Execução 1** (`execucao1/`, id `4316af`): parou 3 s depois de começar, na conferência do cgroup da vigia de teste. A causa estava no próprio ensaio: ele usava `pids_das_unidades`, que ignora de propósito as unidades de supervisão (nunca autorizam processos na GPU) e por isso devolveu vazio. Nenhum dos critérios de interrupção da condicionante 4 ocorreu, a limpeza foi completa e a produção não mudou. A conferência foi corrigida (`0645d84`) e o ensaio repetido dentro da mesma autorização.
 2. **Execução 2** (`execucao2/`, id `71665f`): parou nos achados abaixo.
+3. **Execução 3** (`execucao3/`, id `bdd138`, commit `6fc5c02`): pedida pelo coordenador para finalizar a E2. Rodou só o cenário que faltava, o cancelamento antecipado, sem repetir o que já fora verificado e sem mudança na janela.
+   - O R8 que não confirma é aceito só como o achado 2 já conhecido, e só se a conferência independente (`systemctl show`) mostrar as três unidades descarregadas. Qualquer outro estado interromperia.
+   - Resultado:
+     - o R8 recebeu o código 5 também com `guarda_servico=True`;
+     - as três unidades ficaram `not-found`;
+     - o marcador da guarda cancelada não apareceu em 80 s;
+     - a limpeza foi completa;
+     - código de saída 0.
+   - Retratos: `antes3.txt` e `depois3.txt`, tirados em sessões SSH sem os nomes procurados, para evitar a contagem ambígua do achado 3. Os dois são idênticos ao `antes.txt`.
 
 ## Achados (não corrigidos; aguardam parecer)
 

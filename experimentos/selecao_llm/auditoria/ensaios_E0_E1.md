@@ -1,5 +1,7 @@
 # Ensaios E0 e E1 (E2 interrompida antes do início)
 
+Autoria: Leandro Alexandre Freitas.
+
 Data: 2026-12-21, servidor do NumbERS. Autorização do coordenador: só E0, E1 e E2, em sequência, com a produção no ar. Código no branch `experimentos/selecao-llm`: `7f0adfc`. Evidências em [`evidencias_ensaios/`](evidencias_ensaios/), com os hashes em `SHA256SUMS`. No servidor, ficam em `$EXP/ensaios/`, inclusive os três `.jsonl` brutos da E1, que não foram versionados.
 
 ## Resultado

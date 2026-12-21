@@ -1,0 +1,123 @@
+{
+ "id": "bdd138",
+ "passos": [
+  {
+   "t": 1797870741.8635373,
+   "passo": "exclusividade",
+   "estado": "LIVRE",
+   "motivos": [],
+   "unidades": {
+    "scitechear-api": "inactive",
+    "scitechear-worker": "inactive"
+   }
+  },
+  {
+   "t": 1797870741.876967,
+   "passo": "criada",
+   "unidade": "pegasus-sup-teste-bdd138-vigia2",
+   "codigo": 0,
+   "s": 0.013
+  },
+  {
+   "t": 1797870741.8807828,
+   "passo": "criada",
+   "unidade": "pegasus-sup-teste-bdd138-guarda2",
+   "codigo": 0,
+   "s": 0.004
+  },
+  {
+   "t": 1797870751.8859298,
+   "passo": "propriedades",
+   "unidade": "pegasus-sup-teste-bdd138-guarda2.service",
+   "Restart": "no",
+   "MainPID": "0",
+   "ExecStart": "{ path=/data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python ; argv[]=/data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.ensaio_e2 marcador --arquivo /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/marcador_guarda2.json --dormir-s 0 ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }",
+   "ControlGroup": "",
+   "Environment": "PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/exp PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus CUDA_VISIBLE_DEVICES=",
+   "WorkingDirectory": "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm",
+   "Id": "pegasus-sup-teste-bdd138-guarda2.service",
+   "LoadState": "loaded",
+   "ActiveState": "inactive",
+   "SubState": "dead",
+   "CollectMode": "inactive-or-failed"
+  },
+  {
+   "t": 1797870751.8904293,
+   "passo": "propriedades",
+   "unidade": "pegasus-sup-teste-bdd138-guarda2.timer",
+   "Unit": "pegasus-sup-teste-bdd138-guarda2.service",
+   "TimersMonotonic": "{ OnActiveUSec=1min ; next_elapse=1month 3d 18h 34min 37.002535s }",
+   "Id": "pegasus-sup-teste-bdd138-guarda2.timer",
+   "LoadState": "loaded",
+   "ActiveState": "active",
+   "SubState": "waiting"
+  },
+  {
+   "t": 1797870751.9005842,
+   "passo": "r8_fluxo_principal",
+   "ok": false,
+   "apos_s": 10.024
+  },
+  {
+   "t": 1797870751.9128587,
+   "passo": "estado_apos_r8",
+   "estados": {
+    "pegasus-sup-teste-bdd138-vigia2.service": "not-found/inactive/dead",
+    "pegasus-sup-teste-bdd138-guarda2.timer": "not-found/inactive/dead",
+    "pegasus-sup-teste-bdd138-guarda2.service": "not-found/inactive/dead"
+   }
+  },
+  {
+   "t": 1797870751.9129102,
+   "passo": "r8_nao_confirmado_achado_2",
+   "estados": {
+    "pegasus-sup-teste-bdd138-vigia2.service": "not-found/inactive/dead",
+    "pegasus-sup-teste-bdd138-guarda2.timer": "not-found/inactive/dead",
+    "pegasus-sup-teste-bdd138-guarda2.service": "not-found/inactive/dead"
+   }
+  },
+  {
+   "t": 1797870821.9211743,
+   "passo": "cancelada_sem_disparo",
+   "disparou": false,
+   "apos_s": 80
+  },
+  {
+   "t": 1797870823.9931536,
+   "passo": "limpeza_final",
+   "estados": {
+    "pegasus-sup-teste-bdd138-vigia2.service": "not-found/inactive/dead",
+    "pegasus-sup-teste-bdd138-guarda2.timer": "not-found/inactive/dead",
+    "pegasus-sup-teste-bdd138-guarda2.service": "not-found/inactive/dead"
+   },
+   "list_units": "",
+   "processos": "",
+   "removidas": true
+  }
+ ],
+ "codigo": 0,
+ "comandos": [
+  "systemctl --user list-units --all --plain --no-legend pegasus-sup-* pegasus-exp-*",
+  "systemd-run --user --unit pegasus-sup-teste-bdd138-vigia2 --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/exp --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.ensaio_e2 marcador --arquivo /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/marcador_vigia2.json --dormir-s 600",
+  "systemd-run --user --unit pegasus-sup-teste-bdd138-guarda2 --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/exp --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= --on-active=60s -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.ensaio_e2 marcador --arquivo /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/marcador_guarda2.json --dormir-s 0",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.service --property=Id --property=LoadState --property=ActiveState --property=SubState --property=Restart --property=CollectMode --property=WorkingDirectory --property=Environment --property=ExecStart --property=ControlGroup --property=MainPID",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.timer --property=Id --property=LoadState --property=ActiveState --property=SubState --property=TimersMonotonic --property=Unit",
+  "systemctl --user stop pegasus-sup-teste-bdd138-guarda2.timer pegasus-sup-teste-bdd138-guarda2 pegasus-sup-teste-bdd138-vigia2",
+  "systemctl --user is-active pegasus-sup-teste-bdd138-guarda2.timer pegasus-sup-teste-bdd138-guarda2 pegasus-sup-teste-bdd138-vigia2",
+  "ALERTA R8: supervisão não confirmada parada (código 5, None)",
+  "systemctl --user show pegasus-sup-teste-bdd138-vigia2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-vigia2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-vigia2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-vigia2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.timer --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user show pegasus-sup-teste-bdd138-guarda2.service --property=LoadState --property=ActiveState --property=SubState",
+  "systemctl --user list-units --all --plain --no-legend pegasus-sup-teste-bdd138-*",
+  "pgrep -af /data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/marcador_"
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "t": 1797870741.9015837,
+ "pid": 2990636,
+ "interpretador": "/data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python",
+ "diretorio": "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm",
+ "modulo_janela": "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/janela.py",
+ "variaveis": {
+  "PEGASUS_EXP": "/data/projects/leandro/robo-pegasus-experimentos/ensaios/E2/execucao3/exp",
+  "PEGASUS_PRODUCAO": "/data/projects/leandro/robo-pegasus",
+  "CUDA_VISIBLE_DEVICES": ""
+ }
+}
