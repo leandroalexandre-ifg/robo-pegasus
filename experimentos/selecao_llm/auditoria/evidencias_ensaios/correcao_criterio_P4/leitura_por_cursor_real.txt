@@ -1,0 +1,5 @@
+4
+ERROR pegasus.saude: LLM fora do ar; tablets em desconectado 2934072 e4e4de3d
+1:09,118 INFO pegasus.saude: LLM de volta; tablets liberados 2934072 e4e4de3d
+ERROR pegasus.saude: LLM fora do ar; tablets em desconectado 2934072 e4e4de3d
+2:01,141 INFO pegasus.saude: LLM de volta; tablets liberados 2934072 e4e4de3d

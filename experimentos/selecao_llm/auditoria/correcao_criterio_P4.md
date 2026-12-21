@@ -46,7 +46,7 @@ Elas ficam listadas em `nao_bloqueantes`. Não há exceção genérica: o mesmo 
 | Desconhecido | `test_sem_cursor_ou_journal_ilegivel_reprova` |
 | Dados reais da 1ª execução | `test_reanalise_da_1a_execucao_sobre_as_evidencias_reais` |
 
-O simulador do journal reproduz o comportamento real do monitor de saúde: um aviso de queda por transição e um de volta. Os 27 testes da manutenção que já existiam passaram sem mudança de expectativa. A manutenção tem agora 51 testes. Os resultados da suíte completa no servidor estão em `evidencias_ensaios/correcao_criterio_P4/`.
+O simulador do journal reproduz o comportamento real do monitor de saúde: um aviso de queda por transição e um de volta. Os 27 testes da manutenção que já existiam passaram sem mudança de expectativa. A manutenção tem agora 51 testes. Suíte completa no servidor: **351 testes passando** no commit `95007d2`, ruff limpo (`evidencias_ensaios/correcao_criterio_P4/`). Ensaio passivo no journal real: o `registrar` grava os dois cursores (checkout `5b190bc`, exclusividade LIVRE), e a leitura por `--after-cursor` devolve, a partir de um cursor anterior à 1ª execução, exatamente as 2 quedas e as 2 voltas da API (`leitura_por_cursor_real.txt`).
 
 ## 4. Reanálise da 1ª execução com o critério corrigido
 
