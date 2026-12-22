@@ -61,8 +61,7 @@ Se o pico medido do Whisper der uma fração permitida **menor** que 0,80:
 
 **Tratamento sem as imagens** (plano, §8, já implementado em `roteiros.casos_f1`):
 - A janela grava `f1_casos.json` uma única vez. Os 3 casos de visão saem, e o **mesmo subconjunto de 18 casos** (hash `4276f24a…`; 22 respostas por configuração, com as 5 repetições de D01) é usado pela B1 e pela B0.
-- O estado registra `f1_visao: {"avaliada": false, "faltam": [...]}`.
-- **Divergência documental:** o plano, §8, cita `{"avaliada": false, "motivo": "AU8"}`, mas o código grava `faltam` com a lista dos arquivos. Proponho corrigir só o texto do plano para a forma do código. **Nenhum código muda** sem autorização.
+- O estado registra `f1_visao: {"avaliada": false, "faltam": [...]}`. O plano, §8, foi corrigido para essa forma (correção só documental, autorizada pelo auditor; o código não mudou).
 - Os 3 casos não contam como acerto nem como erro, e nenhuma taxa é calculada sobre 21.
 - Quando as imagens existirem, os 3 casos rodam numa sessão própria para **todas** as configurações já medidas (B0 e B1), com as mesmas imagens, a mesma geração e o mesmo commit, e se juntam pelo id.
 
@@ -90,7 +89,7 @@ systemd-run --user --unit pegasus-sup-janela --collect --property=Restart=no \
 | 5 | **3c, troca e F1 da B0** | 25 min | desligada | Parada confirmada da B1, subida da B0 (0,45) e a mesma F1, com o mesmo `f1_casos.json` |
 | 6 | R5 a R8 (`finally`) | ~2 min (R7 com prontidão: medido 53 s) | restaurada | R7 completo; `producao_funcional` |
 
-**Previsto:** cerca de 2 h sem a produção, com todos os blocos no limite. **Teto pelo código:** 164 min. **Pior caso, pela guarda:** 164 + 15 + 15 + 2 = **196 min**.
+**Previsto:** cerca de 2 h sem a produção, com todos os blocos no limite. **Teto pelo código:** 164 min. **Pior caso estimado, pela guarda:** 164 + 15 + 15 + 2 = **196 min**. É uma estimativa, não um limite garantido: a recuperação de 15 min é uma hipótese. A análise e a proposta de reduzir para 150 estão na §9.
 
 **Corte:** um bloco que não cabe no prazo restante (com a reserva de 5 min) é cortado com todos os seguintes e registrado em `cortes`. A ordem de corte é a inversa: primeiro a F1 da B0, por último a instrumentação.
 
@@ -99,7 +98,18 @@ systemd-run --user --unit pegasus-sup-janela --collect --property=Restart=no \
 - Se a D01 não for determinística, o E2 (§14.1) manda repetir a A1 com as seeds 101, 102 e 103 (`--seeds-determinismo`). Isso **não** é feito automaticamente nesta janela: fica registrado e vai para a seguinte, com autorização.
 - Latência e energia não são comparadas nesta janela: elas exigem 3 execuções independentes por configuração (§14.2), o que fica para a F2 e a F3.
 
-**Desvio de ordem a reconhecer (E2, §14.3):** a B1 roda só no começo, não no fim. O controle de deriva da E2 vale para medições de latência, que esta janela não compara. A F1 é de viabilidade. Peço ao auditor que reconheça isso, ou que mande incluir uma F1 da B1 no fim. Essa inclusão exige alterar o roteiro e uma nova autorização.
+**Desvio da E2, §14.3, aprovado excepcionalmente pelo auditor depois de `aa45e90`:** a B1 roda só no começo, porque esta janela é de validação operacional.
+
+**Uso dos resultados.** Nenhuma conclusão comparativa definitiva de latência ou desempenho entre B0 e B1 sai desta janela. Os tempos (TTFT, TPOT, duração, subida) são **descritivos**, cada um rotulado com a posição na ordem.
+
+**Efeitos possíveis da ordem**, registrados agora, antes da execução, e relatados com os resultados:
+1. **Aquecimento e cache de prefixo.** A B1 recebe os pedidos da 3a (instrumentação, com aquecimento da API experimental) e da 3b antes da sua F1, e chega à F1 com o cache de prefixo povoado. A B0 sobe do zero, com o cache vazio. A F1 da B1 pode ter TTFT menor por isso.
+2. **Ordem dentro da F1.** Os casos rodam na mesma ordem nas duas configurações, e os primeiros pedidos de cada uma pagam a compilação e o aquecimento do CUDA graph e do codificador de visão.
+3. **Estado térmico e de frequência da GPU.** A B0 roda cerca de 1,5 h depois do início, com a GPU aquecida pelos blocos anteriores, enquanto a B1 roda mais perto do início.
+4. **Página do sistema operacional.** A B0 sobe depois da B1 ter lido os mesmos pesos, que tendem a estar no cache de páginas. A subida da B0 pode ser mais rápida por isso, e o tempo de subida das duas não é comparável.
+5. **Memória.** A 3a mede o pico do Whisper com a B1 carregada. A coexistência com a B0 (0,45) é a da produção, já conhecida, e não é medida de novo.
+
+**Critérios que esses efeitos não alteram:** os de viabilidade da F1 (subida, ferramentas, JSON, degeneradas e determinismo **dentro** de cada configuração), porque não comparam as duas.
 
 ## 5. Métricas coletadas
 
@@ -160,33 +170,72 @@ A recuperação é a mesma validada nos ciclos A e B (plano, §6):
 | Depois | Etapa 2 da revisão humana | notas cegas, α, divergências e a chave aplicada só no fim |
 | Depois | Relatório da janela ao auditor | HJ1 a HJ4, uma a uma; desvios; orçamento; `SHA256SUMS_principal`. O E3 só com nova autorização |
 
-## 9. Orçamento
+## 9. Orçamento e limite superior da indisponibilidade
 
-| | min |
-| --- | --- |
-| Limite da AU5 | 270,0 |
-| Usado (P4, P4b, os dois ciclos A e o ciclo B) | 28,4 |
-| Saldo | 241,6 |
-| **Janela principal, `--duracao-min`** | **164** |
-| Pior caso da principal (guarda) | 196 |
-| Reserva obrigatória | 45 |
-| Margem restante, **não usada** | 32,6 (= 241,6 − 45 − 164) |
+### 9.1 A conta do auditor
 
-A margem de 32,6 min não entra em nenhum cálculo automático:
-- a duração é passada explicitamente como 164;
-- o código corta blocos pelo prazo de 164 min;
-- nada amplia esse prazo.
+Usados 28,4 min. Pior caso com `--duracao-min 164`: 164 + 15 (folga da guarda) + 15 (recuperação) + 2 (R2) = 196 min. Somando 28,4 + 196 + 45 de reserva = **269,4 de 270 min**: sobram **0,6 min** (36 s).
 
-Usar a margem exige uma decisão expressa à parte.
+### 9.2 Os 196 min são uma estimativa, não um limite garantido
 
-## 10. Pendências que dependem do coordenador
+Análise das parcelas pelo código em `b2cafc2` e pelas medições dos ciclos:
 
-1. **Avaliadores da F1 (AU7, P-5):** indicar R1 e R2, e R3 para os desempates; conduzir a etapa 1 conforme a [`revisao_f1.md`](../datasets/revisao_f1.md). **Bloqueia a janela.**
-2. **Imagens de visão (AU8, P-6):** fornecer as 3 imagens com os requisitos da §3 e os gabaritos, **ou** decidir aplicar a §8 do plano (18 casos para todas as configurações, visão em sessão posterior).
-3. **Data e aviso (AU5):** definir data e horário sem uso do robô; avisar com antecedência os usuários e o responsável pelo painel; confirmar que o painel não será usado. São até 196 min sem o Pegasus no pior caso.
-4. **Responsável pela exclusividade (AU4, P-1a):** identificação formal (o plano ainda registra como pendente).
-5. **Autorização expressa da janela principal (AU11),** com `--duracao-min 164`, depois do parecer do auditor.
-6. **Decisões pedidas ao auditor e ao coordenador:**
-   - (a) reconhecer o desvio da E2, §14.3 (B1 só no começo), ou mandar alterar o roteiro;
-   - (b) aprovar a correção apenas textual da §8 do plano (`faltam` no lugar de `motivo`);
-   - (c) aprovar a regra da etapa 2 em que a decisão humana prevalece sobre o critério automático de saída degenerada.
+| Parcela | Valor | Garantido pelo código? | Base |
+| --- | --- | --- | --- |
+| Do início da supervisão ao R2 | segundos | sim | o R2 começa logo depois da guarda armada (ciclos: 0 a 1 s). Os 2 min da fórmula cobrem o `stop` confirmado, com prazo de 120 s mais 60 s de confirmação |
+| Passos do roteiro | ≤ D | **sim, enquanto os comandos respeitam os prazos** | nenhum bloco começa sem `duração + 5 min` antes do prazo; cada bloco recebe `min(duração, resta − 5 min)`; as medições são subprocessos com `timeout` (`subprocess.run` mata o processo filho); a troca e a parada da API custam alguns minutos dentro da reserva de 5 min do bloco |
+| Disparo da guarda | D + 15 min (179) | **sim**, independente do script | timer do systemd com `AccuracySec=1s`; medido no ciclo B com 0,159 s de atraso. Ela só age se o script não chegou a um terminal |
+| **Recuperação, R5 a R7, até `producao_funcional`** | **15 min (hipótese)** | **não** | não há prazo global na recuperação. Ver abaixo |
+
+**Recuperação.**
+- **Medido:** 53 s nas duas execuções reais (R5 e R6 em cerca de 1 s; R7 em 52 s, dos quais 50,6 s de prontidão).
+- **Esperas projetadas, com comandos e systemd respondendo normalmente:**
+  - R5, parada e confirmação do vLLM experimental: até cerca de 3 min (60 s de `stop`, 60 s de confirmação e 60 s de ausência);
+  - R6: até cerca de 1 min (as unidades são `Type=simple`, e o `start` volta na hora);
+  - R7: até 180 s de prontidão, 180 s de turno e cerca de 1 min de checagens.
+
+  A soma dá **cerca de 11 min**, abaixo dos 15 min da fórmula.
+- **Com cada comando no prazo máximo** (systemd travado), o código permite muito mais. Só o R6 admite 3 `start` de 600 s cada e uma espera de 600 s, cerca de 40 min.
+- **Se o R7 falhar,** o terminal é `restauracao_nao_validada`. Pela regra aprovada, a indisponibilidade não termina enquanto o coordenador não confirmar a produção, e isso não tem limite no código.
+
+**Conclusão:**
+- Dos 196 min, só os 179 até o disparo da guarda são limite garantido pelo mecanismo, e só enquanto os comandos respeitam os prazos.
+- Os 15 min de recuperação são uma estimativa. Ela tem folga sobre as esperas projetadas (11 min) e muita folga sobre o medido (53 s), mas não é garantia.
+- Os casos que a ultrapassam, como um systemd travado ou um R7 que falha, são justamente os que a reserva de 45 min e o procedimento manual do plano (§6, itens 3 e 4) existem para cobrir.
+
+### 9.3 Proposta: reduzir a duração máxima (não aplicada)
+
+| `--duracao-min` | Pior caso estimado (D + 32) | Usado + pior caso | + reserva de 45 | Margem até 270 | Recuperação que cabe sem tocar a reserva |
+| --- | --- | --- | --- | --- | --- |
+| 164 (planejado) | 196 | 224,4 | 269,4 | 0,6 | 15,6 min |
+| 159 | 191 | 219,4 | 264,4 | 5,6 | 20,6 min |
+| 154 | 186 | 214,4 | 259,4 | 10,6 | 25,6 min |
+| **150 (recomendado)** | **182** | **210,4** | **255,4** | **14,6** | **29,6 min** |
+| 140 | 172 | 200,4 | 245,4 | 24,6 | 39,6 min |
+
+**A janela cabe sem cortes com qualquer D ≥ cerca de 125 min.** Os blocos somam até 115 min, mais cerca de 2 min de subida e as reservas de 5 min por bloco. Pela regra de corte, o último bloco, a B0, precisa de 30 min antes do prazo e começa por volta dos 92 min.
+
+**Recomendação: `--duracao-min 150`.** Ela deixa 14,6 min de margem acima da reserva, quase o triplo do mínimo de 5 min pedido. Uma recuperação pode chegar a 29,6 min sem tocar a reserva: 2,7 vezes as esperas projetadas e cerca de 33 vezes a medida. Também mantém a sobra de cerca de 25 min dos blocos para o corte.
+
+A duração **não foi alterada**: o roteiro continua com 164 até a decisão do auditor e do coordenador. A mudança é só no argumento do comando, sem código.
+
+**Proteção operacional** (já prevista; não muda código): se a recuperação passar de 15 min depois do fim dos passos, o operador avisa o coordenador e segue o plano (§6, item 3) dentro da reserva. Nenhuma recuperação paralela é iniciada.
+
+## 10. Pendências e verificação pré-operacional
+
+A lista objetiva, com a situação de cada item, está em [`verificacao_pre_operacional.md`](verificacao_pre_operacional.md).
+
+**Pendências que dependem do coordenador:**
+- avaliadores e etapa 1 da F1;
+- decisão sobre a visão;
+- hash definitivo;
+- responsável pela exclusividade;
+- aviso aos usuários;
+- painel;
+- duração;
+- autorização expressa.
+
+**Decisões do auditor depois de `aa45e90`, já incorporadas:**
+- desvio da E2, §14.3: §4;
+- correção da §8: plano e §3;
+- regra humano × automático: `revisao_f1.md`, §3.

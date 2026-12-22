@@ -182,7 +182,7 @@ Cada um leva ao R5 e ao R6, e a noite termina:
 
 ## 8. Casos de visão da F1 sem a AU8
 
-- A F1 roda com o **mesmo subconjunto de 18 casos** para B0 e B1 (`f1_casos.json`, com o sha256), e o relatório registra `f1_visao: {"avaliada": false, "motivo": "AU8"}`. Os 3 casos não contam como acerto nem como erro, e nenhuma taxa é calculada sobre 21.
+- A F1 roda com o **mesmo subconjunto de 18 casos** para B0 e B1 (`f1_casos.json`, com o sha256), e o estado da janela registra `f1_visao: {"avaliada": false, "faltam": [<arquivos de imagem ausentes>]}`, a forma gravada por `roteiros.casos_f1` (correção só documental, autorizada pelo auditor depois de `aa45e90`; antes o texto citava um campo `motivo` que o código nunca gravou). O motivo (AU8 pendente) vai ao relatório da janela. Os 3 casos não contam como acerto nem como erro, e nenhuma taxa é calculada sobre 21.
 - Quando a AU8 sair, os 3 casos rodam numa sessão própria **para todas as configurações já medidas**, com as mesmas imagens (sha256 registrados), a mesma geração e o mesmo commit, e se juntam pelo id do caso. Comparações sempre sobre o mesmo conjunto de casos em todas as configurações.
 - A validação multimodal da P4 usa uma imagem sintética (um quadrado vermelho gerado pelo script, sem pessoas): não depende da AU8.
 
