@@ -1,0 +1,14 @@
+21/12 21:01:53
+clone acbc850 alt 0
+producao fc3c4bf8c29d1f597b2294e538a57739eb8c53df alt 0
+--revision 
+--revision b7b02b9b0e128b5961be3226ce85d71cd52a94a7
+sessoes 0 llm True
+vllm:num_requests_running 0.0
+vllm:num_requests_waiting 0.0
+POSTs por minuto:
+     12 00:00:14;      5 00:01:14;      7 00:01:15;     12 23:52:14;     12 23:53:14;     12 23:54:14;     12 23:55:14;     12 23:56:14;     12 23:57:14;     12 23:58:14;     12 23:59:14;
+experimento.env sha256 cb7e6ea106cf0240 modo 600
+ls: cannot access '/data/projects/leandro/robo-pegasus-experimentos/janela_estado.json': No such file or directory
+ls: cannot access '/data/projects/leandro/robo-pegasus-experimentos/ALERTA': No such file or directory
+0

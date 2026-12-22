@@ -1,0 +1,11 @@
+Conectado: sessão 21d28ccc, áudio de saída a 22050 Hz
+Conversa aberta: a próxima fala dispensa o nome por 8000 ms.
+Reconhecido: tudo bem com você?
+Resposta:    Tudo ótimo por aqui! Como posso ajudar você hoje?
+Emoção:      feliz
+Tempos desde o fim da fala (listen_stop), vistos pelo cliente:
+stt recebido:                126 ms
+emotion recebida:            413 ms
+Primeiro áudio:              243 ms   ← meta: 1500 ms
+Fim (estado ocioso):         413 ms
+Resposta salva em /data/projects/leandro/robo-pegasus-experimentos/tmp/resposta_r7.wav

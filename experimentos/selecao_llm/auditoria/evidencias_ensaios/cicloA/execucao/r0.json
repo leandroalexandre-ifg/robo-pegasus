@@ -1,0 +1,100 @@
+{
+ "t": "2026-12-22T00:12:01Z",
+ "git_head": "fc3c4bf8c29d1f597b2294e538a57739eb8c53df",
+ "git_status": "",
+ "llm_env": "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+ "sha256": {
+  "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env": "4918716b1f5a337041beea73b0be7d9983900047e65d30b311152ba9d9c7796c",
+  "/home/leandro/.config/robo-pegasus/pegasus.env": "9a5d9888afdf794dc4c82425a340983fc8fb4bf6c406a12f5ec068d7f0d1f1a5",
+  "/home/leandro/.config/systemd/user/pegasus-api.service": "a212ef5a5b05c4b33869a9776d04f0c9c939569171c0828307ade0404e6e8e24",
+  "/home/leandro/.config/systemd/user/pegasus-busca.service": "a1836dc81e30a1abea4c322ffccb82793312bb399872178c3194894be18c5d45",
+  "/home/leandro/.config/systemd/user/pegasus-llm.service": "088afd8b72e9192af11e935c5036ada3c10d9bc0a0eda30f8b8d3702d89b4887",
+  "/home/leandro/.config/systemd/user/pegasus-transparencia.service": "90b2b792267f2396c53d36137e4891ebf2a2ec6bfca6c16f9168cbd32fe51b30",
+  "/data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env": "c4cc12b91fc8642a5953396ce2841158913c79055ad1e82ddfe587b0a8b31007",
+  "/data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py": "c165593b2317821e3081bc8c2e96aa37b9c5d106a1d684c7cfc0965aff12d27b"
+ },
+ "unidades": {
+  "pegasus-llm": {
+   "MainPID": "3004036",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Mon 2026-12-21 23:41:25 UTC"
+  },
+  "pegasus-api": {
+   "MainPID": "2934072",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Thu 2026-12-17 23:34:52 UTC"
+  },
+  "pegasus-busca": {
+   "MainPID": "2816844",
+   "ActiveState": "active",
+   "SubState": "running",
+   "ActiveEnterTimestamp": "Wed 2026-12-16 10:08:58 UTC"
+  }
+ },
+ "ativas": [
+  "pegasus-llm",
+  "pegasus-api",
+  "pegasus-busca"
+ ],
+ "api": {
+  "versao_protocolo": 1,
+  "ativacao": "palavra",
+  "no_ar_s": 347826,
+  "llm": {
+   "disponivel": true,
+   "desde_s": 1786,
+   "quedas": 3
+  },
+  "sessoes": {
+   "total": 0,
+   "por_estado": {}
+  },
+  "turnos": {
+   "por_tipo": {
+    "ativacao": 5,
+    "turno": 46,
+    "despedida": 3
+   },
+   "teste": 6,
+   "fala_ate_primeiro_audio_ms": {
+    "amostras": 46,
+    "mediana": 719,
+    "p90": 796,
+    "max": 839
+   }
+  }
+ },
+ "args_vllm": "{'model_tag': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'host': '127.0.0.1', 'port': 8101, 'model': 'RedHatAI/Qwen3.5-9B-FP8-dynamic', 'revision': 'b7b02b9b0e128b5961be3226ce85d71cd52a94a7', 'max_model_len': 8192, 'gpu_memory_utilization': 0.45, 'prefix_match_unit': 16, 'limit_mm_per_prompt': {'image': {'count': 4, 'width': 512, 'height': 512}, 'video': {'count': 0}}, 'mm_processor_kwargs': {'size': {'longest_edge': 262144}}, 'mm_processor_cache_gb': 1.0, 'max_num_batched_tokens': 2048, 'max_num_seqs': 8}",
+ "modelo": {
+  "id": "RedHatAI/Qwen3.5-9B-FP8-dynamic",
+  "root": "RedHatAI/Qwen3.5-9B-FP8-dynamic"
+ },
+ "refs_modelos": {
+  "models--Qwen--Qwen3-0.6B": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "models--RedHatAI--Qwen3.5-9B-FP8-dynamic": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+  "models--Systran--faster-whisper-large-v3": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+  "models--cyankiwi--Qwen3.8-27B-AWQ-INT4": "e3a700906e6a73ba4290b1873dc2ba8198527ab5",
+  "models--intfloat--multilingual-e5-small": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "models--mobiuslabsgmbh--faster-whisper-large-v3-turbo": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+  "models--sentence-transformers--paraphrase-multilingual-MiniLM-L12-v2": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+ },
+ "processos_5090": [
+  {
+   "pid": 2934072,
+   "memoria": "2402 MiB",
+   "nome": "ts/leandro/robo-pegasus/.venv/bin/python"
+  },
+  {
+   "pid": 3004486,
+   "memoria": "15076 MiB",
+   "nome": "VLLM::EngineCore"
+  }
+ ],
+ "revisao_modelo": {
+  "revisao": "b7b02b9b0e128b5961be3226ce85d71cd52a94a7",
+  "comprovada": true,
+  "fonte": "args_revision"
+ }
+}

@@ -2,7 +2,7 @@
 
 Avaliação experimental dos modelos de linguagem candidatos para o robô, com pontos de controle e auditoria externa.
 
-**Estado: P4 concluída e aprovada na 2ª tentativa (21/12/2026): produção em `fc3c4bf` com `--revision b7b02b9b…` comprovada no engine, 17/17 verificações, 4/4 funcionais, painel confirmado, 0,87 min sem LLM; `main` = produção ([`auditoria/relatorio_P4b.md`](auditoria/relatorio_P4b.md)). A 1ª tentativa, revertida, está em [`auditoria/relatorio_P4.md`](auditoria/relatorio_P4.md). Aguardando o parecer do auditor; ciclos A/B, benchmarks e downloads não iniciados.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
+**Estado: P4 aprovada (21/12/2026; [`auditoria/relatorio_P4b.md`](auditoria/relatorio_P4b.md)). Ciclo A executado em 21/12 e reprovado (10/12): a produção foi restaurada pelo `finally` e está íntegra, mas o R7 do script verificou antes de o vLLM carregar ([`auditoria/relatorio_cicloA.md`](auditoria/relatorio_cicloA.md)). Ciclo B não iniciado; aguardando o parecer do auditor sobre a correção proposta.** Pendências humanas: revisão e imagens da F1 e selo da bateria V. O SciTech Ear está fora do escopo: sobre ele, só `systemctl is-active` e `nvidia-smi`. Nenhum modelo foi baixado e a produção não foi alterada.
 
 | Entregável | Arquivo |
 | --- | --- |

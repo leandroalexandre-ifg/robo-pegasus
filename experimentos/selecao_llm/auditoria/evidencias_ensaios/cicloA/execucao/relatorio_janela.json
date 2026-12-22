@@ -1,0 +1,386 @@
+{
+ "janela": "20261222-001201-0a1451",
+ "fase": "restaurada",
+ "terminal": "restaurada",
+ "historico": [
+  {
+   "t": "2026-12-22T00:12:01Z",
+   "r0": "/data/projects/leandro/robo-pegasus-experimentos/execucoes/20261222-001201-0a1451/r0.json",
+   "turno_de_teste": [
+    "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/turno_r7.sh"
+   ]
+  },
+  {
+   "t": "2026-12-22T00:12:01Z",
+   "supervisao": {
+    "inicio": 1797898321.627416,
+    "guarda_s": 2100
+   }
+  },
+  {
+   "t": "2026-12-22T00:12:01Z",
+   "fase": "desligando"
+  },
+  {
+   "t": "2026-12-22T00:12:02Z",
+   "fase": "experimento"
+  },
+  {
+   "t": "2026-12-22T00:12:02Z",
+   "marcos": [
+    {
+     "marco": "vllm_B1_iniciado",
+     "t": 1797898322.890764
+    }
+   ]
+  },
+  {
+   "t": "2026-12-22T00:13:33Z",
+   "marcos": [
+    {
+     "marco": "vllm_B1_iniciado",
+     "t": 1797898322.890764
+    },
+    {
+     "marco": "vllm_B1_saudavel",
+     "t": 1797898413.04743
+    }
+   ]
+  },
+  {
+   "t": "2026-12-22T00:13:33Z",
+   "marcos": [
+    {
+     "marco": "vllm_B1_iniciado",
+     "t": 1797898322.890764
+    },
+    {
+     "marco": "vllm_B1_saudavel",
+     "t": 1797898413.04743
+    },
+    {
+     "marco": "ciclo_a_pronto_para_interromper",
+     "t": 1797898413.058077
+    }
+   ]
+  },
+  {
+   "t": "2026-12-22T00:13:42Z",
+   "cancelada": "fim da janela"
+  },
+  {
+   "t": "2026-12-22T00:13:42Z",
+   "fase": "recuperacao",
+   "etapa": "r5",
+   "terminal": null,
+   "origem": "automatico",
+   "motivo": "fim da janela"
+  },
+  {
+   "t": "2026-12-22T00:13:43Z",
+   "etapa": "r6"
+  },
+  {
+   "t": "2026-12-22T00:13:43Z",
+   "etapa": "r7"
+  },
+  {
+   "t": "2026-12-22T00:13:43Z",
+   "fase": "restaurada",
+   "terminal": "restaurada",
+   "motivo": "ok",
+   "origem": "automatico",
+   "r7": {
+    "resultado": "falha",
+    "checagens": {
+     "unidades_ativas": true,
+     "llm_disponivel": null,
+     "mesmos_args": null,
+     "mesmo_modelo": null,
+     "mesmo_r0": true,
+     "so_pegasus_na_gpu": true,
+     "memoria_ate_5pct": false,
+     "turno_de_teste": false
+    },
+    "sessao_de_teste": null
+   }
+  },
+  {
+   "t": "2026-12-22T00:13:43Z",
+   "encerrada": true,
+   "supervisao_encerrada": true,
+   "eventos": [
+    "systemctl --user list-units pegasus-sup-* --plain --no-legend --all",
+    "readlink -f /home/leandro/.config/robo-pegasus/llm.env",
+    "systemctl --user show pegasus-llm --property=ActiveState --property=SubState --property=MainPID --property=ActiveEnterTimestamp",
+    "systemctl --user show pegasus-api --property=ActiveState --property=SubState --property=MainPID --property=ActiveEnterTimestamp",
+    "systemctl --user show pegasus-busca --property=ActiveState --property=SubState --property=MainPID --property=ActiveEnterTimestamp",
+    "git -C /data/projects/leandro/robo-pegasus rev-parse HEAD",
+    "git -C /data/projects/leandro/robo-pegasus status --porcelain",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+    "sha256sum /home/leandro/.config/robo-pegasus/pegasus.env",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-api.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-busca.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-llm.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-transparencia.service",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py",
+    "curl -s --max-time 5 http://127.0.0.1:8100/status",
+    "systemctl --user show pegasus-llm --property=InvocationID --value",
+    "journalctl --user -u pegasus-llm _SYSTEMD_INVOCATION_ID=110ce5b468954c3b8a06ccf9699c354f -o cat -g non-default args",
+    "curl -s --max-time 5 http://127.0.0.1:8101/v1/models",
+    "systemd-run --user --unit pegasus-sup-guarda --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= --on-active=2100s --timer-property=AccuracySec=1s -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.janela restaurar --automatico --motivo guarda --janela 20261222-001201-0a1451",
+    "systemd-run --user --unit pegasus-sup-vigia --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.janela vigia --janela 20261222-001201-0a1451",
+    "systemctl --user is-active pegasus-sup-guarda.timer pegasus-sup-vigia",
+    "systemctl --user stop pegasus-api pegasus-llm pegasus-busca",
+    "systemctl --user is-active pegasus-api pegasus-llm pegasus-busca",
+    "systemctl --user is-active pegasus-llm pegasus-api pegasus-busca",
+    "systemd-run --user --unit pegasus-exp-vllm --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --property=EnvironmentFile=/home/leandro/.config/robo-pegasus/experimento.env -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python /data/projects/leandro/robo-pegasus-experimentos/repo/servidor/scripts/vllm_serve.py serve RedHatAI/Qwen3.5-9B-FP8-dynamic --revision b7b02b9b0e128b5961be3226ce85d71cd52a94a7 --host 127.0.0.1 --port 8111 --gpu-memory-utilization 0.80 --max-model-len 8192 --max-num-seqs 8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --prefix-match-unit 16 --limit-mm-per-prompt.image.count 4 --limit-mm-per-prompt.image.width 512 --limit-mm-per-prompt.image.height 512 --mm-processor-kwargs.size.longest_edge 262144 --limit-mm-per-prompt.video.count 0 --mm-processor-cache-gb 1 --max-num-batched-tokens 2048",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+    "interrompida: sinal",
+    "systemctl --user list-units pegasus-exp-* --plain --no-legend --all",
+    "systemctl --user show pegasus-exp-vllm.service --property=ControlGroup --property=LoadState --property=ActiveState",
+    "systemctl --user stop pegasus-exp-vllm.service",
+    "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+    "systemctl --user list-units pegasus-exp-* --plain --no-legend --all",
+    "readlink -f /home/leandro/.config/robo-pegasus/llm.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+    "sha256sum /home/leandro/.config/robo-pegasus/pegasus.env",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-api.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-busca.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-llm.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-transparencia.service",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py",
+    "git -C /data/projects/leandro/robo-pegasus rev-parse HEAD",
+    "git -C /data/projects/leandro/robo-pegasus status --porcelain",
+    "systemctl --user start pegasus-busca",
+    "systemctl --user start pegasus-llm",
+    "systemctl --user start pegasus-api",
+    "systemctl --user is-active pegasus-busca pegasus-llm pegasus-api",
+    "systemctl --user is-active pegasus-busca pegasus-llm pegasus-api",
+    "curl -s --max-time 5 http://127.0.0.1:8100/status",
+    "systemctl --user show pegasus-llm --property=InvocationID --value",
+    "journalctl --user -u pegasus-llm _SYSTEMD_INVOCATION_ID=1e230274b3024dd18780ba43ddc40de7 -o cat -g non-default args",
+    "curl -s --max-time 5 http://127.0.0.1:8101/v1/models",
+    "readlink -f /home/leandro/.config/robo-pegasus/llm.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+    "sha256sum /home/leandro/.config/robo-pegasus/pegasus.env",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-api.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-busca.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-llm.service",
+    "sha256sum /home/leandro/.config/systemd/user/pegasus-transparencia.service",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env",
+    "sha256sum /data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py",
+    "git -C /data/projects/leandro/robo-pegasus rev-parse HEAD",
+    "git -C /data/projects/leandro/robo-pegasus status --porcelain",
+    "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/turno_r7.sh",
+    "ALERTA R7 (fim da janela): falha {'unidades_ativas': True, 'llm_disponivel': None, 'mesmos_args': None, 'mesmo_modelo': None, 'mesmo_r0': True, 'so_pegasus_na_gpu': True, 'memoria_ate_5pct': False, 'turno_de_teste': False}",
+    "systemctl --user show pegasus-sup-guarda.service --property=ControlGroup --property=LoadState --property=ActiveState",
+    "systemctl --user show pegasus-sup-vigia.service --property=ControlGroup --property=LoadState --property=ActiveState",
+    "systemctl --user stop pegasus-sup-guarda.timer",
+    "systemctl --user show pegasus-sup-guarda.timer --property=LoadState --property=ActiveState",
+    "systemctl --user stop pegasus-sup-guarda.service",
+    "systemctl --user show pegasus-sup-guarda.service --property=LoadState --property=ActiveState",
+    "systemctl --user stop pegasus-sup-vigia.service",
+    "systemctl --user show pegasus-sup-vigia.service --property=LoadState --property=ActiveState"
+   ]
+  }
+ ],
+ "r0": "/data/projects/leandro/robo-pegasus-experimentos/execucoes/20261222-001201-0a1451/r0.json",
+ "turno_de_teste": [
+  "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/turno_r7.sh"
+ ],
+ "supervisao": {
+  "inicio": 1797898321.627416,
+  "guarda_s": 2100
+ },
+ "marcos": [
+  {
+   "marco": "vllm_B1_iniciado",
+   "t": 1797898322.890764
+  },
+  {
+   "marco": "vllm_B1_saudavel",
+   "t": 1797898413.04743
+  },
+  {
+   "marco": "ciclo_a_pronto_para_interromper",
+   "t": 1797898413.058077
+  }
+ ],
+ "cancelada": "fim da janela",
+ "etapa": "r7",
+ "origem": "automatico",
+ "motivo": "ok",
+ "r7": {
+  "resultado": "falha",
+  "checagens": {
+   "unidades_ativas": true,
+   "llm_disponivel": null,
+   "mesmos_args": null,
+   "mesmo_modelo": null,
+   "mesmo_r0": true,
+   "so_pegasus_na_gpu": true,
+   "memoria_ate_5pct": false,
+   "turno_de_teste": false
+  },
+  "sessao_de_teste": null
+ },
+ "encerrada": true,
+ "supervisao_encerrada": true,
+ "eventos": [
+  "systemctl --user list-units pegasus-sup-* --plain --no-legend --all",
+  "readlink -f /home/leandro/.config/robo-pegasus/llm.env",
+  "systemctl --user show pegasus-llm --property=ActiveState --property=SubState --property=MainPID --property=ActiveEnterTimestamp",
+  "systemctl --user show pegasus-api --property=ActiveState --property=SubState --property=MainPID --property=ActiveEnterTimestamp",
+  "systemctl --user show pegasus-busca --property=ActiveState --property=SubState --property=MainPID --property=ActiveEnterTimestamp",
+  "git -C /data/projects/leandro/robo-pegasus rev-parse HEAD",
+  "git -C /data/projects/leandro/robo-pegasus status --porcelain",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+  "sha256sum /home/leandro/.config/robo-pegasus/pegasus.env",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-api.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-busca.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-llm.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-transparencia.service",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py",
+  "curl -s --max-time 5 http://127.0.0.1:8100/status",
+  "systemctl --user show pegasus-llm --property=InvocationID --value",
+  "journalctl --user -u pegasus-llm _SYSTEMD_INVOCATION_ID=110ce5b468954c3b8a06ccf9699c354f -o cat -g non-default args",
+  "curl -s --max-time 5 http://127.0.0.1:8101/v1/models",
+  "systemd-run --user --unit pegasus-sup-guarda --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= --on-active=2100s --timer-property=AccuracySec=1s -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.janela restaurar --automatico --motivo guarda --janela 20261222-001201-0a1451",
+  "systemd-run --user --unit pegasus-sup-vigia --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --setenv=CUDA_VISIBLE_DEVICES= -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python -m scripts.janela vigia --janela 20261222-001201-0a1451",
+  "systemctl --user is-active pegasus-sup-guarda.timer pegasus-sup-vigia",
+  "systemctl --user stop pegasus-api pegasus-llm pegasus-busca",
+  "systemctl --user is-active pegasus-api pegasus-llm pegasus-busca",
+  "systemctl --user is-active pegasus-llm pegasus-api pegasus-busca",
+  "systemd-run --user --unit pegasus-exp-vllm --collect --property=Restart=no --working-directory=/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm --setenv=PEGASUS_EXP=/data/projects/leandro/robo-pegasus-experimentos --setenv=PEGASUS_PRODUCAO=/data/projects/leandro/robo-pegasus --property=EnvironmentFile=/home/leandro/.config/robo-pegasus/experimento.env -- /data/projects/leandro/robo-pegasus-experimentos/venvs/base/bin/python /data/projects/leandro/robo-pegasus-experimentos/repo/servidor/scripts/vllm_serve.py serve RedHatAI/Qwen3.5-9B-FP8-dynamic --revision b7b02b9b0e128b5961be3226ce85d71cd52a94a7 --host 127.0.0.1 --port 8111 --gpu-memory-utilization 0.80 --max-model-len 8192 --max-num-seqs 8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --prefix-match-unit 16 --limit-mm-per-prompt.image.count 4 --limit-mm-per-prompt.image.width 512 --limit-mm-per-prompt.image.height 512 --mm-processor-kwargs.size.longest_edge 262144 --limit-mm-per-prompt.video.count 0 --mm-processor-cache-gb 1 --max-num-batched-tokens 2048",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "curl -sf --max-time 5 http://127.0.0.1:8111/health",
+  "interrompida: sinal",
+  "systemctl --user list-units pegasus-exp-* --plain --no-legend --all",
+  "systemctl --user show pegasus-exp-vllm.service --property=ControlGroup --property=LoadState --property=ActiveState",
+  "systemctl --user stop pegasus-exp-vllm.service",
+  "systemctl --user show pegasus-exp-vllm.service --property=LoadState --property=ActiveState",
+  "systemctl --user list-units pegasus-exp-* --plain --no-legend --all",
+  "readlink -f /home/leandro/.config/robo-pegasus/llm.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+  "sha256sum /home/leandro/.config/robo-pegasus/pegasus.env",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-api.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-busca.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-llm.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-transparencia.service",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py",
+  "git -C /data/projects/leandro/robo-pegasus rev-parse HEAD",
+  "git -C /data/projects/leandro/robo-pegasus status --porcelain",
+  "systemctl --user start pegasus-busca",
+  "systemctl --user start pegasus-llm",
+  "systemctl --user start pegasus-api",
+  "systemctl --user is-active pegasus-busca pegasus-llm pegasus-api",
+  "systemctl --user is-active pegasus-busca pegasus-llm pegasus-api",
+  "curl -s --max-time 5 http://127.0.0.1:8100/status",
+  "systemctl --user show pegasus-llm --property=InvocationID --value",
+  "journalctl --user -u pegasus-llm _SYSTEMD_INVOCATION_ID=1e230274b3024dd18780ba43ddc40de7 -o cat -g non-default args",
+  "curl -s --max-time 5 http://127.0.0.1:8101/v1/models",
+  "readlink -f /home/leandro/.config/robo-pegasus/llm.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+  "sha256sum /home/leandro/.config/robo-pegasus/pegasus.env",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-api.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-busca.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-llm.service",
+  "sha256sum /home/leandro/.config/systemd/user/pegasus-transparencia.service",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.8-27b.env",
+  "sha256sum /data/projects/leandro/robo-pegasus/servidor/scripts/vllm_serve.py",
+  "git -C /data/projects/leandro/robo-pegasus rev-parse HEAD",
+  "git -C /data/projects/leandro/robo-pegasus status --porcelain",
+  "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/turno_r7.sh",
+  "ALERTA R7 (fim da janela): falha {'unidades_ativas': True, 'llm_disponivel': None, 'mesmos_args': None, 'mesmo_modelo': None, 'mesmo_r0': True, 'so_pegasus_na_gpu': True, 'memoria_ate_5pct': False, 'turno_de_teste': False}",
+  "systemctl --user show pegasus-sup-guarda.service --property=ControlGroup --property=LoadState --property=ActiveState",
+  "systemctl --user show pegasus-sup-vigia.service --property=ControlGroup --property=LoadState --property=ActiveState",
+  "systemctl --user stop pegasus-sup-guarda.timer",
+  "systemctl --user show pegasus-sup-guarda.timer --property=LoadState --property=ActiveState",
+  "systemctl --user stop pegasus-sup-guarda.service",
+  "systemctl --user show pegasus-sup-guarda.service --property=LoadState --property=ActiveState",
+  "systemctl --user stop pegasus-sup-vigia.service",
+  "systemctl --user show pegasus-sup-vigia.service --property=LoadState --property=ActiveState"
+ ]
+}
