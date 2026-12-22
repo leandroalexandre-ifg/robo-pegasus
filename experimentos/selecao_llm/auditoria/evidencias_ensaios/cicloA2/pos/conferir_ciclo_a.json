@@ -1,0 +1,77 @@
+{
+ "ciclo": "a",
+ "numero_de_criterios": 12,
+ "aprovado": true,
+ "criterios": {
+  "terminal_restaurada": {
+   "ok": true,
+   "observado": "restaurada"
+  },
+  "r7_sucesso": {
+   "ok": true,
+   "observado": {
+    "pronta_no_prazo": true,
+    "unidades_ativas": true,
+    "llm_disponivel": true,
+    "mesmos_args": true,
+    "mesmo_modelo": true,
+    "mesmo_r0": true,
+    "so_pegasus_na_gpu": true,
+    "memoria_ate_5pct": true,
+    "turno_de_teste": true,
+    "unidades_estaveis": true
+   }
+  },
+  "sem_impedimento": {
+   "ok": true,
+   "observado": null
+  },
+  "encerrada": {
+   "ok": true,
+   "observado": true
+  },
+  "supervisao_encerrada": {
+   "ok": true,
+   "observado": true
+  },
+  "b1_saudavel_antes_da_interrupcao": {
+   "ok": true,
+   "observado": [
+    "vllm_B1_iniciado",
+    "vllm_B1_saudavel",
+    "ciclo_a_pronto_para_interromper"
+   ]
+  },
+  "caminho_do_sinal": {
+   "ok": true,
+   "observado": [
+    "interrompida: sinal"
+   ]
+  },
+  "sem_transitorias_carregadas": {
+   "ok": true,
+   "observado": {}
+  },
+  "producao_ativa": {
+   "ok": true,
+   "observado": {
+    "pegasus-llm": "active",
+    "pegasus-api": "active",
+    "pegasus-busca": "active"
+   }
+  },
+  "r0_integro": {
+   "ok": true,
+   "observado": []
+  },
+  "sem_alerta_novo": {
+   "ok": true,
+   "observado": false
+  },
+  "indisponibilidade_no_limite": {
+   "ok": true,
+   "observado": 1.9
+  }
+ },
+ "janela": "20261222-004654-c5f671"
+}

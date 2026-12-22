@@ -1,0 +1,13 @@
+21/12 21:46:39
+clone 5070494 alt 0 janela_py 51d404dde0b0b80c
+producao fc3c4bf8c29d1f597b2294e538a57739eb8c53df alt 0
+--revision b7b02b9b0e128b5961be3226ce85d71cd52a94a7
+sessoes 0 llm True
+vllm:num_requests_running 0.0
+vllm:num_requests_waiting 0.0
+POSTs/min (5 min):
+     12 00:41;     12 00:42;     12 00:43;     12 00:44;     12 00:45;
+experimento.env cb7e6ea106cf0240 modo 600
+ls: cannot access '/data/projects/leandro/robo-pegasus-experimentos/ALERTA': No such file or directory
+janela anterior 20261222-001201-0a1451 restaurada encerrada True impedimento None
+transitorias 0
