@@ -1,0 +1,1 @@
+{"estado": "LIVRE", "modo": "inicio", "motivos": [], "unidades": {"scitechear-api": "inactive", "scitechear-worker": "inactive"}, "processos_5090": [{"pid": 3017579, "memoria": "2400 MiB", "nome": "ts/leandro/robo-pegasus/.venv/bin/python"}, {"pid": 3018516, "memoria": "14830 MiB", "nome": "VLLM::EngineCore"}]}

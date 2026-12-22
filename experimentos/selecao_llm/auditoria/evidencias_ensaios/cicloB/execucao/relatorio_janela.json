@@ -1,0 +1,322 @@
+{
+ "janela": "20261222-011755-2c87ae",
+ "fase": "restaurada",
+ "terminal": "restaurada",
+ "historico": [
+  {
+   "t": "2026-12-22T01:17:55Z",
+   "r0": "/data/projects/leandro/robo-pegasus-experimentos/execucoes/20261222-011755-2c87ae/r0.json",
+   "turno_de_teste": [
+    "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/turno_r7.sh"
+   ]
+  },
+  {
+   "t": "2026-12-22T01:17:55Z",
+   "supervisao": {
+    "inicio": 1797902275.3984625,
+    "guarda_s": 1200
+   }
+  },
+  {
+   "t": "2026-12-22T01:17:55Z",
+   "fase": "desligando"
+  },
+  {
+   "t": "2026-12-22T01:17:56Z",
+   "fase": "experimento"
+  },
+  {
+   "t": "2026-12-22T01:17:56Z",
+   "marcos": [
+    {
+     "marco": "vllm_B1_iniciado",
+     "t": 1797902276.307698
+    }
+   ]
+  },
+  {
+   "t": "2026-12-22T01:18:46Z",
+   "marcos": [
+    {
+     "marco": "vllm_B1_iniciado",
+     "t": 1797902276.307698
+    },
+    {
+     "marco": "vllm_B1_saudavel",
+     "t": 1797902326.3948703
+    }
+   ]
+  },
+  {
+   "t": "2026-12-22T01:18:46Z",
+   "marcos": [
+    {
+     "marco": "vllm_B1_iniciado",
+     "t": 1797902276.307698
+    },
+    {
+     "marco": "vllm_B1_saudavel",
+     "t": 1797902326.3948703
+    },
+    {
+     "marco": "ciclo_b_pronto_para_interromper",
+     "t": 1797902326.398115
+    }
+   ]
+  },
+  {
+   "t": "2026-12-22T01:37:55Z",
+   "guarda_disparo": 1797903475.5577924
+  },
+  {
+   "t": "2026-12-22T01:37:55Z",
+   "cancelada": "guarda"
+  },
+  {
+   "t": "2026-12-22T01:37:55Z",
+   "fase": "recuperacao",
+   "etapa": "r5",
+   "terminal": null,
+   "origem": "automatico",
+   "motivo": "guarda"
+  },
+  {
+   "t": "2026-12-22T01:37:56Z",
+   "etapa": "r6"
+  },
+  {
+   "t": "2026-12-22T01:37:56Z",
+   "etapa": "r7"
+  },
+  {
+   "t": "2026-12-22T01:38:47Z",
+   "prontidao": {
+    "pronta": true,
+    "motivo": "ok",
+    "espera_s": 50.6,
+    "ultimo": {
+     "estaveis": true,
+     "unidades": {
+      "pegasus-busca": {
+       "ActiveState": "active",
+       "MainPID": "3017507",
+       "NRestarts": "0"
+      },
+      "pegasus-llm": {
+       "ActiveState": "active",
+       "MainPID": "3017552",
+       "NRestarts": "0"
+      },
+      "pegasus-api": {
+       "ActiveState": "active",
+       "MainPID": "3017579",
+       "NRestarts": "0"
+      }
+     },
+     "saude_llm": true,
+     "llm_na_api": true
+    }
+   }
+  },
+  {
+   "t": "2026-12-22T01:38:48Z",
+   "fase": "restaurada",
+   "terminal": "restaurada",
+   "motivo": "ok",
+   "origem": "automatico",
+   "r7": {
+    "resultado": "sucesso",
+    "checagens": {
+     "pronta_no_prazo": true,
+     "unidades_ativas": true,
+     "llm_disponivel": true,
+     "mesmos_args": true,
+     "mesmo_modelo": true,
+     "mesmo_r0": true,
+     "so_pegasus_na_gpu": true,
+     "memoria_ate_5pct": true,
+     "turno_de_teste": true,
+     "unidades_estaveis": true
+    },
+    "sessao_de_teste": "83e434a6",
+    "prontidao": {
+     "pronta": true,
+     "motivo": "ok",
+     "espera_s": 50.6,
+     "ultimo": {
+      "estaveis": true,
+      "unidades": {
+       "pegasus-busca": {
+        "ActiveState": "active",
+        "MainPID": "3017507",
+        "NRestarts": "0"
+       },
+       "pegasus-llm": {
+        "ActiveState": "active",
+        "MainPID": "3017552",
+        "NRestarts": "0"
+       },
+       "pegasus-api": {
+        "ActiveState": "active",
+        "MainPID": "3017579",
+        "NRestarts": "0"
+       }
+      },
+      "saude_llm": true,
+      "llm_na_api": true
+     }
+    },
+    "servicos": {
+     "unidades": {
+      "pegasus-llm": {
+       "ActiveState": "active",
+       "MainPID": "3017552",
+       "NRestarts": "0"
+      },
+      "pegasus-api": {
+       "ActiveState": "active",
+       "MainPID": "3017579",
+       "NRestarts": "0"
+      },
+      "pegasus-busca": {
+       "ActiveState": "active",
+       "MainPID": "3017507",
+       "NRestarts": "0"
+      }
+     },
+     "saude_llm": true,
+     "llm_na_api": true
+    }
+   },
+   "producao_funcional": "2026-12-22T01:38:48Z"
+  },
+  {
+   "t": "2026-12-22T01:38:48Z",
+   "encerrada": true,
+   "supervisao_encerrada": true,
+   "encerrada_por": "guarda"
+  }
+ ],
+ "r0": "/data/projects/leandro/robo-pegasus-experimentos/execucoes/20261222-011755-2c87ae/r0.json",
+ "turno_de_teste": [
+  "/data/projects/leandro/robo-pegasus-experimentos/repo/experimentos/selecao_llm/scripts/turno_r7.sh"
+ ],
+ "supervisao": {
+  "inicio": 1797902275.3984625,
+  "guarda_s": 1200
+ },
+ "marcos": [
+  {
+   "marco": "vllm_B1_iniciado",
+   "t": 1797902276.307698
+  },
+  {
+   "marco": "vllm_B1_saudavel",
+   "t": 1797902326.3948703
+  },
+  {
+   "marco": "ciclo_b_pronto_para_interromper",
+   "t": 1797902326.398115
+  }
+ ],
+ "guarda_disparo": 1797903475.5577924,
+ "cancelada": "guarda",
+ "etapa": "r7",
+ "origem": "automatico",
+ "motivo": "ok",
+ "prontidao": {
+  "pronta": true,
+  "motivo": "ok",
+  "espera_s": 50.6,
+  "ultimo": {
+   "estaveis": true,
+   "unidades": {
+    "pegasus-busca": {
+     "ActiveState": "active",
+     "MainPID": "3017507",
+     "NRestarts": "0"
+    },
+    "pegasus-llm": {
+     "ActiveState": "active",
+     "MainPID": "3017552",
+     "NRestarts": "0"
+    },
+    "pegasus-api": {
+     "ActiveState": "active",
+     "MainPID": "3017579",
+     "NRestarts": "0"
+    }
+   },
+   "saude_llm": true,
+   "llm_na_api": true
+  }
+ },
+ "r7": {
+  "resultado": "sucesso",
+  "checagens": {
+   "pronta_no_prazo": true,
+   "unidades_ativas": true,
+   "llm_disponivel": true,
+   "mesmos_args": true,
+   "mesmo_modelo": true,
+   "mesmo_r0": true,
+   "so_pegasus_na_gpu": true,
+   "memoria_ate_5pct": true,
+   "turno_de_teste": true,
+   "unidades_estaveis": true
+  },
+  "sessao_de_teste": "83e434a6",
+  "prontidao": {
+   "pronta": true,
+   "motivo": "ok",
+   "espera_s": 50.6,
+   "ultimo": {
+    "estaveis": true,
+    "unidades": {
+     "pegasus-busca": {
+      "ActiveState": "active",
+      "MainPID": "3017507",
+      "NRestarts": "0"
+     },
+     "pegasus-llm": {
+      "ActiveState": "active",
+      "MainPID": "3017552",
+      "NRestarts": "0"
+     },
+     "pegasus-api": {
+      "ActiveState": "active",
+      "MainPID": "3017579",
+      "NRestarts": "0"
+     }
+    },
+    "saude_llm": true,
+    "llm_na_api": true
+   }
+  },
+  "servicos": {
+   "unidades": {
+    "pegasus-llm": {
+     "ActiveState": "active",
+     "MainPID": "3017552",
+     "NRestarts": "0"
+    },
+    "pegasus-api": {
+     "ActiveState": "active",
+     "MainPID": "3017579",
+     "NRestarts": "0"
+    },
+    "pegasus-busca": {
+     "ActiveState": "active",
+     "MainPID": "3017507",
+     "NRestarts": "0"
+    }
+   },
+   "saude_llm": true,
+   "llm_na_api": true
+  }
+ },
+ "producao_funcional": "2026-12-22T01:38:48Z",
+ "encerrada": true,
+ "supervisao_encerrada": true,
+ "encerrada_por": "guarda"
+}

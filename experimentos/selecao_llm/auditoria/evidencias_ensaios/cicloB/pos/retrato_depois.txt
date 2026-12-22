@@ -1,0 +1,34 @@
+data: 2026-12-22T01:39:29+00:00
+## unidades do Pegasus
+pegasus-llm MainPID=3017552 NRestarts=0 ActiveState=active SubState=running ActiveEnterTimestampMonotonic=2988551615416 
+pegasus-api MainPID=3017579 NRestarts=0 ActiveState=active SubState=running ActiveEnterTimestampMonotonic=2988551658182 
+pegasus-busca MainPID=3017507 NRestarts=0 ActiveState=active SubState=running ActiveEnterTimestampMonotonic=2988551584214 
+## unidades experimentais e de supervisão (pegasus-exp-*, pegasus-sup-*)
+total: 0
+processos nos cgroups das transitórias: 0
+## GPU (listagem completa; a GPU0 tem defeito)
+Unable to determine the device handle for GPU0: 0000:21:00.0: Unknown Error
+GPU-6ce94312-98a9-6091-6f22-a379d666ab14, 17245 MiB, 32607 MiB, 0 %
+## processos de computação
+GPU-6ce94312-98a9-6091-6f22-a379d666ab14, 3017579, 2400 MiB
+GPU-6ce94312-98a9-6091-6f22-a379d666ab14, 3018516, 14830 MiB
+Unable to determine the device handle for GPU0: 0000:21:00.0: Unknown Error
+## produção
+HEAD: fc3c4bf
+alterações (porcelain): 0
+freeze .venv: 0c9707c2b17ebefa
+pegasus.env (sha256): 9a5d9888afdf794d
+llm.env -> /data/projects/leandro/robo-pegasus/servidor/llm/qwen3.5-9b.env
+llm.env (sha256): 4918716b1f5a3370
+searxng.env (sha256): e6a9c849692201ec
+unidades do Pegasus (sha256):
+  pegasus-api.service a212ef5a5b05c4b3
+  pegasus-busca.service a1836dc81e30a1ab
+  pegasus-llm.service 088afd8b72e9192a
+  pegasus-llm.service.bak-20261112191204 e6d851cf7b4cd189
+  pegasus-transparencia.service 90b2b792267f2396
+  pegasus-transparencia.timer 90ab1498a4123806
+API /status: HTTP 200
+## experimento
+repo: 3d64c03
+processos do venv experimental fora das transitórias: 0

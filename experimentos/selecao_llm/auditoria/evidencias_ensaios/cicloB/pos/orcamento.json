@@ -1,0 +1,12 @@
+{
+ "ok": true,
+ "usado_min": 28.4,
+ "saldo_min": 241.6,
+ "duracao_min_principal": 164,
+ "pior_caso_principal_min": 196.0,
+ "cabe_com_reserva": {
+  "ciclo_a": true,
+  "ciclo_b": true
+ },
+ "manutencoes_min": 5.6
+}

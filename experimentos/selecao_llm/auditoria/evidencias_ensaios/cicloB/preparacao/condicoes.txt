@@ -1,0 +1,12 @@
+21/12 22:17:41
+clone 3d64c03 alt 0
+producao fc3c4bf alt 0
+sessoes 0 llm True
+vllm:num_requests_running 0.0
+vllm:num_requests_waiting 0.0
+POSTs/min:
+     12 01:13;     12 01:14;     12 01:15;     12 01:16;     12 01:17;
+ls: cannot access '/data/projects/leandro/robo-pegasus-experimentos/ALERTA': No such file or directory
+transitorias 0
+pendencia None
+passos ciclo_b 3
