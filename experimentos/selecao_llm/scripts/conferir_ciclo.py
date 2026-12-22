@@ -7,14 +7,18 @@ relatório e o R0) e faz só consultas de leitura: `list-units` das transitória
 `ALERTA`.
 
 `orcamento --janelas ID...`: indisponibilidade de cada janela (do início do R2,
-`fase = desligando`, até o terminal gravado depois do R7) e o saldo do limite
-autorizado (4 h 30 min). Propõe a `--duracao-min` da janela principal para que, mesmo
+`fase = desligando`, até a confirmação funcional da produção, `producao_funcional`,
+gravada só com o R7 em sucesso; correção do ciclo A) e o saldo do limite autorizado
+(4 h 30 min). Janela sem a confirmação não tem medida: o orçamento recusa e a
+indisponibilidade dela entra pelos tempos efetivamente medidos (`--tempos`).
+Propõe a `--duracao-min` da janela principal para que, mesmo
 pelo caminho da guarda (duração + 15 min de folga + até 15 min de recuperação + 2 min
 do R2), sobrem os 45 min de reserva de rollback.
 
 Uso:
     python -m scripts.conferir_ciclo ciclo a --janela ID
-    python -m scripts.conferir_ciclo orcamento --manutencao tempos_p4.txt --janelas ID_A ID_B
+    python -m scripts.conferir_ciclo orcamento --tempos tempos_p4.txt --tempos t2.txt \
+        --janelas ID_A ID_B
 """
 
 import argparse
@@ -82,11 +86,16 @@ def _t(iso: str) -> float:
 
 
 def indisponibilidade_s(estado: dict) -> float | None:
-    """Do início do R2 até o terminal (None se a janela não desligou a produção ou não
-    chegou a um terminal)."""
+    """Do início do R2 até a confirmação funcional da produção (`producao_funcional`,
+    gravada com o R7 em sucesso). None se a janela não desligou a produção ou se a
+    recuperação não foi confirmada: uma recuperação não confirmada nunca conta como
+    concluída (antes da correção do ciclo A, o fim era o terminal, gravado mesmo com o
+    R7 em falha e antes de o vLLM carregar)."""
     hist = estado.get("historico", [])
     inicio = next((h["t"] for h in hist if h.get("fase") == "desligando"), None)
-    fim = next((h["t"] for h in reversed(hist) if h.get("terminal")), None)
+    fim = next(
+        (h["producao_funcional"] for h in reversed(hist) if h.get("producao_funcional")), None
+    )
     if inicio is None or fim is None:
         return None
     return _t(fim) - _t(inicio)
@@ -243,7 +252,13 @@ def main() -> None:
     o = sub.add_parser("orcamento")
     o.add_argument("--janelas", nargs="*", default=[])
     o.add_argument(
-        "--manutencao", type=Path, action="append", default=[], help="registro de tempos"
+        "--tempos",
+        "--manutencao",
+        dest="manutencao",
+        type=Path,
+        action="append",
+        default=[],
+        help="registro de tempos medidos (P4, ou janela sem confirmação funcional)",
     )
     args = parser.parse_args()
     amb = janela.Ambiente()

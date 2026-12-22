@@ -83,11 +83,7 @@ class Producao(Sistema):
                 return 0, f"{self.mainpid[u] if ativa else 0}\n"
             if prop == "NRestarts":
                 return 0, f"{self.nrestarts[u]}\n"
-        if comando[:3] == ["systemctl", "--user", "show"] and len(comando) > 4:
-            resposta = super()._executar(comando)
-            u = self.chave(comando[3])
-            mainpid = self.mainpid.get(u, 1) if self.unidades.get(u) == "active" else 0
-            return resposta[0], resposta[1].replace("MainPID=1", f"MainPID={mainpid}")
+        # show com várias propriedades: o Sistema já responde com este MainPID.
         if comando[:3] == ["systemctl", "--user", "stop"] and "pegasus-llm" in comando[3:]:
             ativo = self.unidades.get("pegasus-llm") == "active"
             invocacao, pid = self.invocacao["pegasus-llm"], self.mainpid["pegasus-llm"]

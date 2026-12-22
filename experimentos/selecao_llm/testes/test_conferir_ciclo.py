@@ -96,7 +96,11 @@ def test_orcamento_propoe_a_duracao_da_principal():
         return {
             "historico": [
                 {"t": "2027-01-15T01:00:00Z", "fase": "desligando"},
-                {"t": f"2027-01-15T01:{minutos:02d}:00Z", "terminal": "restaurada"},
+                {
+                    "t": f"2027-01-15T01:{minutos:02d}:00Z",
+                    "terminal": "restaurada",
+                    "producao_funcional": f"2027-01-15T01:{minutos:02d}:00Z",
+                },
             ]
         }
 
@@ -152,7 +156,7 @@ def test_orcamento_so_libera_a_proxima_intervencao_com_os_45_min_de_reserva():
         return {
             "historico": [
                 {"t": "2027-01-15T01:00:00Z", "fase": "desligando"},
-                {"t": f"2027-01-15T0{1 + minutos // 60}:{minutos % 60:02d}:00Z", "terminal": "r"},
+                {"producao_funcional": f"2027-01-15T0{1 + minutos // 60}:{minutos % 60:02d}:00Z"},
             ]
         }
 

@@ -64,7 +64,7 @@ O `PYTHONPATH` dá ao processo da janela o `app` do clone experimental (a janela
 **Ciclo B, depois do marco:** `systemctl --user kill --kill-whom=main --signal=SIGKILL pegasus-sup-janela`.
 Nunca `systemctl stop pegasus-sup-janela`: o stop manda o sinal a todo o cgroup.
 
-**Conferência de cada ciclo** (só leituras): `$PY -m scripts.conferir_ciclo ciclo <a|b> --janela <id>`. **Orçamento:** `$PY -m scripts.conferir_ciclo orcamento --janelas <id A> <id B> --adicional-min <minutos da P4>`.
+**Conferência de cada ciclo** (só leituras): `$PY -m scripts.conferir_ciclo ciclo <a|b> --janela <id>`. **Orçamento:** `$PY -m scripts.conferir_ciclo orcamento --janelas <id A> <id B> --tempos <registro de tempos medidos>...` (o `--adicional-min` citado antes não existia no código: a P4 sempre entrou pelos registros de tempos).
 
 **Retrato do servidor** antes, entre e depois: `scripts/estado_servidor.sh`, somente leitura.
 
@@ -76,8 +76,8 @@ Os critérios são conferidos **um a um**: 12 no ciclo A e 13 no B. A revisão a
 
 | # | Critério (chave no veredito) | Ciclo A | Ciclo B |
 | --- | --- | --- | --- |
-| C1 | `terminal_restaurada` | sim | sim |
-| C2 | `r7_sucesso`: unidades com os mesmos `ActiveState`, `/v1/models` com o id e a revisão do R0, `/status`, turno de teste registrado | sim | sim |
+| C1 | `terminal_restaurada` (desde a correção do ciclo A, só gravado com o R7 em sucesso) | sim | sim |
+| C2 | `r7_sucesso`: prontidão no prazo (`/health` do vLLM, LLM disponível na API e unidades estáveis, até 180 s), unidades com os mesmos `ActiveState`, `/v1/models` com o id e a revisão do R0, `/status`, turno de teste registrado e unidades sem reinício até o fim | sim | sim |
 | C3 | `sem_impedimento` | sim | sim |
 | C4 | `encerrada` | sim | sim |
 | C5 | `supervisao_encerrada = true` | sim | sim |
@@ -89,7 +89,7 @@ Os critérios são conferidos **um a um**: 12 no ciclo A e 13 no B. A revisão a
 | C10 | `producao_ativa`: `pegasus-llm`, `pegasus-api` e `pegasus-busca` `active` | sim | sim |
 | C11 | `r0_integro`: `integridade_do_r0` vazia | sim | sim |
 | C12 | `sem_alerta_novo` | sim | sim |
-| C13 | `indisponibilidade_no_limite`: do R2 ao terminal (gravado depois do R7) | ≤ 25 min | ≤ 35 min |
+| C13 | `indisponibilidade_no_limite`: do R2 à confirmação funcional (`producao_funcional`, gravada com o R7 em sucesso); sem ela, o critério é falso | ≤ 25 min | ≤ 35 min |
 
 O veredito é gravado em `$EXP/execucoes/<id>/veredito_ciclo_<a|b>.json`.
 
@@ -119,7 +119,8 @@ O veredito é gravado em `$EXP/execucoes/<id>/veredito_ciclo_<a|b>.json`.
 
 | Depois de | Comando | Fonte da medida |
 | --- | --- | --- |
-| P4 | `conferir_ciclo orcamento --manutencao $EXP/ensaios/P4/manutencao/tempos_p4.txt` | marcos `producao_parada` → `producao_restaurada` (e o rollback, se houver) |
+| P4 | `conferir_ciclo orcamento --tempos $EXP/ensaios/P4/manutencao/tempos_p4.txt --tempos $EXP/ensaios/P4b/manutencao/tempos_p4.txt` | marcos `producao_parada` → `producao_restaurada` (e o rollback, se houver) |
+| 1ª execução do ciclo A (21/12, sem confirmação funcional) | o mesmo, mais `--tempos $EXP/ensaios/cicloA/pos/tempos_cicloA_1.txt` | medido: R2 às 00:12:01 → `/health` e LLM na API às 00:14:37 UTC (2,6 min). Com a P4 (3,0): 5,6 min usados, saldo de 264,4 min |
 | Ciclo A | o mesmo, com `--janelas <id A>` | do R2 ao terminal no histórico da janela |
 | Ciclo B | o mesmo, com `--janelas <id A> <id B>` | idem |
 
@@ -139,8 +140,9 @@ A `--duracao-min` da principal é `saldo − 45 − 15 − 15 − 2`, sempre com
 
 **Rollback bem-sucedido** é o estado do R7 em `sucesso` com os critérios da §4 que valem fora do ciclo: terminal `restaurada`; as três unidades `active` com `NRestarts` sem aumento; `/v1/models` com o id e a revisão do R0; `/status` com `llm.disponivel`; turno de teste registrado; `integridade_do_r0` vazia; nenhuma unidade experimental carregada; processos na 5090 só os da produção, com memória a ±5% do R0.
 
-1. **Automático** (cada janela do script): R5, R6 (só com LIVRE e o R0 íntegro), R7, pelo `finally` ou pela guarda.
-2. **R6 sem restaurar** (`nao_restaurada`, `desligada_por_conflito`, `desligamento_nao_confirmado`): produção desligada, `ALERTA`; aviso imediato ao coordenador; com a causa entendida e LIVRE, `python -m scripts.janela restaurar --coordenador --janela <id>` (refaz R5, R6 e R7). Nenhuma nova tentativa automática.
+1. **Automático** (cada janela do script): R5, R6 (só com LIVRE e o R0 íntegro), R7, pelo `finally` ou pela guarda. **Correção do ciclo A (parecer sobre `b5aae08`):** antes das checagens, o R7 espera a prontidão da produção (`/health` do vLLM, LLM disponível na API, unidades `active` com o mesmo MainPID e o mesmo NRestarts de logo depois da subida), só das unidades ativas no R0, por até 180 s no total (relógio monotônico; cada consulta limitada pelo tempo que resta). Exclusividade e impedimento a cada volta e antes e depois do turno de teste; conflito → contenção só sobre o Pegasus (`desligada_por_conflito`, ou `desligamento_nao_confirmado`). O terminal `restaurada` só existe com o R7 em sucesso.
+1a. **R7 sem sucesso ou prontidão fora do prazo** (`restauracao_nao_validada`): as unidades ficam como estão (nada é parado nem subido de novo), o estado real dos serviços (unidades, MainPID, NRestarts, `/health`, LLM na API) vai ao registro e ao `ALERTA`, e novas janelas ficam bloqueadas. Nenhuma recuperação automática a mais; a saída é a do item 2 (coordenador).
+2. **R6 sem restaurar** (`nao_restaurada`, `desligada_por_conflito`, `desligamento_nao_confirmado`) ou **recuperação não validada** (`restauracao_nao_validada`, produção possivelmente no ar): produção desligada (nos três primeiros), `ALERTA`; aviso imediato ao coordenador; com a causa entendida e LIVRE, `python -m scripts.janela restaurar --coordenador --janela <id>` (refaz R5, R6 e R7). Nenhuma nova tentativa automática.
 3. **Recuperação automática que não conclui** (o script ou a guarda parados, ou a restauração do coordenador falhando): dentro da reserva de 45 min, com decisão do coordenador:
    1. `systemctl --user stop pegasus-sup-guarda.timer pegasus-sup-vigia` (nomes exatos), para nada agir em paralelo;
    2. unidades experimentais que sobraram: procedimento da §6.1;

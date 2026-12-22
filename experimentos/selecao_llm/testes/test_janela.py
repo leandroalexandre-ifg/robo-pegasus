@@ -71,6 +71,24 @@ class Sistema:
         self.sem_campo_cgroup: set[str] = set()
         # Roteiros (preparação dos ciclos): /health do vLLM experimental e medições.
         self.saude_ok = True
+        # Correção do ciclo A: o vLLM da produção fica `active` no systemd logo no start,
+        # mas só responde ao /health depois de `carga_llm` consultas (a carga do modelo,
+        # ~50 s no servidor); `api_sem_llm` deixa a API sem o LLM com o vLLM saudável;
+        # MainPID e NRestarts por unidade, para o reinício inesperado (`reiniciar`).
+        self.carga_llm = 0
+        self.carregando = 0
+        self.api_sem_llm = False
+        self.mainpid = {u: 1000 + i for i, u in enumerate(self.unidades)}
+        self.nrestarts = dict.fromkeys(self.unidades, 0)
+
+    def reiniciar(self, unidade):
+        """O systemd reiniciou a unidade sozinho (Restart=on-failure)."""
+        with self.trava:
+            self.mainpid[unidade] += 100
+            self.nrestarts[unidade] += 1
+
+    def llm_pronto(self):
+        return self.unidades.get("pegasus-llm") == "active" and self.carregando == 0
 
     @staticmethod
     def chave(unidade):
@@ -188,6 +206,8 @@ class Sistema:
             return codigo, ""
         if comando[:3] == ["systemctl", "--user", "start"]:
             u = comando[3]
+            if u == "pegasus-llm" and self.unidades.get(u) != "active":
+                self.carregando = self.carga_llm
             self.unidades[u] = "active"
             if u in PROC_PRODUCAO:
                 self.gpu[PROC_PRODUCAO[u][0]] = (PROC_PRODUCAO[u][1], u)
@@ -207,9 +227,18 @@ class Sistema:
             sem_cgroup = estado == "inactive" or u.endswith(".timer") or u in self.sem_cgroup
             cgroup = "" if sem_cgroup else f"{RAIZ}/{u}.service"
             campo = "" if u in self.sem_campo_cgroup else f"ControlGroup={cgroup}\n"
+            pid = self.mainpid.get(u, 1) if estado == "active" else 0
             return 0, (
-                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID=1\n" + campo
+                f"LoadState={carga}\nActiveState={estado}\nSubState=running\nMainPID={pid}\n"
+                f"NRestarts={self.nrestarts.get(u, 0)}\n" + campo
             )
+        if texto.startswith("curl") and "8101/health" in texto:
+            if self.unidades.get("pegasus-llm") != "active":
+                return 7, "000"
+            if self.carregando:
+                self.carregando -= 1
+                return 7, "000"
+            return 0, "200"
         if texto.startswith("curl") and "/health" in texto:
             return (0 if self.saude_ok else 7), ""
         if " -m scripts." in texto:  # medição de um bloco da janela principal
@@ -228,7 +257,8 @@ class Sistema:
         if texto.startswith("curl") and "status" in texto:
             if not self.status_ok:
                 return 7, ""
-            return 0, json.dumps({"llm": {"disponivel": self.unidades["pegasus-llm"] == "active"}})
+            disponivel = self.llm_pronto() and not self.api_sem_llm
+            return 0, json.dumps({"llm": {"disponivel": disponivel}})
         if texto.startswith("curl") and "models" in texto:
             return 0, json.dumps({"data": [{"id": "qwen", "root": self.root_modelo}]})
         if texto == "turno-teste":
@@ -750,7 +780,9 @@ def test_r7_turno_que_falha_e_falha(criar):
     _ate_experimento(a, s)
     s.falhar.add("turno-teste")
     final = janela.recuperar(a, "J1", "fim")
-    assert final["terminal"] == janela.RESTAURADA
+    # Correção do ciclo A: antes, `restaurada` com o R7 em falha; agora a restauração
+    # funcional exige o R7 em sucesso.
+    assert final["terminal"] == janela.RESTAURACAO_NAO_VALIDADA
     assert final["r7"]["resultado"] == "falha"
     assert final["r7"]["checagens"]["turno_de_teste"] is False
     assert "R7" in a.alerta.read_text()
@@ -773,8 +805,12 @@ def test_r7_status_indisponivel_e_inconclusivo(criar):
     _ate_experimento(a, s)
     s.status_ok = False
     final = janela.recuperar(a, "J1", "fim")
-    assert final["r7"]["resultado"] == "inconclusivo"
+    # Correção do ciclo A: a API que não responde agora esgota a prontidão (antes, o R7
+    # só registrava "inconclusivo" e a janela terminava `restaurada`).
+    assert final["r7"]["resultado"] == "falha"
+    assert final["r7"]["checagens"]["pronta_no_prazo"] is False
     assert final["r7"]["checagens"]["llm_disponivel"] is None
+    assert final["terminal"] == janela.RESTAURACAO_NAO_VALIDADA
 
 
 def test_escrita_atomica_nao_deixa_temporarios(tmp_path):

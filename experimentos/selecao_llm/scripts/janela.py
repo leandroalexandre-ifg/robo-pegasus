@@ -8,13 +8,17 @@ id da janela em todo registro):
 
     preparacao → desligando → experimento → recuperacao → terminal
 
-Terminais: `restaurada`, `nao_restaurada`, `desligada_por_conflito`,
+Terminais: `restaurada` (só com o R7 em sucesso: unidades no ar **e** produção
+funcional), `restauracao_nao_validada` (unidades iniciadas, mas o R7 falhou ou a
+prontidão não veio no prazo; o estado real dos serviços fica no registro),
+`nao_restaurada`, `desligada_por_conflito`,
 `desligamento_nao_confirmado` (mandou parar, mas não confirmou que parou),
 `mantida_desligada` (a produção já estava desligada no R0), e, antes de desligar a
 produção, `cancelada_antes` e `abortada_antes`. Depois de um terminal, nenhum caminho
 automático (fim da janela, `trap`, guarda, vigia) tenta de novo: só a recuperação
 **autorizada pelo coordenador** (`restaurar --coordenador`) sai de `nao_restaurada`,
-`desligada_por_conflito` ou `desligamento_nao_confirmado`, e enquanto a janela estiver
+`restauracao_nao_validada`, `desligada_por_conflito` ou `desligamento_nao_confirmado`,
+e enquanto a janela estiver
 num deles nenhuma janela nova começa. A única transição automática a partir de um
 terminal é `restaurada → desligada_por_conflito | desligamento_nao_confirmado` (a vigia
 viu conflito depois da subida).
@@ -103,6 +107,7 @@ UNIDADES_USUARIO = CONFIG / "systemd" / "user"
 TURNOS = Path.home() / ".local" / "state" / "robo-pegasus" / "turnos.jsonl"
 URL_STATUS = "http://127.0.0.1:8100/status"
 URL_MODELOS = "http://127.0.0.1:8101/v1/models"
+URL_SAUDE_LLM = "http://127.0.0.1:8101/health"
 BIN = Path.home() / ".local" / "bin"
 
 ORDEM_SUBIDA = ("pegasus-busca", "pegasus-llm", "pegasus-api")
@@ -112,8 +117,15 @@ FOLGA_GUARDA_S = 15 * 60
 LIMITE_SAIDA_S = 60
 LIMITE_ATIVA_S = 10 * 60
 LIMITE_COMANDO_S = 120
+# Correção do ciclo A (parecer de b5aae08): o R7 espera a prontidão da produção (vLLM
+# carregado, LLM disponível na API, unidades estáveis) por até 180 s no total, com o
+# relógio monotônico e cada consulta limitada pelo tempo que resta.
+LIMITE_PRONTIDAO_S = 180
+CONSULTA_MAX_S = 5
+INTERVALO_PRONTIDAO_S = 5
 
 RESTAURADA = "restaurada"
+RESTAURACAO_NAO_VALIDADA = "restauracao_nao_validada"
 NAO_RESTAURADA = "nao_restaurada"
 DESLIGADA_POR_CONFLITO = "desligada_por_conflito"
 DESLIGAMENTO_NAO_CONFIRMADO = "desligamento_nao_confirmado"
@@ -123,6 +135,7 @@ ABORTADA_ANTES = "abortada_antes"
 TERMINAIS = frozenset(
     {
         RESTAURADA,
+        RESTAURACAO_NAO_VALIDADA,
         NAO_RESTAURADA,
         DESLIGADA_POR_CONFLITO,
         DESLIGAMENTO_NAO_CONFIRMADO,
@@ -132,7 +145,14 @@ TERMINAIS = frozenset(
     }
 )
 # Só o coordenador tira a janela destes terminais; com um deles, nenhuma janela nova.
-RECUSADOS = frozenset({NAO_RESTAURADA, DESLIGADA_POR_CONFLITO, DESLIGAMENTO_NAO_CONFIRMADO})
+RECUSADOS = frozenset(
+    {
+        NAO_RESTAURADA,
+        RESTAURACAO_NAO_VALIDADA,
+        DESLIGADA_POR_CONFLITO,
+        DESLIGAMENTO_NAO_CONFIRMADO,
+    }
+)
 PARADAS = ("inactive", "failed")
 EM_TRANSICAO = ("activating", "deactivating", "reloading", "refreshing")
 # P1 (parecer da E2): sem isto o systemd usa AccuracySec=1min e a guarda de 60 s
@@ -406,8 +426,8 @@ def refs_dos_modelos(amb: Ambiente) -> dict[str, str]:
     return refs
 
 
-def status_da_api(amb: Ambiente) -> dict | None:
-    saida = _saida(amb, ["curl", "-s", "--max-time", "5", URL_STATUS])
+def status_da_api(amb: Ambiente, limite_s: int = CONSULTA_MAX_S) -> dict | None:
+    saida = _saida(amb, ["curl", "-s", "--max-time", str(limite_s), URL_STATUS], limite_s + 2)
     try:
         return json.loads(saida or "")
     except ValueError:
@@ -897,12 +917,148 @@ def _turno_registrado(amb: Ambiente, sessao: str) -> bool | None:
     return False
 
 
-def verificacao_funcional(amb: Ambiente, r0: dict, turno_de_teste: list[str] | None) -> dict:
+class ConflitoNoR7(Exception):
+    """Impedimento ou exclusividade não LIVRE durante a prontidão ou o turno do R7."""
+
+
+def _sem_conflito(amb: Ambiente, janela: str | None) -> None:
+    if janela is not None and (motivo := _conflito_agora(amb, janela)):
+        raise ConflitoNoR7(motivo)
+
+
+def _limite_da_consulta(amb: Ambiente, fim: float) -> int | None:
+    """Prazo de uma consulta: até CONSULTA_MAX_S, nunca além do prazo global (None se
+    não sobra nem 1 s)."""
+    restante = fim - amb.agora()
+    return None if restante < 1 else int(min(CONSULTA_MAX_S, restante))
+
+
+def saude_do_llm(amb: Ambiente, limite_s: int = CONSULTA_MAX_S) -> bool:
+    """/health do vLLM da produção respondeu 200."""
+    comando = ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time"]
+    _, saida = amb.rodar([*comando, str(limite_s), URL_SAUDE_LLM], limite_s + 2)
+    return (saida or "").strip() == "200"
+
+
+def identidade(amb: Ambiente, unidades: Iterable[str]) -> dict[str, dict] | None:
+    """ActiveState, MainPID e NRestarts de cada unidade (None se a consulta falhou)."""
+    resultado = {}
+    for unidade in unidades:
+        saida = _saida(
+            amb,
+            [
+                "systemctl",
+                "--user",
+                "show",
+                unidade,
+                "--property=ActiveState",
+                "--property=MainPID",
+                "--property=NRestarts",
+            ],
+        )
+        if saida is None:
+            return None
+        valores = dict(linha.split("=", 1) for linha in saida.splitlines() if "=" in linha)
+        if not {"ActiveState", "MainPID", "NRestarts"} <= set(valores):
+            return None
+        resultado[unidade] = {k: valores[k] for k in ("ActiveState", "MainPID", "NRestarts")}
+    return resultado
+
+
+def estaveis(base: dict | None, atual: dict | None) -> bool | None:
+    """Todas ativas, com o mesmo MainPID e o mesmo NRestarts da base (tomada logo depois
+    da subida). False também para um reinício inesperado; None se não se sabe."""
+    if base is None or atual is None:
+        return None
+    return all(
+        atual.get(u, {}).get("ActiveState") == "active"
+        and atual[u]["MainPID"] == v["MainPID"]
+        and atual[u]["NRestarts"] == v["NRestarts"]
+        for u, v in base.items()
+    )
+
+
+def aguardar_prontidao(amb: Ambiente, janela: str | None, r0: dict, base: dict | None) -> dict:
+    """R7, antes das checagens: espera, até LIMITE_PRONTIDAO_S no total, o /health do
+    vLLM (se o pegasus-llm estava ativo no R0), o LLM disponível na API (se a API e o
+    LLM estavam ativos no R0; só a API: o /status respondendo) e as unidades estáveis.
+    Exclusividade e impedimento a cada volta (ConflitoNoR7). Reinício inesperado
+    encerra a espera na hora: não se espera uma unidade que caiu."""
+    ativas = [u for u in ORDEM_SUBIDA if u in r0["ativas"]]
+    inicio = amb.agora()
+    fim = inicio + LIMITE_PRONTIDAO_S
+    ultimo: dict = {}
+
+    def resultado(pronta: bool, motivo: str) -> dict:
+        espera = round(amb.agora() - inicio, 1)
+        return {"pronta": pronta, "motivo": motivo, "espera_s": espera, "ultimo": ultimo}
+
+    while True:
+        _sem_conflito(amb, janela)
+        atual = identidade(amb, ativas)
+        base = base or atual
+        ultimo.update(estaveis=estaveis(base, atual), unidades=atual)
+        if ultimo["estaveis"] is False:
+            return resultado(False, "unidade fora do ar ou reiniciada durante a espera")
+        pronto = ultimo["estaveis"] is True
+        if pronto and "pegasus-llm" in ativas:
+            limite = _limite_da_consulta(amb, fim)
+            if limite is None:
+                break
+            ultimo["saude_llm"] = saude_do_llm(amb, limite)
+            pronto = ultimo["saude_llm"]
+        if pronto and "pegasus-api" in ativas:
+            limite = _limite_da_consulta(amb, fim)
+            if limite is None:
+                break
+            status = status_da_api(amb, limite)
+            if "pegasus-llm" in ativas:
+                ultimo["llm_na_api"] = bool((status or {}).get("llm", {}).get("disponivel"))
+            else:
+                ultimo["llm_na_api"] = status is not None
+            pronto = ultimo["llm_na_api"]
+        if pronto:
+            _sem_conflito(amb, janela)
+            return resultado(True, "ok")
+        if amb.agora() >= fim:
+            break
+        amb.dormir(min(INTERVALO_PRONTIDAO_S, max(fim - amb.agora(), 0)))
+    return resultado(False, f"produção não ficou pronta em {LIMITE_PRONTIDAO_S} s")
+
+
+def estado_real(amb: Ambiente) -> dict:
+    """O que está de fato no ar (registrado em todo R7, e no terminal sem validação)."""
+    unidades = identidade(amb, UNIDADES_PRODUCAO)
+
+    def ativa(u: str) -> bool:
+        return unidades is None or unidades[u]["ActiveState"] == "active"
+
+    status = status_da_api(amb) if ativa("pegasus-api") else None
+    return {
+        "unidades": unidades,
+        "saude_llm": saude_do_llm(amb) if ativa("pegasus-llm") else False,
+        "llm_na_api": None if status is None else status.get("llm", {}).get("disponivel"),
+    }
+
+
+def verificacao_funcional(
+    amb: Ambiente,
+    r0: dict,
+    turno_de_teste: list[str] | None,
+    janela: str | None = None,
+    base: dict | None = None,
+    prontidao: dict | None = None,
+) -> dict:
     """R7. Cada checagem é True, False ou None (não foi possível saber). O resultado é
     "sucesso" (tudo True), "falha" (algum False) ou "inconclusivo". Só verificações do
     próprio Pegasus (o `pegasus-status` não é usado: ele roda `ps` sobre processos de
-    outros projetos)."""
+    outros projetos). Com `janela`, exclusividade e impedimento antes e depois do turno
+    de teste (ConflitoNoR7); com `base`, as unidades têm de continuar estáveis até o
+    fim; com `prontidao`, a espera tem de ter terminado pronta (sem ela, o turno nem
+    roda: a falha já está decidida)."""
     c: dict[str, bool | None] = {}
+    if prontidao is not None:
+        c["pronta_no_prazo"] = prontidao["pronta"]
     c["unidades_ativas"] = _ativas(amb, [u for u in ORDEM_SUBIDA if u in r0["ativas"]])
     status = status_da_api(amb) if "pegasus-api" in r0["ativas"] else None
     if "pegasus-api" in r0["ativas"]:
@@ -927,23 +1083,34 @@ def verificacao_funcional(amb: Ambiente, r0: dict, turno_de_teste: list[str] | N
     if {"pegasus-llm", "pegasus-api"} <= set(r0["ativas"]):
         # Turno obrigatório quando a produção estava ativa (E2, R7 d), correlacionado
         # pela sessão que o próprio cliente abriu.
-        if not turno_de_teste:
+        if not turno_de_teste or (prontidao is not None and not prontidao["pronta"]):
             c["turno_de_teste"] = None
         else:
+            _sem_conflito(amb, janela)
             codigo, saida = amb.rodar(turno_de_teste, 180)
+            _sem_conflito(amb, janela)
             achada = _SESSAO.search(saida or "")
             sessao = achada.group(1) if achada else None
             if codigo != 0 or sessao is None:
                 c["turno_de_teste"] = False
             else:
                 c["turno_de_teste"] = _turno_registrado(amb, sessao)
+    if base is not None:
+        ativas = [u for u in ORDEM_SUBIDA if u in r0["ativas"]]
+        c["unidades_estaveis"] = estaveis(base, identidade(amb, ativas))
     if any(v is False for v in c.values()):
         resultado = "falha"
     elif any(v is None for v in c.values()):
         resultado = "inconclusivo"
     else:
         resultado = "sucesso"
-    return {"resultado": resultado, "checagens": c, "sessao_de_teste": sessao}
+    return {
+        "resultado": resultado,
+        "checagens": c,
+        "sessao_de_teste": sessao,
+        "prontidao": prontidao,
+        "servicos": estado_real(amb),
+    }
 
 
 # --- recuperação (R5 + R6 + R7) --------------------------------------------------------
@@ -1002,13 +1169,47 @@ def recuperar(
         if terminal not in (RESTAURADA, MANTIDA_DESLIGADA):
             avisar(amb, f"R6 ({motivo}, {origem}): {terminal}: {por_que}")
             return _terminal(amb, janela, terminal, por_que, origem=origem)
-        r7 = None
-        if terminal == RESTAURADA:
-            atualizar(amb, janela, etapa="r7")
-            r7 = verificacao_funcional(amb, r0, turno_de_teste or estado.get("turno_de_teste"))
-            if r7["resultado"] != "sucesso":
-                avisar(amb, f"R7 ({motivo}): {r7['resultado']} {r7['checagens']}")
-        return _terminal(amb, janela, terminal, por_que, origem=origem, r7=r7)
+        if terminal == MANTIDA_DESLIGADA:
+            return _terminal(amb, janela, terminal, por_que, origem=origem, r7=None)
+        return _r7(amb, janela, r0, motivo, origem, turno_de_teste or estado.get("turno_de_teste"))
+
+
+def _r7(
+    amb: Ambiente,
+    janela: str,
+    r0: dict,
+    motivo: str,
+    origem: str,
+    turno_de_teste: list[str] | None,
+) -> dict:
+    """R7 depois de um R6 com as unidades no ar. `restaurada` só com o R7 em sucesso, e
+    então com o marco `producao_funcional` (fim da indisponibilidade, C13). Falha ou
+    prazo: `restauracao_nao_validada`, com o estado real dos serviços e o ALERTA; a
+    produção fica como está (nenhuma recuperação automática a mais). Conflito: a
+    contenção de sempre, só sobre o Pegasus (para o que o R6 subiu, confirmado)."""
+    atualizar(amb, janela, etapa="r7")
+    ativas = [u for u in ORDEM_SUBIDA if u in r0["ativas"]]
+    try:
+        base = identidade(amb, ativas)
+        prontidao = aguardar_prontidao(amb, janela, r0, base)
+        atualizar(amb, janela, prontidao=prontidao)
+        r7 = verificacao_funcional(amb, r0, turno_de_teste, janela, base, prontidao)
+    except ConflitoNoR7 as e:
+        terminal, por_que = _desfazer(amb, janela, ativas, DESLIGADA_POR_CONFLITO, f"R7: {e}")
+        avisar(amb, f"R7 ({motivo}, {origem}): {terminal}: {por_que}")
+        return _terminal(amb, janela, terminal, por_que, origem=origem, r7=None)
+    if r7["resultado"] == "sucesso":
+        return _terminal(
+            amb, janela, RESTAURADA, "ok", origem=origem, r7=r7, producao_funcional=_iso(amb)
+        )
+    avisar(
+        amb,
+        f"R7 ({motivo}): {r7['resultado']} {r7['checagens']}; recuperação NÃO validada; "
+        f"serviços: {r7['servicos']}; novas janelas bloqueadas até o coordenador",
+    )
+    return _terminal(
+        amb, janela, RESTAURACAO_NAO_VALIDADA, f"R7 {r7['resultado']}", origem=origem, r7=r7
+    )
 
 
 # --- supervisão --------------------------------------------------------------------------
