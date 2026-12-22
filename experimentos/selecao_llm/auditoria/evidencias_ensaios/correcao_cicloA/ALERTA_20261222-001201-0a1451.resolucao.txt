@@ -1,0 +1,4 @@
+arquivado em 2026-12-22T00:39:19Z (autorização da correção do ciclo A, item 6)
+ocorrência: R7 da 1ª execução do ciclo A executado antes da carga do vLLM (relatorio_cicloA.md, b5aae08)
+resolução: correção ebb45e6 (prontidão no R7); produção conferida íntegra (ensaios/cicloA/pos/integridade_antes_do_arquivamento.json)
+sha256 do ALERTA original: 62f671abc6373e7a875fab65ded7fb4a9eb756f0ee87ad8857476273ccca9a10

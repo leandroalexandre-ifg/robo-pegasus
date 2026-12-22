@@ -1,0 +1,41 @@
+{
+ "t": "2026-12-22T00:39:11Z",
+ "integridade_do_r0": [],
+ "estado_real": {
+  "unidades": {
+   "pegasus-llm": {
+    "ActiveState": "active",
+    "MainPID": "3008995",
+    "NRestarts": "0"
+   },
+   "pegasus-api": {
+    "ActiveState": "active",
+    "MainPID": "3009028",
+    "NRestarts": "0"
+   },
+   "pegasus-busca": {
+    "ActiveState": "active",
+    "MainPID": "3008948",
+    "NRestarts": "0"
+   }
+  },
+  "saude_llm": true,
+  "llm_na_api": true
+ },
+ "args_iguais_ao_r0": true,
+ "modelo_igual_ao_r0": true,
+ "exclusividade": "LIVRE",
+ "processos_5090": [
+  {
+   "pid": 3009028,
+   "memoria": "2400 MiB",
+   "nome": "ts/leandro/robo-pegasus/.venv/bin/python"
+  },
+  {
+   "pid": 3010022,
+   "memoria": "14830 MiB",
+   "nome": "VLLM::EngineCore"
+  }
+ ],
+ "git_head": "fc3c4bf8c29d1f597b2294e538a57739eb8c53df"
+}
