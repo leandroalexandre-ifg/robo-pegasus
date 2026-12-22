@@ -1,0 +1,229 @@
+# Pacote dos avaliadores da F1, parte 3: formulário individual (etapa 1, revisão dos casos).
+# Instruções em 02_criterios_e_instrucoes.md. Um formulário por avaliador, preenchido sozinho e sem LLM.
+# Perguntas: "sim", "nao" ou "nao_sei". parecer: "aprovar", "aprovar_com_ajuste" ou "rejeitar".
+# Bateria: 01_bateria_F1_18_casos.md; f1.toml sha256 ef353ea8a972d45b0e4c4483179014bc6c9f0df585052b79bb55a9a4563c972e; 18 casos 4276f24a50fa605ad76588b9c4c9c29d5a7a527eb98a7c6e101466c7707e03b8
+
+avaliador = ""                    # R1, R2 ou R3
+nome = ""
+data = ""                         # AAAA-MM-DD
+hora_inicio = ""                  # HH:MM
+hora_fim = ""
+declaracao_sem_llm = false        # true: "não usei LLM (ChatGPT, Claude, o Pegasus ou outro) para julgar, resumir ou classificar nenhum caso"
+declaracao_independencia = false  # true: "não consultei o formulário nem a opinião de outro avaliador"
+conflito_de_interesse = ""        # vazio se não houver; senão, descreva
+
+[[casos]]
+id = "F1-T01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T04"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T05"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T06"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T07"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T08"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-T09"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-D01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-F01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-F02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-F03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-F04"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-F05"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-J01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-J02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""
+
+[[casos]]
+id = "F1-J03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""   # obrigatório com aprovar_com_ajuste: novo texto da fala ou do esperado
+motivo = ""            # obrigatório com rejeitar ou com qualquer "nao"
+observacao = ""

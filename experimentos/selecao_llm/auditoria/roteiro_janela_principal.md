@@ -1,7 +1,7 @@
 # Roteiro operacional definitivo da janela principal (1ª janela, ponto de controle B)
 
 **Autoria:** Leandro Alexandre Freitas.
-**Data:** 21/12/2026.
+**Data:** 21/12/2026; atualizado em 22/12/2026 com o parecer pré-operacional (duração de 150 min, 18 casos sem visão).
 **Situação:** **não autorizada.** Este roteiro só descreve a janela, que exige a autorização expressa do coordenador (AU11) e o parecer do auditor.
 **Código:** `scripts.roteiros:principal`, no branch `experimentos/selecao-llm` em `b2cafc2`, sem alteração. Ele só monta os passos com os vereditos dos ciclos A e B aprovados integralmente, como hoje estão.
 **Base:**
@@ -59,7 +59,7 @@ Se o pico medido do Whisper der uma fração permitida **menor** que 0,80:
 - gabarito (objetos, tipo de lugar, texto) escrito **antes** de qualquer execução e revisado na etapa 1 da [`revisao_f1.md`](../datasets/revisao_f1.md);
 - decisão do coordenador pela AU8, mesmo sem pessoas nas fotos, porque as imagens são do câmpus.
 
-**Tratamento sem as imagens** (plano, §8, já implementado em `roteiros.casos_f1`):
+**Decisão (parecer pré-operacional, 22/12/2026):** a janela principal usa o subconjunto de **18 casos, sem os 3 de visão**. A visão será avaliada depois, nas mesmas configurações, com as imagens e os gabaritos revisados antes. O tratamento (plano, §8, já implementado em `roteiros.casos_f1`) é este:
 - A janela grava `f1_casos.json` uma única vez. Os 3 casos de visão saem, e o **mesmo subconjunto de 18 casos** (hash `4276f24a…`; 22 respostas por configuração, com as 5 repetições de D01) é usado pela B1 e pela B0.
 - O estado registra `f1_visao: {"avaliada": false, "faltam": [...]}`. O plano, §8, foi corrigido para essa forma (correção só documental, autorizada pelo auditor; o código não mudou).
 - Os 3 casos não contam como acerto nem como erro, e nenhuma taxa é calculada sobre 21.
@@ -67,7 +67,7 @@ Se o pico medido do Whisper der uma fração permitida **menor** que 0,80:
 
 ## 4. Ordem, duração e repetições
 
-**Comando** (plano, §3), com `--duracao-min 164`. A guarda dispara aos 164 + 15 = **179 min**. O prazo dos passos é de 164 min a partir do início.
+**Comando** (plano, §3), com `--duracao-min 150`, aprovado no parecer pré-operacional de 22/12/2026, que reduziu a duração de 164 para 150 min. A guarda dispara aos 150 + 15 = **165 min**. O prazo dos passos é de 150 min a partir do início.
 
 ```bash
 systemd-run --user --unit pegasus-sup-janela --collect --property=Restart=no \
@@ -76,7 +76,7 @@ systemd-run --user --unit pegasus-sup-janela --collect --property=Restart=no \
   --setenv=PYTHONPATH=$EXP/repo/servidor \
   --working-directory=$EXP/repo/experimentos/selecao_llm \
   $PY -m scripts.janela janela --roteiro scripts.roteiros:principal \
-  --duracao-min 164 --turno-de-teste $EXP/repo/experimentos/selecao_llm/scripts/turno_r7.sh
+  --duracao-min 150 --turno-de-teste $EXP/repo/experimentos/selecao_llm/scripts/turno_r7.sh
 ```
 
 | Ordem | Etapa | Duração máxima (bloco + 5 min de reserva para caber) | Produção | Conteúdo e repetições |
@@ -89,7 +89,7 @@ systemd-run --user --unit pegasus-sup-janela --collect --property=Restart=no \
 | 5 | **3c, troca e F1 da B0** | 25 min | desligada | Parada confirmada da B1, subida da B0 (0,45) e a mesma F1, com o mesmo `f1_casos.json` |
 | 6 | R5 a R8 (`finally`) | ~2 min (R7 com prontidão: medido 53 s) | restaurada | R7 completo; `producao_funcional` |
 
-**Previsto:** cerca de 2 h sem a produção, com todos os blocos no limite. **Teto pelo código:** 164 min. **Pior caso estimado, pela guarda:** 164 + 15 + 15 + 2 = **196 min**. É uma estimativa, não um limite garantido: a recuperação de 15 min é uma hipótese. A análise e a proposta de reduzir para 150 estão na §9.
+**Previsto:** cerca de 2 h sem a produção, com todos os blocos no limite. **Teto pelo código:** 150 min. **Pior caso estimado, pela guarda:** 150 + 15 + 15 + 2 = **182 min**. É uma estimativa, não uma garantia: a recuperação de 15 min é uma hipótese (§9). Com 150 min, a janela ainda cabe sem cortes, porque precisa de cerca de 125 min.
 
 **Corte:** um bloco que não cabe no prazo restante (com a reserva de 5 min) é cortado com todos os seguintes e registrado em `cortes`. A ordem de corte é a inversa: primeiro a F1 da B0, por último a instrumentação.
 
@@ -131,7 +131,7 @@ Os brutos com texto gerado ficam fora do Git, com sha256 num manifesto. No Git e
 3. encerrada, com a supervisão encerrada;
 4. nenhuma unidade experimental ou de supervisão carregada, e as três unidades da produção ativas;
 5. R0 íntegro e sem ALERTA novo;
-6. indisponibilidade de até 164 min pela medida do R2 à confirmação funcional (até 196 min só pelo caminho da guarda, e então registrada como desvio);
+6. indisponibilidade de até 150 min pela medida do R2 à confirmação funcional. Até 182 min (estimativa) só pelo caminho da guarda, e então registrada como desvio; acima de 182 min, é desvio relatado com a causa;
 7. **cada bloco executado ou cortado com registro.** Bloco que roda e falha (código diferente de 0) não reprova a janela, mas o resultado da hipótese correspondente é "não confirmada".
 
 **As hipóteses HJ1 a HJ4** são julgadas uma a uma pelos critérios da §2, depois da janela. A revisão humana (etapa 2 da `revisao_f1.md`) entra no julgamento da HJ1.
@@ -155,7 +155,7 @@ O próprio código também cancela, e então vem o mesmo `finally`, quando:
 
 A recuperação é a mesma validada nos ciclos A e B (plano, §6):
 1. **`finally`:** no fim dos passos, num cancelamento ou num SIGTERM, faz R5, R6, R7 (com a prontidão de até 180 s) e R8;
-2. **guarda aos 179 min:** se o script morrer ou travar. Ela faz o mesmo e encerra a janela;
+2. **guarda aos 165 min:** se o script morrer ou travar. Ela faz o mesmo e encerra a janela;
 3. **`restauracao_nao_validada`, `nao_restaurada` ou `desligada_por_conflito`:** a produção não recebe nova tentativa automática, e o ALERTA vai ao coordenador. A saída é `restaurar --coordenador`, com a causa entendida e a exclusividade LIVRE, ou o procedimento manual do plano, §6, itens 3 e 4, dentro da reserva de 45 min;
 4. qualquer recuperação que não seja o fluxo normal **encerra a noite**.
 
@@ -172,11 +172,11 @@ A recuperação é a mesma validada nos ciclos A e B (plano, §6):
 
 ## 9. Orçamento e limite superior da indisponibilidade
 
-### 9.1 A conta do auditor
+### 9.1 A conta do auditor (com a duração original de 164 min)
 
 Usados 28,4 min. Pior caso com `--duracao-min 164`: 164 + 15 (folga da guarda) + 15 (recuperação) + 2 (R2) = 196 min. Somando 28,4 + 196 + 45 de reserva = **269,4 de 270 min**: sobram **0,6 min** (36 s).
 
-### 9.2 Os 196 min são uma estimativa, não um limite garantido
+### 9.2 O pior caso é uma estimativa, não um limite garantido
 
 Análise das parcelas pelo código em `b2cafc2` e pelas medições dos ciclos:
 
@@ -184,7 +184,7 @@ Análise das parcelas pelo código em `b2cafc2` e pelas medições dos ciclos:
 | --- | --- | --- | --- |
 | Do início da supervisão ao R2 | segundos | sim | o R2 começa logo depois da guarda armada (ciclos: 0 a 1 s). Os 2 min da fórmula cobrem o `stop` confirmado, com prazo de 120 s mais 60 s de confirmação |
 | Passos do roteiro | ≤ D | **sim, enquanto os comandos respeitam os prazos** | nenhum bloco começa sem `duração + 5 min` antes do prazo; cada bloco recebe `min(duração, resta − 5 min)`; as medições são subprocessos com `timeout` (`subprocess.run` mata o processo filho); a troca e a parada da API custam alguns minutos dentro da reserva de 5 min do bloco |
-| Disparo da guarda | D + 15 min (179) | **sim**, independente do script | timer do systemd com `AccuracySec=1s`; medido no ciclo B com 0,159 s de atraso. Ela só age se o script não chegou a um terminal |
+| Disparo da guarda | D + 15 min (165 com D = 150) | **sim**, independente do script | timer do systemd com `AccuracySec=1s`; medido no ciclo B com 0,159 s de atraso. Ela só age se o script não chegou a um terminal |
 | **Recuperação, R5 a R7, até `producao_funcional`** | **15 min (hipótese)** | **não** | não há prazo global na recuperação. Ver abaixo |
 
 **Recuperação.**
@@ -199,15 +199,15 @@ Análise das parcelas pelo código em `b2cafc2` e pelas medições dos ciclos:
 - **Se o R7 falhar,** o terminal é `restauracao_nao_validada`. Pela regra aprovada, a indisponibilidade não termina enquanto o coordenador não confirmar a produção, e isso não tem limite no código.
 
 **Conclusão:**
-- Dos 196 min, só os 179 até o disparo da guarda são limite garantido pelo mecanismo, e só enquanto os comandos respeitam os prazos.
+- Do pior caso (D + 32), só os D + 15 até o disparo da guarda (hoje 165 min) são limite garantido pelo mecanismo, e só enquanto os comandos respeitam os prazos.
 - Os 15 min de recuperação são uma estimativa. Ela tem folga sobre as esperas projetadas (11 min) e muita folga sobre o medido (53 s), mas não é garantia.
 - Os casos que a ultrapassam, como um systemd travado ou um R7 que falha, são justamente os que a reserva de 45 min e o procedimento manual do plano (§6, itens 3 e 4) existem para cobrir.
 
-### 9.3 Proposta: reduzir a duração máxima (não aplicada)
+### 9.3 Redução da duração máxima (aprovada: 150 min)
 
 | `--duracao-min` | Pior caso estimado (D + 32) | Usado + pior caso | + reserva de 45 | Margem até 270 | Recuperação que cabe sem tocar a reserva |
 | --- | --- | --- | --- | --- | --- |
-| 164 (planejado) | 196 | 224,4 | 269,4 | 0,6 | 15,6 min |
+| 164 (planejado antes) | 196 | 224,4 | 269,4 | 0,6 | 15,6 min |
 | 159 | 191 | 219,4 | 264,4 | 5,6 | 20,6 min |
 | 154 | 186 | 214,4 | 259,4 | 10,6 | 25,6 min |
 | **150 (recomendado)** | **182** | **210,4** | **255,4** | **14,6** | **29,6 min** |
@@ -217,7 +217,16 @@ Análise das parcelas pelo código em `b2cafc2` e pelas medições dos ciclos:
 
 **Recomendação: `--duracao-min 150`.** Ela deixa 14,6 min de margem acima da reserva, quase o triplo do mínimo de 5 min pedido. Uma recuperação pode chegar a 29,6 min sem tocar a reserva: 2,7 vezes as esperas projetadas e cerca de 33 vezes a medida. Também mantém a sobra de cerca de 25 min dos blocos para o corte.
 
-A duração **não foi alterada**: o roteiro continua com 164 até a decisão do auditor e do coordenador. A mudança é só no argumento do comando, sem código.
+**Decisão (parecer pré-operacional, 22/12/2026): `--duracao-min 150`.**
+
+| Item | Valor |
+| --- | --- |
+| Guarda | 165 min |
+| Pior caso estimado | 182 min |
+| Reserva obrigatória | 45 min |
+| Margem adicional | 14,6 min |
+
+São estimativas, não garantias. A mudança é só no argumento do comando: nenhum código mudou.
 
 **Proteção operacional** (já prevista; não muda código): se a recuperação passar de 15 min depois do fim dos passos, o operador avisa o coordenador e segue o plano (§6, item 3) dentro da reserva. Nenhuma recuperação paralela é iniciada.
 
@@ -225,14 +234,19 @@ A duração **não foi alterada**: o roteiro continua com 164 até a decisão do
 
 A lista objetiva, com a situação de cada item, está em [`verificacao_pre_operacional.md`](verificacao_pre_operacional.md).
 
+**Decididos no parecer pré-operacional de 22/12/2026:**
+- duração de 150 min;
+- 18 casos sem visão;
+- hipóteses HJ1 a HJ4 mantidas (com o orçamento de memória do Whisper);
+- latência só descritiva;
+- pacote dos avaliadores (`datasets/pacote_avaliadores/`) e hashes congelados (`datasets/MANIFESTO_F1.sha256`).
+
 **Pendências que dependem do coordenador:**
-- avaliadores e etapa 1 da F1;
-- decisão sobre a visão;
-- hash definitivo;
-- responsável pela exclusividade;
+- avaliadores R1, R2 e R3 e a etapa 1 da F1;
+- confirmação de Leandro Alexandre Freitas como responsável pela exclusividade;
 - aviso aos usuários;
 - painel;
-- duração;
+- preenchimento da lista;
 - autorização expressa.
 
 **Decisões do auditor depois de `aa45e90`, já incorporadas:**

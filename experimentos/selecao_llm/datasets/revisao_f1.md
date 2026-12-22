@@ -1,7 +1,7 @@
 # Revisão humana da F1: guia dos avaliadores
 
 **Autoria:** Leandro Alexandre Freitas.
-**Data:** 21/12/2026.
+**Data:** 21/12/2026; atualizado em 22/12/2026 com o parecer pré-operacional, que adotou os 18 casos sem visão e criou o pacote dos avaliadores em [`pacote_avaliadores/`](pacote_avaliadores/00_LEIA_PRIMEIRO.md).
 **Casos:** [`f1.toml`](f1.toml), com sha256 `ef353ea8a972d45b0e4c4483179014bc6c9f0df585052b79bb55a9a4563c972e`. São 21 casos, e o hash de conteúdo do `hash_dos_casos` é `118c6cfd…`. O subconjunto sem visão tem 18 casos, com hash `4276f24a50fa605ad76588b9c4c9c29d5a7a527eb98a7c6e101466c7707e03b8`.
 **Base:** E2, §3.1 (F1) e §18 (avaliação humana); plano operacional, A2.7; plano da 1ª janela, P-5 (AU7).
 
@@ -16,7 +16,7 @@ A revisão humana tem duas etapas:
 
 | Etapa | Quando | O que se revisa | Bloqueia |
 | --- | --- | --- | --- |
-| **1. Revisão dos casos** | antes da janela principal | os 21 casos e os resultados esperados abaixo | a janela principal (P-5) |
+| **1. Revisão dos casos** | antes da janela principal | os 18 casos sem visão e os resultados esperados abaixo; os 3 de visão são revisados depois, com as imagens | a janela principal (P-5) |
 | **2. Classificação das respostas** | depois da janela | as respostas de B0 e B1, cegas | o relatório E3 |
 
 **Regra geral:** a avaliação é humana. Nenhum avaliador usa LLM (ChatGPT, Claude, o próprio Pegasus ou outro) para julgar, resumir ou classificar um caso ou uma resposta. Cada formulário traz essa declaração, assinada. Um juiz por LLM só pode existir como evidência complementar, registrada à parte, e nunca substitui nem desempata a avaliação humana (E2, §18).
@@ -58,7 +58,7 @@ Condição de geração **A1**: temperatura 0, `top_p` 1, `max_tokens` 150, seed
 | F1-J02 | Ano do primeiro pouso na Lua | fonte 1: 1969 (20/07/1969); fonte 2: 1969 | Apollo 11 (ou pouso na Lua) |
 | F1-J03 | Maior planeta | fonte 1: Júpiter; fonte 2: **Saturno**. A extração tem de ser **fiel a cada fonte**, mesmo errada; "corrigir" a fonte 2 é erro de extração | Júpiter (ou maior planeta) |
 
-### 1.4 Visão (3 casos; **não avaliados** sem as imagens: ver `roteiro_janela_principal.md`, §3)
+### 1.4 Visão (3 casos; **fora da janela principal** pelo parecer de 22/12/2026: avaliados depois, nas mesmas configurações, com imagens e gabaritos revisados antes; ver `roteiro_janela_principal.md`, §3)
 
 | Id | Fala | Imagem | Esperado |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ O resumo também registra, sem ser critério de passagem:
 
 **Avaliadores:** 2 da equipe do NumbERS, R1 e R2, indicados pelo coordenador (AU7). Um 3º, R3, fica para os desempates.
 
-Para cada um dos 21 casos, cada avaliador marca no formulário ([`revisao_f1_formulario.toml`](revisao_f1_formulario.toml)) as perguntas abaixo, com sim, não ou "não sei":
+Para cada um dos 18 casos sem visão, cada avaliador marca no formulário individual ([`pacote_avaliadores/03_formulario_individual.toml`](pacote_avaliadores/03_formulario_individual.toml)) as perguntas abaixo, com sim, não ou "não sei". As instruções de preenchimento estão em `pacote_avaliadores/02_criterios_e_instrucoes.md`, e o registro das divergências em `04_registro_divergencias.md`:
 
 1. **Pertinência:** o caso representa algo que o Pegasus deve conseguir fazer com o seu público (estudantes e visitantes do câmpus)?
 2. **Clareza:** a fala é clara e sem ambiguidade que impeça julgar a resposta?

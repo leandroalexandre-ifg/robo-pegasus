@@ -134,7 +134,7 @@ A saída traz o usado, o saldo, a `--duracao-min` da principal e `cabe_com_reser
 | Reserva mínima | 45 min | 45 min |
 | **Principal** | duração + recuperação | duração + 15 (folga da guarda) + 15 (recuperação) + 2 (R2) |
 
-A `--duracao-min` da principal é `saldo − 45 − 15 − 15 − 2`, sempre com o saldo medido. Com o previsto: 270 − 48 = 222 de saldo e 145 min de duração. Com o pior caso aceito: 270 − 70 = 200 de saldo e 123 min. Nos dois casos, a pior saída da principal termina com os 45 min de reserva intactos. **A restauração tem prioridade sobre qualquer medição.**
+**Decisão posterior (parecer pré-operacional de 22/12/2026):** a principal roda com `--duracao-min 150`, abaixo da fórmula, para deixar 14,6 min de margem além da reserva. O valor que o `orcamento` sugere (hoje, 164) **não** vai ao comando; ver `roteiro_janela_principal.md`, §9.3. Fórmula original: a `--duracao-min` da principal é `saldo − 45 − 15 − 15 − 2`, sempre com o saldo medido. Com o previsto: 270 − 48 = 222 de saldo e 145 min de duração. Com o pior caso aceito: 270 − 70 = 200 de saldo e 123 min. Nos dois casos, a pior saída da principal termina com os 45 min de reserva intactos. **A restauração tem prioridade sobre qualquer medição.**
 
 ## 6. Rollback: critérios de sucesso e procedimento alternativo
 
