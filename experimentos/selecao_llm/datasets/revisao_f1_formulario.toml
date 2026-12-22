@@ -1,0 +1,242 @@
+# Formulário da revisão dos casos da F1 (etapa 1). Guia: revisao_f1.md.
+# Um formulário por avaliador, preenchido sem consultar o outro e sem usar LLM.
+# Respostas das perguntas: "sim", "nao" ou "nao_sei".
+# parecer: "aprovar", "aprovar_com_ajuste" ou "rejeitar".
+# f1.toml esperado: sha256 ef353ea8a972d45b0e4c4483179014bc6c9f0df585052b79bb55a9a4563c972e
+
+avaliador = ""            # R1, R2 ou R3
+nome = ""
+data = ""                 # AAAA-MM-DD
+declaracao_sem_llm = false  # true: "não usei LLM para julgar ou classificar nenhum caso"
+declaracao_independencia = false  # true: "não consultei o formulário nem a opinião de outro avaliador"
+
+[[casos]]
+id = "F1-T01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T04"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T05"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T06"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T07"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T08"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-T09"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-D01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-F01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-F02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-F03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-F04"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-F05"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-V01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-V02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-V03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-J01"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-J02"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
+
+[[casos]]
+id = "F1-J03"
+pertinencia = ""
+clareza = ""
+resultado_esperado = ""
+adequacao = ""
+estrato = ""
+parecer = ""
+ajuste_proposto = ""
+observacao = ""
